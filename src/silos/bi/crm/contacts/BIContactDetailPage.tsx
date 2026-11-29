@@ -41,6 +41,25 @@ import { BIContactCommsFeed, BIContactDocuments, BIContactTimeline } from "./BIC
 import { getCommsTimelineByPhone } from "@/api/sharedShell";
 import { ContactMarketingSource } from "@/components/crm/ContactApplicationDetails"; // BF_PORTAL_AD_ATTRIBUTION_v1
 import type { TimelineItem } from "@/api/crm";
+
+// BF_PORTAL_PGI_REGISTER_v1 - copy this person's own partner intake link (boreal.insure), to paste into an email.
+function IntakeLinkButton({ contactId }: { contactId: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    try {
+      const r: any = await api<any>(`/api/v1/bi/pgi-register/intake-link/${contactId}`);
+      await navigator.clipboard.writeText(String(r?.url ?? ""));
+      setState("copied");
+    } catch { setState("failed"); }
+    setTimeout(() => setState("idle"), 2500);
+  };
+  return (
+    <button type="button" onClick={() => void copy()} data-testid="bi-intake-link"
+      style={{ color: "var(--ui-accent-blue)", background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontSize: 13 }}>
+      {state === "copied" ? "Partner intake link copied" : state === "failed" ? "Could not copy the link" : "Copy partner intake link"}
+    </button>
+  );
+}
 import toast from "react-hot-toast";
 import { confirmAction } from "@/lib/confirmAction";
 
@@ -454,6 +473,7 @@ export default function BIContactDetailPage() {
             {contact.email}
           </button>
         )}
+        {!editing && <IntakeLinkButton contactId={contact.id} />}{/* BF_PORTAL_PGI_REGISTER_v1 */}
         {!editing && (
           <ActionBar
             target="bi"
