@@ -4,7 +4,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { api } from "@/api";
 
-export type ViewFilters = { q?: string; tag?: string; ownerId?: string; marketing?: string; sortCol?: string; sortDir?: string; custom?: unknown[] };
+export type ViewFilters = { q?: string; tag?: string; ownerId?: string; marketing?: string; reach?: string; sortCol?: string; sortDir?: string; custom?: unknown[] };
 export type SavedView = { id: string; name: string; filters: ViewFilters; created_by?: string | null };
 
 const chip = (on: boolean): CSSProperties => ({
