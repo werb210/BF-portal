@@ -1,0 +1,131 @@
+// BF_PORTAL_PGI_REGISTER_v1 (Todd 2026-11-29) - Insurance > Marketing > PGI register: the banks and lenders we introduced,
+// the date each went on the register (its first real engagement) and the evidence, as PGI America sees it on its
+// read-only page. An Admin makes the private link for PGI (shown once) and can switch a link off.
+import { Fragment, useEffect, useState } from "react";
+import { api } from "@/api";
+
+type Person = { name: string | null; title: string | null; email: string | null; emailed: string | null; opened: string | null; clicked: string | null;
+  replied: string | null; call: string | null; demo: string | null; intake_opened: string | null; intake_sent: string | null };
+type Row = { company_id: string; company: string; city: string | null; region: string | null; country: string | null; registered_at: string;
+  registered_reason: string; first_emailed: string | null; first_clicked: string | null; first_replied: string | null; first_call: string | null;
+  intake_opened: string | null; intake_sent: string | null; existing_agreement: boolean | null; existing_agreement_with: string | null; stage: string; people: Person[] };
+type LinkRow = { id: string; label: string; created_by: string | null; created_at: string; revoked_at: string | null; last_viewed_at: string | null; views: number };
+
+export const day = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" }) : "—");
+const where = (r: Row) => [r.city, r.region, r.country].filter(Boolean).join(", ");
+const TH = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-white/50";
+const TD = "px-3 py-2 align-top text-sm text-white/90";
+const BTN = "px-3 py-1.5 rounded-md text-sm font-medium bg-white/10 text-white hover:bg-white/20 disabled:opacity-50";
+
+export default function RegisterTab() {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [links, setLinks] = useState<LinkRow[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [newUrl, setNewUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    try {
+      const r: any = await api<any>("/api/v1/bi/pgi-register");
+      setRows(Array.isArray(r?.rows) ? r.rows : []);
+      setLinks(Array.isArray(r?.links) ? r.links : []);
+    } catch (e) { setError((e as Error)?.message || "Could not load the register."); setRows([]); }
+  };
+  useEffect(() => { void load(); }, []);
+
+  const makeLink = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r: any = await api<any>("/api/v1/bi/pgi-register/links", { method: "POST", body: JSON.stringify({ label: "PGI America" }) });
+      setNewUrl(r?.url ?? null);
+      await load();
+    } catch (e) { setError((e as Error)?.message || "Only an Admin can make a link."); }
+    finally { setBusy(false); }
+  };
+  const revoke = async (id: string) => {
+    setBusy(true);
+    try { await api<any>(`/api/v1/bi/pgi-register/links/${id}/revoke`, { method: "POST" }); await load(); }
+    catch (e) { setError((e as Error)?.message || "Could not switch the link off."); }
+    finally { setBusy(false); }
+  };
+
+  if (!rows) return <p className="text-white/70">Loading…</p>;
+  const live = links.filter((l) => !l.revoked_at);
+  return (
+    <div className="space-y-6" data-testid="pgi-register">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-3xl">
+          <h2 className="text-xl font-semibold text-white">Banks and lenders introduced to PGI</h2>
+          <p className="mt-1 text-sm text-white/70">
+            A lender or bank goes on the register the first time one of its people really engages: a real click, a reply, a booked call, a meeting,
+            a demo, or opening the partner intake. Being emailed alone does not register it. The registered date never changes. Brokers are not on it yet.
+            PGI America sees the same register on its read-only page.
+          </p>
+        </div>
+        <button type="button" className={BTN} onClick={() => void makeLink()} disabled={busy} data-testid="register-make-link">Make a link for PGI</button>
+      </div>
+      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {newUrl && (
+        <div className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 p-3 text-sm text-white" data-testid="register-new-link">
+          <p className="font-medium">Send this link to PGI. It is shown only once.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <code className="break-all rounded bg-black/30 px-2 py-1">{newUrl}</code>
+            <button type="button" className={BTN} onClick={() => void navigator.clipboard?.writeText(newUrl)}>Copy</button>
+          </div>
+        </div>
+      )}
+      {live.length > 0 && (
+        <div className="text-sm text-white/70">
+          <p className="font-medium text-white/90">Live links</p>
+          <ul className="mt-1 space-y-1">
+            {live.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center gap-3">
+                <span>{l.label} · made {day(l.created_at)}{l.created_by ? ` by ${l.created_by}` : ""} · {l.views} views{l.last_viewed_at ? `, last ${day(l.last_viewed_at)}` : ""}</span>
+                <button type="button" className={BTN} onClick={() => void revoke(l.id)} disabled={busy}>Switch off</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="overflow-x-auto rounded-lg border border-white/10">
+        <table className="min-w-full divide-y divide-white/10">
+          <thead><tr>
+            <th className={TH}>Firm</th><th className={TH}>Registered</th><th className={TH}>Because</th><th className={TH}>First emailed</th>
+            <th className={TH}>Clicked</th><th className={TH}>Replied</th><th className={TH}>Call</th><th className={TH}>Intake</th><th className={TH}>Existing agreement</th><th className={TH}>Stage</th>
+          </tr></thead>
+          <tbody className="divide-y divide-white/5">
+            {rows.length === 0 && <tr><td className={TD} colSpan={10}>No firms yet.</td></tr>}
+            {rows.map((r) => (
+              <Fragment key={r.company_id}>
+                <tr className="cursor-pointer hover:bg-white/5" onClick={() => setOpen(open === r.company_id ? null : r.company_id)}>
+                  <td className={TD}><div className="font-medium">{r.company}</div><div className="text-xs text-white/50">{where(r)}</div></td>
+                  <td className={TD}>{day(r.registered_at)}</td><td className={TD}>{r.registered_reason}</td><td className={TD}>{day(r.first_emailed)}</td>
+                  <td className={TD}>{day(r.first_clicked)}</td><td className={TD}>{day(r.first_replied)}</td><td className={TD}>{day(r.first_call)}</td>
+                  <td className={TD}>{r.intake_sent ? `Sent ${day(r.intake_sent)}` : r.intake_opened ? `Opened ${day(r.intake_opened)}` : "—"}</td>
+                  <td className={TD}>{r.existing_agreement === null ? "—" : r.existing_agreement ? `Yes${r.existing_agreement_with ? ` (${r.existing_agreement_with})` : ""}` : "No"}</td>
+                  <td className={TD}>{r.stage}</td>
+                </tr>
+                {open === r.company_id && (
+                  <tr><td colSpan={10} className="bg-white/5 px-3 py-3">
+                    <table className="min-w-full">
+                      <thead><tr><th className={TH}>Person</th><th className={TH}>Emailed</th><th className={TH}>Opened</th><th className={TH}>Clicked</th><th className={TH}>Replied</th><th className={TH}>Call</th><th className={TH}>Demo</th><th className={TH}>Intake</th></tr></thead>
+                      <tbody>{r.people.map((p, i) => (
+                        <tr key={i}>
+                          <td className={TD}><div>{p.name ?? "—"}</div><div className="text-xs text-white/50">{[p.title, p.email].filter(Boolean).join(" · ")}</div></td>
+                          <td className={TD}>{day(p.emailed)}</td><td className={TD}>{day(p.opened)}</td><td className={TD}>{day(p.clicked)}</td><td className={TD}>{day(p.replied)}</td>
+                          <td className={TD}>{day(p.call)}</td><td className={TD}>{day(p.demo)}</td>
+                          <td className={TD}>{p.intake_sent ? `Sent ${day(p.intake_sent)}` : p.intake_opened ? `Opened ${day(p.intake_opened)}` : "—"}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </td></tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
