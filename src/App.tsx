@@ -111,6 +111,7 @@ import IncomingCallToast from "@/dialer/components/IncomingCallToast";
 import NativeCallBanner from "@/dialer/components/NativeCallBanner"; // BF_PORTAL_v817_IPAD_VOIP
 import ShareToDealProvider from "@/native/ShareToDealProvider"; // BF_PORTAL_BLOCK_v594
 import TeamNotifier from "@/components/team/TeamNotifier"; // BF_PORTAL_TEAM_NOTIFY_v644
+import MeetingHost from "@/features/teamsMeetings/MeetingHost"; // BF_PORTAL_FLOATING_MEETING_v1
 
 // VoiceBootstrap removed in v225. The in-portal Twilio Voice SDK dialer
 // was ripped in v224; the no-op bootstrap stub had no remaining purpose.
@@ -130,6 +131,7 @@ function AppShell() {
       <DialerPanel />
       <FloatingDialerButton />
       <IncomingCallToast />
+      <MeetingHost />{/* BF_PORTAL_FLOATING_MEETING_v1 */}
       <NativeCallBanner />{/* BF_PORTAL_v817_IPAD_VOIP */}
       {/* BF_PORTAL_BLOCK_BI_DIALER_CONSOLIDATION_PHASE2_v1 --
           <IncomingCallModal /> removed. IncomingCallOverlay below
