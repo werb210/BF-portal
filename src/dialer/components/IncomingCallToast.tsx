@@ -15,7 +15,7 @@ export default function IncomingCallToast() {
   return (
     <div role="alert" style={wrap}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ color: "#9ca3af", fontSize: 11, marginBottom: 2 }}>Incoming call</div>
+        <div style={{ color: "#9ca3af", fontSize: 11, marginBottom: 2 }} data-testid="incoming-line">Incoming call · {incoming.line || "Boreal Financial"} line</div>
         <div style={{ color: "#fff", fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {incoming.fromDisplay || "Unknown caller"}
         </div>

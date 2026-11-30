@@ -38,9 +38,12 @@ describe("Find a time re-checks automatically (v864)", () => {
     expect(startOf(second)).not.toBe(startOf(first));
     expect(new Date(startOf(second)!).getTime() - new Date(startOf(first)!).getTime()).toBeGreaterThan(20 * 3600 * 1000);
 
-    fireEvent.change(screen.getByLabelText("Find a time date"), { target: { value: "2026-12-01" } });
+    // A day ten days out, so it never equals the day "Next" already moved to (it did on Nov 30 with a fixed Dec 1).
+    const pick = new Date(); pick.setHours(0, 0, 0, 0); pick.setDate(pick.getDate() + 10);
+    const ymd = `${pick.getFullYear()}-${String(pick.getMonth() + 1).padStart(2, "0")}-${String(pick.getDate()).padStart(2, "0")}`;
+    fireEvent.change(screen.getByLabelText("Find a time date"), { target: { value: ymd } });
     await waitFor(() => expect(scheduleCalls()).toHaveLength(3));
-    expect(startOf(nth(2))).toBe(new Date(2026, 11, 1).toISOString());
+    expect(startOf(nth(2))).toBe(pick.toISOString());
 
     fireEvent.click(screen.getByLabelText(/Todd W/));
     await waitFor(() => expect(scheduleCalls()).toHaveLength(4));

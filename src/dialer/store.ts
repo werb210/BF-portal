@@ -22,6 +22,7 @@ type Actions = {
   setOutputDevice(id: string | null): void;
   setNativeVoice(on: boolean): void; // BF_PORTAL_v817_IPAD_VOIP
   setNativeCall(call: NativeCall | null): void; // BF_PORTAL_v817_IPAD_VOIP
+  setFromSilo(s: string | null): void; // BF_PORTAL_LINE_LABELS_v1
   reset(): void;
 };
 
@@ -34,6 +35,7 @@ const initial: DialerState = {
   participants: [],
   transcript: [],
   incoming: null,
+  fromSilo: null,
   isOpen: false,
   isMinimized: false,
   ctx: {},
@@ -75,6 +77,7 @@ export const useDialer = create<DialerState & Actions>((set, get) => ({
   close: () => set({ isOpen: false, isMinimized: false }),
   minimize: (v) => set({ isMinimized: v }),
   setCtx: (ctx) => set({ ctx }),
+  setFromSilo: (fromSilo) => set({ fromSilo }),
   appendTranscript: (seg) => {
     const t = get().transcript;
     const last = t[t.length - 1];

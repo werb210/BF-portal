@@ -24,6 +24,7 @@ import { AddParticipantBar } from "./AddParticipantBar";
 import { TransferBar } from "./TransferBar";
 // BF_PORTAL_BLOCK_v311_QUICK_CALL_v1
 import QuickCallRow from "./QuickCallRow";
+import CallingFrom from "./CallingFrom"; // BF_PORTAL_LINE_LABELS_v1
 import CallScriptRunner from "@/callScripts/CallScriptRunner"; // BF_PORTAL_v891_ONE_CALL_SCRIPT
 
 const T = {
@@ -287,6 +288,7 @@ export default function DialerPanel() {
       {incoming && !liveAny && (
         <div style={{ padding: "24px 20px 20px", textAlign: "center" }}>
           <div style={{ fontSize: 12, color: T.textMuted, textTransform: "uppercase", letterSpacing: 0.6 }}>Incoming call</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.text, marginTop: 4 }} data-testid="panel-incoming-line">{incoming.line || "Boreal Financial"} line</div>
           <div style={{ fontSize: 18, fontWeight: 600, marginTop: 6 }}>{incoming.fromDisplay}</div>
           <div style={{ display: "flex", gap: 24, justifyContent: "center", marginTop: 22 }}>
             <button onClick={declineIncoming}
@@ -420,6 +422,7 @@ export default function DialerPanel() {
             <div style={{ fontSize: 11, color: T.textMuted, textTransform: "uppercase", letterSpacing: 0.6 }}>Enter a number</div>
             <div style={{ fontSize: 28, fontFamily: T.mono, marginTop: 6, minHeight: 36 }}>{phone || "+1"}</div>
           </div>
+          <CallingFrom />
           {/* BF_PORTAL_v901: number input removed (browser password-manager popup). Keypad + Delete build the number. */}
           <QuickCallRow />
           <DTMFKeypad onPress={(d) => setPhone((p) => p + d)} />
