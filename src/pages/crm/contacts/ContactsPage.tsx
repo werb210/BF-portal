@@ -34,9 +34,24 @@ type SortCol = "name" | "company_name" | "tags" | "lead_status" | "owner_name" |
 // v884: onUnfilteredTotal lets the CRM tab show the same number as the pager. The server's /api/crm/counts also counts
 // archived (merged) contacts, which the list hides, so the two disagreed (2,501 vs 2,467).
 // BF_PORTAL_v958_MARKETING_CONTACTS - "Unsubscribed" is its own answer: that person took themselves off, and cannot be put back.
-function marketingLabel(r: { marketing_contact?: boolean | null; marketing_opt_out?: boolean | null }): string {
-  if (r.marketing_opt_out === true) return "Unsubscribed";
+// BF_PORTAL_CRM_MARKETING_REASON_v1 (Todd 2026-11-30) - say why: a bounced address or spam report is not an unsubscribe.
+const BLOCK_LABEL: Record<string, string> = {
+  bounced: "Bad email (bounced)", spam: "Marked as spam", unsubscribed: "Unsubscribed",
+  unsubscribed_all: "Unsubscribed from all Boreal email", opted_out: "Opted out by staff",
+};
+export function marketingLabel(r: { marketing_contact?: boolean | null; marketing_opt_out?: boolean | null; marketing_block?: string | null }): string {
+  if (r.marketing_opt_out === true) return BLOCK_LABEL[r.marketing_block ?? ""] ?? "Unsubscribed";
   return r.marketing_contact === false ? "No" : "Yes";
+}
+
+function blockedText(b: { bounced: number; spam: number; unsubscribed: number; opted_out: number }): string {
+  const parts = [
+    b.unsubscribed ? `${b.unsubscribed.toLocaleString()} unsubscribed` : "",
+    b.bounced ? `${b.bounced.toLocaleString()} bad email addresses (bounced)` : "",
+    b.spam ? `${b.spam.toLocaleString()} marked as spam` : "",
+    b.opted_out ? `${b.opted_out.toLocaleString()} opted out by staff` : "",
+  ].filter(Boolean);
+  return parts.length ? `; ${parts.join("; ")}` : "";
 }
 
 export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?: (n: number) => void } = {}) {
@@ -81,7 +96,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
   // BF_PORTAL_v958_MARKETING_CONTACTS - only marketing contacts get campaign emails / texts.
   const [marketingFilter, setMarketingFilter] = useState<"" | "yes" | "no">(savedFilters.marketingFilter === "yes" || savedFilters.marketingFilter === "no" ? savedFilters.marketingFilter : "");
   const [reach, setReach] = useState<Reach>(asReach(savedFilters.reach)); // BF_PORTAL_CRM_REACH_FILTER_v1
-  const [mkSummary, setMkSummary] = useState<{ total: number; marketing: number; emailable: number; unsubscribed: number; noEmail: number; budget: { allowance: number; used: number; remaining: number | null; addon: boolean } | null } | null>(null);
+  const [mkSummary, setMkSummary] = useState<{ total: number; marketing: number; emailable: number; unsubscribed: number; noEmail: number; blocked?: { bounced: number; spam: number; unsubscribed: number; opted_out: number } | null; budget: { allowance: number; used: number; remaining: number | null; addon: boolean } | null } | null>(null);
   const [assignOwnerId, setAssignOwnerId] = useState("");
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   // BF_PORTAL_v870_CRM_DATA_MODEL - custom field columns (chosen in Columns) and filters.
@@ -148,7 +163,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
       if (cancelled) return;
       const ok = m && typeof m.total === "number" && typeof m.marketing === "number";
       const b = ok && m.budget && typeof m.budget.allowance === "number" ? { ...m.budget, used: Number(m.budget.used ?? 0) } : null;
-      setMkSummary(ok ? { total: m.total, marketing: m.marketing, emailable: Number(m.emailable ?? 0), unsubscribed: Number(m.unsubscribed ?? 0), noEmail: Number(m.no_email ?? 0), budget: b } : null);
+      setMkSummary(ok ? { total: m.total, marketing: m.marketing, emailable: Number(m.emailable ?? 0), unsubscribed: Number(m.unsubscribed ?? 0), noEmail: Number(m.no_email ?? 0), blocked: m.blocked ?? null, budget: b } : null);
     }).catch(() => { if (!cancelled) setMkSummary(null); });
     return () => { cancelled = true; };
   }, [refreshKey, silo]);
@@ -422,7 +437,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
       {/* BF_PORTAL_v958_MARKETING_CONTACTS - who gets marketing. Pick them here: tick rows, or filter by a tag and mark everyone with it. */}
       {mkSummary && (
         <div data-testid="marketing-summary" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", padding: "10px 12px", border: "1px solid var(--ui-border)", borderRadius: 8, marginBottom: 12, fontSize: 13, background: "var(--ui-surface-strong)" }}>
-          <span><strong>{mkSummary.marketing.toLocaleString()}</strong> of {mkSummary.total.toLocaleString()} contacts are marketing contacts ({mkSummary.emailable.toLocaleString()} can get campaign emails{mkSummary.noEmail > 0 ? `; ${mkSummary.noEmail.toLocaleString()} have no email address` : ""}{mkSummary.unsubscribed > 0 ? `; ${mkSummary.unsubscribed.toLocaleString()} unsubscribed` : ""}).</span>
+          <span><strong>{mkSummary.marketing.toLocaleString()}</strong> of {mkSummary.total.toLocaleString()} contacts are marketing contacts ({mkSummary.emailable.toLocaleString()} can get campaign emails{mkSummary.noEmail > 0 ? `; ${mkSummary.noEmail.toLocaleString()} have no email address` : ""}{mkSummary.blocked ? blockedText(mkSummary.blocked) : mkSummary.unsubscribed > 0 ? `; ${mkSummary.unsubscribed.toLocaleString()} unsubscribed` : ""}).</span>
           {mkSummary.budget && (
             <span style={{ color: mkSummary.budget.remaining !== null && mkSummary.emailable > mkSummary.budget.remaining ? "#b45309" : "var(--ui-text-muted)" }}>
               {mkSummary.budget.addon
