@@ -13,7 +13,7 @@ import { useSilo } from "@/context/SiloContext";
 // BF_PORTAL_INTERNAL_CALLER_RESOLVE_v1 — resolve inbound PSTN numbers and
 // client-to-client callers. Internal rings are resolved by the server from the
 // live conference rather than from a telephone number.
-async function resolveAndSetIncoming(base: { conferenceFriendly: string; fromDisplay: string; pendingCall?: any }) {
+async function resolveAndSetIncoming(base: { conferenceFriendly: string; fromDisplay: string; pendingCall?: any; line?: string | null }) {
   // BF_PORTAL_KEEP_RESOLVED_CALLER_v327
   // One ring arrives twice: the server's "conference.incoming" websocket event
   // and the Twilio Device "incoming" event, in whichever order the network
@@ -26,7 +26,7 @@ async function resolveAndSetIncoming(base: { conferenceFriendly: string; fromDis
   const alreadyResolved = !!prior?.contactId;
   useDialer.getState().setIncoming(
     alreadyResolved && prior
-      ? { ...prior, ...base, fromDisplay: prior.fromDisplay, phone: prior.phone ?? null, pendingCall: base.pendingCall ?? prior.pendingCall }
+      ? { ...prior, ...base, fromDisplay: prior.fromDisplay, phone: prior.phone ?? null, pendingCall: base.pendingCall ?? prior.pendingCall, line: base.line ?? prior.line ?? null }
       : base,
   );
   if (alreadyResolved) return;
@@ -68,7 +68,9 @@ useEffect(()=>{ if(initOnce.current) return; if(!authenticated || authStatus!=="
       const params = (call as any).customParameters ?? {};
       const fromRaw = params.get?.("From") ?? (call as any).parameters?.From ?? "";
       ringPush("device.incoming",{params: Object.fromEntries(params)});
-      void resolveAndSetIncoming({ conferenceFriendly: "", fromDisplay: String(fromRaw || "Incoming call"), pendingCall: call as any });
+      // BF_PORTAL_LINE_LABELS_v1 - BF-Server names the business line that was called (none = the main Boreal Financial line).
+      const line = String(params.get?.("line") ?? "").trim() || null;
+      void resolveAndSetIncoming({ conferenceFriendly: "", fromDisplay: String(fromRaw || "Incoming call"), pendingCall: call as any, line });
       call.on("cancel",()=>{ useDialer.getState().setIncoming(null); });
       call.on("disconnect",()=>{ useDialer.getState().setCall(null); useDialer.getState().setStatus("ready"); useDialer.getState().setIncoming(null); });
     });

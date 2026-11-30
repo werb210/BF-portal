@@ -65,7 +65,9 @@ export type DialerState = {
   conference: Conference | null;
   participants: Participant[];
   transcript: TranscriptSegment[];
-  incoming: { conferenceFriendly: string; fromDisplay: string; pendingCall?: any; isStaff?: boolean; contactId?: string | null; applicationId?: string | null; applicationName?: string | null; companyName?: string | null; phone?: string | null } | null;
+  incoming: { conferenceFriendly: string; fromDisplay: string; pendingCall?: any; isStaff?: boolean; contactId?: string | null; applicationId?: string | null; applicationName?: string | null; companyName?: string | null; phone?: string | null; line?: string | null } | null;
+  /** BF_PORTAL_LINE_LABELS_v1 - the business line chosen in "Calling from"; null = follow the top bar. */
+  fromSilo?: string | null;
   isOpen: boolean;
   isMinimized: boolean;
   ctx: DialerCtx;
