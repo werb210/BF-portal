@@ -1,10 +1,11 @@
 // BF_PORTAL_FLOATING_MEETING_v1 - the one place the in-portal Teams meeting is drawn. Full screen, or shrunk to a small
 // window in the corner that stays connected while staff use the rest of the portal (or share their screen to demo).
-import { lazy, Suspense, useEffect, type CSSProperties } from "react";
+import { Suspense, useEffect, type CSSProperties } from "react";
+import { lazyWithRetry } from "@/lib/lazyWithRetry"; // BF_PORTAL_LAZY_RETRY_v784 - every lazy chunk retries a stale deploy
 import { createPortal } from "react-dom";
 import { useMeeting } from "./meetingStore";
 
-const TeamsMeetingCall = lazy(() => import("./TeamsMeetingCall"));
+const TeamsMeetingCall = lazyWithRetry(() => import("./TeamsMeetingCall"));
 
 const btn: CSSProperties = { background: "transparent", color: "#fff", border: "1px solid #666", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 };
 const openTeams: CSSProperties = { display: "inline-flex", background: "#5b5fc7", color: "#fff", padding: "8px 14px", borderRadius: 8, fontWeight: 600, textDecoration: "none" };
