@@ -224,7 +224,7 @@ export default function MobileAppsPanel() {
             <div key={k} style={{ padding: "6px 0", borderTop: "1px solid var(--ui-border)" }}>
               <div style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
                 <strong style={{ minWidth: 150 }}>{k === "apple" ? "Apple App Store" : "Google Play"}</strong>
-                <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>{data.stores[k].connected ? "Connected" : "Not connected yet. " + data.stores[k].note}</span>
+                <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>{data.stores[k].connected ? "Connected. " + data.stores[k].note : "Not connected yet. " + data.stores[k].note}</span>
               </div>
               {/* BF_PORTAL_v909_PLAY_SETUP - the exact steps, not just "not connected". */}
               {!data.stores[k].connected && (
