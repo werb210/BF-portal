@@ -20,10 +20,10 @@ import ReachFilter, { asReach, type Reach } from "@/pages/crm/ReachFilter"; // B
 // BF_PORTAL_BI_MARKETING_REASON_v1 (Todd 2026-11-30) - "No" says why.
 const BI_BLOCK_LABEL: Record<string, string> = {
   bounced: "No - bad email (bounced)", spam: "No - marked as spam", unsubscribed: "No - unsubscribed",
-  said_no: "No - replied no", removed_from_outreach: "No - removed from outreach", deleted: "No - deleted", staff: "No - set by staff",
+  said_no: "No - replied no", staff: "No - asked staff to stop",
 };
 export function biMarketingLabel(r: { marketing_contact?: boolean | null; marketing_block?: string | null }): string {
-  if (r.marketing_contact !== false) return "Yes";
+  if (r.marketing_contact !== false) return r.marketing_block === "bounced" ? "Yes - bad email (bounced)" : "Yes";
   return BI_BLOCK_LABEL[r.marketing_block ?? ""] ?? "No";
 }
 type SortCol = "name" | "company_name" | "tags" | "lead_status" | "owner_name" | "marketing_contact" | "created_at"; // BF_PORTAL_CRM_COLUMNS_MATCH_v1
