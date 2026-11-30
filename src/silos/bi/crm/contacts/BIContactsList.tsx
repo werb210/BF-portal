@@ -17,6 +17,15 @@ import { CrmBulkTagActions, CrmTagChips, CrmTagViewBy, useTagCatalogue } from "@
 import { confirmAction } from "@/lib/confirmAction";
 import ReachFilter, { asReach, type Reach } from "@/pages/crm/ReachFilter"; // BF_PORTAL_CRM_REACH_FILTER_v1
 
+// BF_PORTAL_BI_MARKETING_REASON_v1 (Todd 2026-11-30) - "No" says why.
+const BI_BLOCK_LABEL: Record<string, string> = {
+  bounced: "No - bad email (bounced)", spam: "No - marked as spam", unsubscribed: "No - unsubscribed",
+  said_no: "No - replied no", staff: "No - asked staff to stop",
+};
+export function biMarketingLabel(r: { marketing_contact?: boolean | null; marketing_block?: string | null }): string {
+  if (r.marketing_contact !== false) return r.marketing_block === "bounced" ? "Yes - bad email (bounced)" : "Yes";
+  return BI_BLOCK_LABEL[r.marketing_block ?? ""] ?? "No";
+}
 type SortCol = "name" | "company_name" | "tags" | "lead_status" | "owner_name" | "marketing_contact" | "created_at"; // BF_PORTAL_CRM_COLUMNS_MATCH_v1
 
 type BIContactRow = {
@@ -29,6 +38,7 @@ type BIContactRow = {
   outreach_owner_id: string | null;
   tags: string[] | null;
   marketing_contact?: boolean | null; // BF_PORTAL_CRM_COLUMNS_MATCH_v1
+  marketing_block?: string | null; // BF_PORTAL_BI_MARKETING_REASON_v1
   created_at: string;
 };
 
@@ -189,7 +199,7 @@ export default function BIContactsList({ onUnfilteredTotal }: { onUnfilteredTota
         ...(!hiddenCols.has("tags") ? [{ label: "Tags", value: (r: BIContactRow) => r.tags }] : []),
         ...(!hiddenCols.has("lead_status") ? [{ label: "Lead status", value: (r: BIContactRow) => r.outreach_status }] : []),
         ...(!hiddenCols.has("owner_name") ? [{ label: "Owner", value: (r: BIContactRow) => ownerName(r.outreach_owner_id) }] : []),
-        ...(!hiddenCols.has("marketing_contact") ? [{ label: "Marketing contact", value: (r: BIContactRow) => (r.marketing_contact === false ? "No" : "Yes") }] : []),
+        ...(!hiddenCols.has("marketing_contact") ? [{ label: "Marketing contact", value: (r: BIContactRow) => biMarketingLabel(r) }] : []),
         { label: "Create date", value: (r) => r.created_at },
       ];
       await saveCsv(exportFileName("insurance-contacts"), rowsToCsv(all, cols));
@@ -261,7 +271,7 @@ export default function BIContactsList({ onUnfilteredTotal }: { onUnfilteredTota
       {!hiddenCols.has("tags") && <td style={tdStyle}><CrmTagChips tags={r.tags} catalogue={tagCatalogue} /></td>}{/* BF_PORTAL_BLOCK_v698_TAGS_COLUMN_v1 */}
       {!hiddenCols.has("lead_status") && <td style={tdStyle}>{r.outreach_status ? humanizeCode(r.outreach_status) : "New"}</td>}{/* BF_PORTAL_CRM_CONSISTENCY_v1 - "Contacted", like Financial's "New" */}
       {!hiddenCols.has("owner_name") && <td style={tdStyle}>{ownerName(r.outreach_owner_id)}</td>}
-      {!hiddenCols.has("marketing_contact") && <td style={tdStyle} data-testid="marketing-cell">{r.marketing_contact === false ? "No" : "Yes"}</td>}
+      {!hiddenCols.has("marketing_contact") && <td style={tdStyle} data-testid="marketing-cell">{biMarketingLabel(r)}</td>}
       <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>{formatDateTimeShort(r.created_at)}</td>{/* BF_PORTAL_CRM_CONSISTENCY_v1 - same date format as Financial */}
     </tr>
   )), [rows, isAdmin, selected, ownerName, hiddenCols, tagCatalogue, leadScores]); // BF_PORTAL_v856_CRM_UNIFY

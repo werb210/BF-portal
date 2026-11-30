@@ -41,7 +41,11 @@ const BLOCK_LABEL: Record<string, string> = {
 };
 export function marketingLabel(r: { marketing_contact?: boolean | null; marketing_opt_out?: boolean | null; marketing_block?: string | null }): string {
   if (r.marketing_opt_out === true) return BLOCK_LABEL[r.marketing_block ?? ""] ?? "Unsubscribed";
-  return r.marketing_contact === false ? "No" : "Yes";
+  if (r.marketing_contact === false) return "No";
+  // BF_PORTAL_MARKETING_ONLY_UNSUBSCRIBES_v1 - still a marketing contact, but email can't be sent to that address.
+  if (r.marketing_block === "bounced") return "Yes - bad email (bounced)";
+  if (r.marketing_block === "spam") return "Yes - marked as spam (not emailed)";
+  return "Yes";
 }
 
 function blockedText(b: { bounced: number; spam: number; unsubscribed: number; opted_out: number }): string {
