@@ -11,6 +11,7 @@ import { api } from "@/api";
 import { AuthedAudio } from "@/components/media/AuthedMedia";
 import TranscriptSearch from "@/components/crm/TranscriptSearch"; // CALL_TRANSCRIPT_SEARCH_v1
 import ContractTimelineLink from "@/features/activeContracts/ContractTimelineLink"; // BF_PORTAL_v864_ACTIVE_CONTRACTS
+import { TimelineField } from "@/components/crm/ActivityTimeline"; // BF_PORTAL_TIMELINE_JOIN_BUTTON_v1 - Teams links as a Join button, not a raw URL
 
 type EmailRow = {
   id: string;
@@ -160,8 +161,8 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
             {entry.kind !== "email" && entry.kind !== "call" && entry.kind !== "automation" && (
               <>
                 {entry.item.title && <div style={{ fontWeight: 500, color: "var(--ui-text)" }}>{entry.item.title}</div>}
-                {entry.item.body && <div style={{ color: "var(--ui-text-muted)", marginTop: 4, whiteSpace: "pre-wrap" }}>{entry.item.body}</div>}
-                {entry.item.extra && (entry.kind === "contract" ? <ContractTimelineLink contractId={entry.item.extra} /> : <div style={extra}>{entry.item.extra}</div>)}
+                {entry.item.body && <TimelineField text={entry.item.body} />}
+                {entry.item.extra && (entry.kind === "contract" ? <ContractTimelineLink contractId={entry.item.extra} /> : <TimelineField text={entry.item.extra} muted />)}
               </>
             )}
 

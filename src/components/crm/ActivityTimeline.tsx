@@ -33,7 +33,7 @@ function MeetingLink({ url }: { url: string }): JSX.Element | null {
   );
 }
 
-function TimelineField({ text, muted }: { text: string; muted?: boolean }): JSX.Element {
+export function TimelineField({ text, muted }: { text: string; muted?: boolean }): JSX.Element {
   const baseStyle: CSSProperties = muted ? extra : { color: "var(--ui-text-muted)", marginTop: 4, whiteSpace: "pre-wrap" };
   const m = text.length <= 600 ? text.match(TIMELINE_URL_RE) : null;
   if (!m) return <div style={baseStyle}>{text}</div>;
