@@ -8,7 +8,12 @@ type Person = { name: string | null; title: string | null; email: string | null;
   replied: string | null; call: string | null; demo: string | null; intake_opened: string | null; intake_sent: string | null };
 type Row = { company_id: string; company: string; city: string | null; region: string | null; country: string | null; registered_at: string;
   registered_reason: string; first_emailed: string | null; first_clicked: string | null; first_replied: string | null; first_call: string | null;
-  intake_opened: string | null; intake_sent: string | null; existing_agreement: boolean | null; existing_agreement_with: string | null; stage: string; people: Person[] };
+  intake_opened: string | null; intake_sent: string | null; existing_agreement: boolean | null; existing_agreement_with: string | null; stage: string; people: Person[];
+  rep_name?: string | null };
+// BF_PORTAL_REP_REGISTER_v1 (Todd 2026-11-30) - every contact a field rep (Tony) brought in, and how far it has got.
+type RepContact = { id: string; rep_id: string; rep_name: string; audience: string | null; full_name: string | null; company_name: string | null;
+  title: string | null; email: string | null; phone_e164: string | null; source: string; added_at: string; stage: string;
+  on_register: boolean; credited_to_rep: boolean; registered_at: string | null };
 type LinkRow = { id: string; label: string; created_by: string | null; created_at: string; revoked_at: string | null; last_viewed_at: string | null; views: number };
 
 export const day = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" }) : "—");
@@ -20,6 +25,8 @@ const BTN = "px-3 py-1.5 rounded-md text-sm font-medium bg-white/10 text-white h
 export default function RegisterTab() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [links, setLinks] = useState<LinkRow[]>([]);
+  const [repRows, setRepRows] = useState<RepContact[]>([]);
+  const [repFilter, setRepFilter] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [newUrl, setNewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +37,7 @@ export default function RegisterTab() {
       const r: any = await api<any>("/api/v1/bi/pgi-register");
       setRows(Array.isArray(r?.rows) ? r.rows : []);
       setLinks(Array.isArray(r?.links) ? r.links : []);
+      setRepRows(Array.isArray(r?.rep_contacts) ? r.rep_contacts : []);
     } catch (e) { setError((e as Error)?.message || "Could not load the register."); setRows([]); }
   };
   useEffect(() => { void load(); }, []);
@@ -52,6 +60,9 @@ export default function RegisterTab() {
 
   if (!rows) return <p className="text-white/70">Loading…</p>;
   const live = links.filter((l) => !l.revoked_at);
+  const repNames = Array.from(new Set(repRows.map((x) => x.rep_name))).sort();
+  const shownReps = repRows.filter((x) => !repFilter || x.rep_name === repFilter);
+  const credited = shownReps.filter((x) => x.on_register && x.credited_to_rep).length;
   return (
     <div className="space-y-6" data-testid="pgi-register">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -92,10 +103,10 @@ export default function RegisterTab() {
         <table className="min-w-full divide-y divide-white/10">
           <thead><tr>
             <th className={TH}>Firm</th><th className={TH}>Registered</th><th className={TH}>Because</th><th className={TH}>First emailed</th>
-            <th className={TH}>Clicked</th><th className={TH}>Replied</th><th className={TH}>Call</th><th className={TH}>Intake</th><th className={TH}>Existing agreement</th><th className={TH}>Stage</th>
+            <th className={TH}>Clicked</th><th className={TH}>Replied</th><th className={TH}>Call</th><th className={TH}>Intake</th><th className={TH}>Existing agreement</th><th className={TH}>Stage</th><th className={TH}>Introduced by</th>
           </tr></thead>
           <tbody className="divide-y divide-white/5">
-            {rows.length === 0 && <tr><td className={TD} colSpan={10}>No firms yet.</td></tr>}
+            {rows.length === 0 && <tr><td className={TD} colSpan={11}>No firms yet.</td></tr>}
             {rows.map((r) => (
               <Fragment key={r.company_id}>
                 <tr className="cursor-pointer hover:bg-white/5" onClick={() => setOpen(open === r.company_id ? null : r.company_id)}>
@@ -105,9 +116,10 @@ export default function RegisterTab() {
                   <td className={TD}>{r.intake_sent ? `Sent ${day(r.intake_sent)}` : r.intake_opened ? `Opened ${day(r.intake_opened)}` : "—"}</td>
                   <td className={TD}>{r.existing_agreement === null ? "—" : r.existing_agreement ? `Yes${r.existing_agreement_with ? ` (${r.existing_agreement_with})` : ""}` : "No"}</td>
                   <td className={TD}>{r.stage}</td>
+                  <td className={TD}>{r.rep_name ?? "Boreal Risk Management"}</td>
                 </tr>
                 {open === r.company_id && (
-                  <tr><td colSpan={10} className="bg-white/5 px-3 py-3">
+                  <tr><td colSpan={11} className="bg-white/5 px-3 py-3">
                     <table className="min-w-full">
                       <thead><tr><th className={TH}>Person</th><th className={TH}>Emailed</th><th className={TH}>Opened</th><th className={TH}>Clicked</th><th className={TH}>Replied</th><th className={TH}>Call</th><th className={TH}>Demo</th><th className={TH}>Intake</th></tr></thead>
                       <tbody>{r.people.map((p, i) => (
@@ -125,6 +137,48 @@ export default function RegisterTab() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="space-y-3" data-testid="register-rep-contacts">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="max-w-3xl">
+            <h2 className="text-xl font-semibold text-white">Rep contacts</h2>
+            <p className="mt-1 text-sm text-white/70">
+              Everyone a field rep added on their page or through their QR code. A bank or lender the rep met goes on the register in the rep&apos;s name;
+              brokers are listed here but stay off the register for now.
+              {shownReps.length > 0 && ` ${shownReps.length} contacts, ${credited} on the register in the rep's name.`}
+            </p>
+          </div>
+          {repNames.length > 1 && (
+            <select value={repFilter} onChange={(e) => setRepFilter(e.target.value)} aria-label="Rep"
+              className="rounded-md border border-white/20 bg-black/30 px-2 py-1.5 text-sm text-white">
+              <option value="">All reps</option>
+              {repNames.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          )}
+        </div>
+        <div className="overflow-x-auto rounded-lg border border-white/10">
+          <table className="min-w-full divide-y divide-white/10">
+            <thead><tr>
+              <th className={TH}>Rep</th><th className={TH}>Person</th><th className={TH}>Firm</th><th className={TH}>Type</th>
+              <th className={TH}>Added</th><th className={TH}>Stage</th><th className={TH}>Register</th>
+            </tr></thead>
+            <tbody className="divide-y divide-white/5">
+              {shownReps.length === 0 && <tr><td className={TD} colSpan={7}>No rep contacts yet. Reps add them on their own page (Insurance &gt; Partners &gt; Reps).</td></tr>}
+              {shownReps.map((x) => (
+                <tr key={x.id}>
+                  <td className={TD}>{x.rep_name}</td>
+                  <td className={TD}><div>{x.full_name ?? "—"}</div><div className="text-xs text-white/50">{[x.title, x.email, x.phone_e164].filter(Boolean).join(" · ")}</div></td>
+                  <td className={TD}>{x.company_name ?? "—"}</td>
+                  <td className={TD}>{x.audience === "broker" ? "Broker" : x.audience === "lender" ? "Bank or lender" : "—"}</td>
+                  <td className={TD}>{day(x.added_at)}{x.source === "qr" ? " (QR)" : x.source === "card" ? " (card)" : ""}</td>
+                  <td className={TD}>{x.stage}</td>
+                  <td className={TD}>{x.on_register ? (x.credited_to_rep ? `Yes, ${day(x.registered_at)}` : `Yes, by another source`) : x.audience === "broker" ? "Brokers not yet" : "Not yet"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
