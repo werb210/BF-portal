@@ -155,3 +155,43 @@ export function LeadRotationSettings() {
     </div>
   );
 }
+
+// BF_PORTAL_EMAIL_CONTACTS_v1 (Todd 2026-12-01) - Settings > Email > Contacts from email: whether mail staff send from
+// Outlook or a phone creates contacts for people not in the CRM, and whether email signatures fill blank details.
+type EmailContactSettings = { create_from_sent: "off" | "work" | "all"; enrich_from_signatures: boolean };
+
+export function EmailContactsSettings() {
+  const [s, setS] = useState<EmailContactSettings | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<{ data: EmailContactSettings }>("/api/crm/settings/email-contacts")
+      .then((r) => setS(r.data))
+      .catch((e) => { setErr(errText(e, "Could not load the setting.")); setS({ create_from_sent: "work", enrich_from_signatures: true }); });
+  }, []);
+  const save = async (next: EmailContactSettings) => {
+    setS(next); setErr(null); setOk(null);
+    try { setS((await api.put<{ data: EmailContactSettings }>("/api/crm/settings/email-contacts", next)).data); setOk("Saved."); }
+    catch (e) { setErr(errText(e, "Could not save it.")); }
+  };
+  return (
+    <div data-testid="email-contacts-settings">
+      <Section id="email-contacts" title="Contacts from email" intro="Email staff send from Outlook or a phone is logged to the contact. These choices decide what happens with people who are not in the CRM yet, and with the details people put under their name. The Never log list always wins.">
+        {s ? (
+          <>
+            <Field id="ec-create" label="New contacts from email you send">
+              <select id="ec-create" aria-label="New contacts from email you send" value={s.create_from_sent} onChange={(e) => void save({ ...s, create_from_sent: e.target.value as EmailContactSettings["create_from_sent"] })} style={{ ...input, maxWidth: 360 }}>
+                <option value="work">Work addresses only (skip gmail, outlook, shaw and other personal mail)</option>
+                <option value="all">Everyone I email</option>
+                <option value="off">Off - only log mail to people already in the CRM</option>
+              </select>
+            </Field>
+            <Toggle id="ec-sig" label="Fill in blank job titles, companies and phone numbers from email signatures" checked={s.enrich_from_signatures} onChange={(v) => void save({ ...s, enrich_from_signatures: v })} />
+            <p style={muted}>Signatures only fill fields that are empty; nothing staff typed is changed. Each fill shows in the contact's History as "Email".</p>
+          </>
+        ) : <p style={muted}>Loading…</p>}
+        <Notice error={err} ok={ok} />
+      </Section>
+    </div>
+  );
+}
