@@ -2,6 +2,7 @@
 // not in the left nav. Two previous attempts filed it in sidebar groups.
 // BF_PORTAL_MARKETING_FUNNEL_LIVE_v1 — Analytics tab renders the live
 // application funnel from GET /api/marketing/funnel (respondOk envelope).
+import { serverMessage } from "@/components/marketing/marketingTools"; // BF_PORTAL_CAMPAIGN_LINK_CHECK_v1
 import { useCallback, useContext, useEffect, useState } from "react";
 import SocialPanel from "@/social/SocialPanel"; // BF_PORTAL_v937_SOCIAL_POSTING
 import { Navigate } from "react-router-dom"; // BF_PORTAL_v864_CONTENT_TAB
@@ -730,10 +731,11 @@ function EmailComposerPanel() {
       const r = (res?.data ?? res) as { test?: boolean; ok?: boolean; sent?: number; failed?: number; configured?: boolean; error?: string; queued?: boolean; jobId?: string; total?: number };
       if (r?.configured === false) setMsg("SendGrid not connected yet (set SENDGRID_API_KEY).");
       else if (r?.error) setMsg(r.error);
+      else if (r?.test && (r as any)?.warning) setMsg(`Test sent, but ${String((r as any).warning).replace(/^Not sent: /, "")}`); // BF_PORTAL_CAMPAIGN_LINK_CHECK_v1
       else if (r?.test) setMsg(r.ok ? "Test sent." : "Test failed.");
       else if (r?.queued) { void pollSendJob(String(r.jobId), Number(r.total ?? count), setMsg); }
       else setMsg(`Sent ${r?.sent ?? 0}${r?.failed ? `, ${r.failed} failed` : ""}.`);
-    } catch { setMsg("Send failed."); } finally { setBusy(false); }
+    } catch (e) { setMsg(serverMessage(e, "Send failed.")); } finally { setBusy(false); } // BF_PORTAL_CAMPAIGN_LINK_CHECK_v1 - the server's reason, e.g. a broken link
   };
   if (seg && !seg.configured) {
     return <section className="drawer-section"><div className="drawer-section__title mb-2">Email</div><p style={{ color: "var(--ui-text-muted)" }}>Not connected yet. Set SENDGRID_API_KEY and SENDGRID_FROM, and authenticate your sending domain, to send marketing email.</p></section>;
