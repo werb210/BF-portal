@@ -5,6 +5,7 @@
 (function () {
   "use strict";
   var API = "https://server.boreal.financial";
+  var BI_API = "https://bi-server-cse0apamgkheb9d5.canadacentral-01.azurewebsites.net"; // BI contacts live in BI-Server
   var PORTAL = "https://staff.boreal.financial";
   var KEY = "boreal.outlook.auth";
   var app = document.getElementById("app");
@@ -19,7 +20,7 @@
     var auth = readAuth();
     var headers = Object.assign({ "Content-Type": "application/json" }, (opts && opts.headers) || {});
     if (auth && auth.token) headers.Authorization = "Bearer " + auth.token;
-    var r = await fetch(API + path, Object.assign({}, opts || {}, { headers: headers }));
+    var r = await fetch((/^https:/.test(path) ? "" : API) + path, Object.assign({}, opts || {}, { headers: headers }));
     if (r.status === 401 && !retried && auth && auth.refreshToken) {
       var rr = await fetch(API + "/api/auth/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken: auth.refreshToken }) });
       if (rr.ok) {
@@ -126,10 +127,17 @@
       var msg = document.getElementById("msg");
       this.disabled = true;
       try {
-        await call("/api/crm/contacts", { method: "POST", headers: { "X-Silo": silo }, body: JSON.stringify({
-          first_name: document.getElementById("fn").value.trim(), last_name: document.getElementById("ln").value.trim(),
-          email: s.email, silo: silo, source: "outlook",
-        }) });
+        var first = document.getElementById("fn").value.trim(), last = document.getElementById("ln").value.trim();
+        if (silo === "BI") {
+          // BF_PORTAL_OUTLOOK_ADDIN_BI_v1 - a Boreal Risk Management contact is made in BI-Server, like the portal's BI CRM.
+          await call(BI_API + "/api/v1/bi/crm/contacts", { method: "POST", body: JSON.stringify({
+            full_name: (first + " " + last).trim() || null, email: s.email, tags: ["outlook"],
+          }) });
+        } else {
+          await call("/api/crm/contacts", { method: "POST", headers: { "X-Silo": silo }, body: JSON.stringify({
+            first_name: first, last_name: last, email: s.email, silo: silo, source: "outlook",
+          }) });
+        }
         msg.className = "ok"; msg.textContent = "Added.";
         setTimeout(loadSender, 600);
       } catch (e) { this.disabled = false; msg.className = "err"; msg.textContent = e.message === "signin" ? "Please sign in again." : e.message; }
