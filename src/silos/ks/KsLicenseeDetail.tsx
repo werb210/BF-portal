@@ -131,6 +131,53 @@ function EditForm({ licensee, fields, title, note }: { licensee: KsLicensee; fie
   );
 }
 
+// BF_PORTAL_KS_BILLING_TOOLS_v1 (Todd 2026-12-01, HubSpot parity) - collect a late payment (copy the pay link or email
+// the reminder now) and pause or resume billing. Pausing stops Stripe charging; the licensee keeps its service.
+export function BillingTools({ l }: { l: KsLicensee }) {
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["ks", "licensee", l.id] });
+  const [reason, setReason] = useState("");
+  const [resumeOn, setResumeOn] = useState("");
+  const link = useMutation({ mutationFn: () => ksApi.payLink(l.id) });
+  const remind = useMutation({ mutationFn: () => ksApi.sendPaymentReminder(l.id), onSuccess: refresh });
+  const pause = useMutation({ mutationFn: () => ksApi.pauseBilling(l.id, { reason: reason.trim() || undefined, resume_on: resumeOn || undefined }), onSuccess: refresh });
+  const resume = useMutation({ mutationFn: () => ksApi.resumeBilling(l.id), onSuccess: refresh });
+  const errors = [link.error, remind.error, pause.error, resume.error].filter(Boolean);
+  const paused = Boolean(l.billing_paused_at);
+  const hasSub = Boolean((l as Record<string, unknown>).stripe_subscription_id);
+  return (
+    <Section title="Billing tools">
+      {errors.map((e, i) => <ErrorBox key={i} error={e} />)}
+      {paused ? (
+        <p role="status" data-testid="ks-billing-paused">
+          Billing paused since {date(l.billing_paused_at)}{l.billing_resume_on ? `, resumes ${date(l.billing_resume_on)}` : ""}{l.billing_pause_reason ? ` (${l.billing_pause_reason})` : ""}.
+        </p>
+      ) : null}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+        <Button testId="ks-pay-link" disabled={link.isPending} onClick={() => link.mutate()}>Get pay link</Button>
+        <Button testId="ks-remind" disabled={remind.isPending} onClick={() => { void confirmAction(`Email ${l.contact_email} a payment reminder with the link to pay now?`).then((ok) => { if (ok) remind.mutate(); }); }}>
+          Send payment reminder
+        </Button>
+        {paused ? (
+          <Button testId="ks-resume" disabled={resume.isPending} onClick={() => { void confirmAction(`Resume billing for ${l.company_name}? Stripe starts charging again from the next invoice.`).then((ok) => { if (ok) resume.mutate(); }); }}>
+            Resume billing
+          </Button>
+        ) : hasSub ? (
+          <>
+            <Field name="Reason (optional)"><input aria-label="Pause reason" style={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Seasonal slowdown" /></Field>
+            <Field name="Resume on (optional)"><input aria-label="Resume on" type="date" style={input} value={resumeOn} onChange={(e) => setResumeOn(e.target.value)} /></Field>
+            <Button testId="ks-pause" disabled={pause.isPending} onClick={() => { void confirmAction(`Pause billing for ${l.company_name}? Stripe stops charging${resumeOn ? ` until ${resumeOn}` : " until you resume it"}; their service keeps working.`).then((ok) => { if (ok) pause.mutate(); }); }}>
+              Pause billing
+            </Button>
+          </>
+        ) : null}
+      </div>
+      {link.data ? <p role="status">{link.data.link ? <>Pay link: <a href={link.data.link} target="_blank" rel="noreferrer" style={linkStyle}>{link.data.link}</a></> : "No open invoice to pay."}</p> : null}
+      {remind.data ? <p role="status">{remind.data.ok ? "Reminder sent." : "The reminder could not be sent."}{remind.data.link ? "" : " There was no open invoice, so it has no pay link."}</p> : null}
+    </Section>
+  );
+}
+
 function Actions({ l }: { l: KsLicensee }) {
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries({ queryKey: ["ks", "licensee", l.id] });
@@ -303,6 +350,7 @@ export default function KsLicenseeDetail() {
       </div>
 
       <Actions l={l} />
+      <BillingTools l={l} />
       <EditForm
         key={`plan-${l.id}-${l.plan}-${l.seats}-${l.status}-${l.billing_interval}-${l.support_level}-${l.extra_storage_blocks}-${String(l.onboarding_fee_paid)}-${String(l.addons?.marketing === true)}`}
         licensee={l}

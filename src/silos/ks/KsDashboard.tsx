@@ -8,7 +8,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/api";
 import SiloBoard, { cardLink, FlowsTable, MUTED, Num, numGrid, type BoardSection, type FlowRow } from "@/pages/dashboard/SiloBoard";
 import TeamMessagesCard from "@/pages/dashboard/TeamMessagesCard";
-import { ksApi } from "./ksApi";
+import { ksApi, type KsMrrReport, type KsMrrRow } from "./ksApi";
 import { Badge, Button, confirmAction, date, ErrorBox, Loading, money } from "./ksUi";
 import { isInternalCode } from "@/utils/labels";
 
@@ -27,6 +27,7 @@ export default function KsDashboard() {
   const dash = useQuery({ queryKey: ["ks", "dashboard"], queryFn: ksApi.dashboard });
   const watch = useQuery({ queryKey: ["ks", "watchlist"], queryFn: ksApi.watchlist });
   const backfill = useMutation({ mutationFn: ksApi.pgiBackfill });
+  const mrr = useQuery({ queryKey: ["ks", "mrr"], queryFn: ksApi.mrrReport }); // BF_PORTAL_KS_BILLING_TOOLS_v1
   const flows = useKsFlows();
 
   if (dash.isLoading) return <Loading what="the Keystone dashboard" />;
@@ -48,6 +49,11 @@ export default function KsDashboard() {
           <Num label="Open requests" value={<Link to="/silo/ks/requests" style={cardLink}>{d.open_requests}</Link>} hint="Upgrade and storage" />
         </div>
       ),
+    },
+    {
+      // BF_PORTAL_KS_BILLING_TOOLS_v1 (Todd 2026-12-01, HubSpot parity) - the MRR report from KS-Ops.
+      key: "ks_dash_mrr", title: "MRR report", size: "full", description: "MRR by plan, new and lost this month, paused and past-due billing, and the trend.",
+      render: () => mrr.error ? <ErrorBox error={mrr.error} /> : !mrr.data ? <Loading what="the MRR report" /> : <MrrReport r={mrr.data} />,
     },
     {
       key: "ks_dash_status", title: "Licensees by status", size: "half", description: "How many licensees are in each status.",
@@ -111,4 +117,53 @@ export default function KsDashboard() {
     </>
   );
   return <SiloBoard silo="KS" title="Keystone operations" sections={sections} actions={actions} />;
+}
+
+// BF_PORTAL_KS_BILLING_TOOLS_v1 - the MRR report card.
+function MrrList({ title, rows, cur, extra }: { title: string; rows: Array<KsMrrRow & { since?: string | null; resume_on?: string | null }>; cur: string; extra?: (r: KsMrrRow & { since?: string | null; resume_on?: string | null }) => string }) {
+  return (
+    <div>
+      <strong style={{ fontSize: 13 }}>{title} ({rows.length})</strong>
+      {rows.length ? (
+        <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 13 }}>
+          {rows.map((r) => <li key={r.id}><Link to={`/silo/ks/crm/licensees/${r.id}`} style={cardLink}>{r.company_name}</Link> · {money(r.mrr, cur)}{extra ? extra(r) : ""}</li>)}
+        </ul>
+      ) : <p style={{ margin: "4px 0 0", color: MUTED, fontSize: 13 }}>None.</p>}
+    </div>
+  );
+}
+
+function MrrTrend({ points, cur }: { points: KsMrrReport["trend"]; cur: string }) {
+  if (points.length < 2) return <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>The trend fills in as daily snapshots are taken.</p>;
+  const w = 600; const h = 80; const max = Math.max(1, ...points.map((p) => p.mrr));
+  const xy = points.map((p, i) => `${(i / (points.length - 1)) * w},${h - (p.mrr / max) * (h - 6) - 3}`).join(" ");
+  const last = points[points.length - 1]!;
+  return (
+    <figure style={{ margin: 0 }}>
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img" aria-label={`MRR from ${points[0]!.day} to ${last.day}, now ${money(last.mrr, cur)}`}>
+        <polyline points={xy} fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <figcaption style={{ color: MUTED, fontSize: 12 }}>{points[0]!.day} to {last.day}</figcaption>
+    </figure>
+  );
+}
+
+export function MrrReport({ r }: { r: KsMrrReport }) {
+  const cur = r.currency || "CAD";
+  return (
+    <div style={{ display: "grid", gap: 12 }} data-testid="ks-mrr-report">
+      <div style={numGrid}>
+        <Num label="MRR" value={money(r.mrr, cur)} hint={`${r.paying} paying`} />
+        <Num label="ARR" value={money(r.arr, cur)} hint="MRR × 12" />
+        {r.by_plan.map((p) => <Num key={p.plan} label={p.plan.charAt(0).toUpperCase() + p.plan.slice(1)} value={money(p.mrr, cur)} hint={`${p.licensees} licensee${p.licensees === 1 ? "" : "s"}`} />)}
+      </div>
+      <MrrTrend points={r.trend} cur={cur} />
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+        <MrrList title="New this month" rows={r.new_this_month} cur={cur} />
+        <MrrList title="Lost this month" rows={r.lost_this_month} cur={cur} />
+        <MrrList title="Billing paused" rows={r.paused} cur={cur} extra={(x) => (x.resume_on ? `, resumes ${x.resume_on}` : "")} />
+        <MrrList title="Past due" rows={r.past_due} cur={cur} extra={(x) => (x.since ? `, since ${date(x.since)}` : "")} />
+      </div>
+    </div>
+  );
 }

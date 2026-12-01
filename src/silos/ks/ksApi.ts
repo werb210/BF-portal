@@ -226,6 +226,9 @@ export type KsLicenseeSummary = {
 };
 
 export type KsLicensee = KsLicenseeSummary & {
+  billing_paused_at?: string | null; // BF_PORTAL_KS_BILLING_TOOLS_v1
+  billing_pause_reason?: string | null;
+  billing_resume_on?: string | null;
   legal_name: string;
   contact_name: string;
   contact_email: string;
@@ -355,6 +358,16 @@ export type KsInvoicePreview = {
 
 const enc = encodeURIComponent;
 
+export type KsMrrRow = { id: string; company_name: string; mrr: number };
+export type KsMrrReport = {
+  currency: string; mrr: number; arr: number; paying: number;
+  by_plan: Array<{ plan: string; licensees: number; mrr: number }>;
+  new_this_month: KsMrrRow[]; lost_this_month: KsMrrRow[];
+  paused: Array<KsMrrRow & { resume_on: string | null }>;
+  past_due: Array<KsMrrRow & { since: string | null }>;
+  trend: Array<{ day: string; mrr: number; paying: number }>;
+};
+
 export const ksApi = {
   me: () => ksRequest<{ user: KsStaffUser }>("/api/ops/auth/me"),
   dashboard: () => ksRequest<KsDashboard>("/api/ops/dashboard"),
@@ -381,6 +394,13 @@ export const ksApi = {
   billingCheckout: (id: string) =>
     ksRequest<{ url: string; session_id: string }>(`/api/ops/licensees/${enc(id)}/billing/checkout`, { method: "POST", body: {} }),
   pgiLink: (id: string) => ksRequest<{ ok: boolean; action: string }>(`/api/ops/licensees/${enc(id)}/pgi-link`, { method: "POST", body: {} }),
+  // BF_PORTAL_KS_BILLING_TOOLS_v1 - KS-Ops billing tools (src/routes/opsBilling.ts).
+  payLink: (id: string) => ksRequest<{ link: string | null }>(`/api/ops/licensees/${enc(id)}/billing/pay-link`),
+  sendPaymentReminder: (id: string) => ksRequest<{ ok: boolean; link: string | null }>(`/api/ops/licensees/${enc(id)}/billing/remind`, { method: "POST", body: {} }),
+  pauseBilling: (id: string, body: { reason?: string; resume_on?: string }) =>
+    ksRequest<{ ok: boolean; licensee: KsLicensee }>(`/api/ops/licensees/${enc(id)}/billing/pause`, { method: "POST", body }),
+  resumeBilling: (id: string) => ksRequest<{ ok: boolean; licensee: KsLicensee }>(`/api/ops/licensees/${enc(id)}/billing/resume`, { method: "POST", body: {} }),
+  mrrReport: () => ksRequest<KsMrrReport>("/api/ops/reports/mrr"),
   markPurged: (id: string) => ksRequest<{ result: string }>(`/api/ops/licensees/${enc(id)}/purged`, { method: "POST", body: {} }),
 
   tickets: (filter: { status?: string; licensee_id?: string } = {}) =>
