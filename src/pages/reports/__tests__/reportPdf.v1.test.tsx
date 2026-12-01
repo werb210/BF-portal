@@ -36,3 +36,15 @@ describe("buildPdf", () => {
     expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
   });
 });
+
+describe("pageCuts", () => {
+  it("ends a page between cards instead of through one", async () => {
+    const { pageCuts } = await vi.importActual<typeof import("../exportPdf")>("../exportPdf");
+    // cards: 0-900, 920-1400; a page holds 1000 -> first page ends at 900/920, not 1000.
+    expect(pageCuts(1400, 1000, [{ top: 0, bottom: 900 }, { top: 920, bottom: 1400 }])).toEqual([920, 1400]);
+  });
+  it("splits a card taller than a page", async () => {
+    const { pageCuts } = await vi.importActual<typeof import("../exportPdf")>("../exportPdf");
+    expect(pageCuts(2500, 1000, [{ top: 0, bottom: 2500 }])).toEqual([1000, 2000, 2500]);
+  });
+});
