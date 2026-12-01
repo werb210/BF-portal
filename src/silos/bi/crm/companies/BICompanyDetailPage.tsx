@@ -16,6 +16,7 @@ import { BI_CRM_BACKEND } from "@/components/crm/unified/crmUnifiedApi"; // BF_P
 import { useTagCatalogue } from "@/components/crm/unified/CrmTags"; // BF_PORTAL_v856_CRM_UNIFY
 import { CrmDuplicatesBanner } from "@/components/crm/unified/CrmDuplicates"; // BF_PORTAL_v856_CRM_UNIFY
 import CustomFieldsPanel from "@/crmFields/CustomFieldsPanel"; // BF_PORTAL_v927_BI_CUSTOM_FIELDS
+import BIRecordHistory from "../BIRecordHistory"; // BF_PORTAL_BI_HISTORY_RECYCLE_v1
 import { CrmAiSummary } from "@/components/crm/unified/CrmAiSummary"; // BF_PORTAL_v856_CRM_UNIFY
 import { CrmCompanyDetails, CrmCompanyPeople, CrmCompanyTagEditor } from "@/components/crm/unified/CrmCompany"; // BF_PORTAL_v856_CRM_UNIFY
 import { api } from "@/api";
@@ -326,6 +327,7 @@ export default function BICompanyDetailPage() {
         <CrmDuplicatesBanner backend={BI_CRM_BACKEND} entity="company" id={id} />{/* BF_PORTAL_v856_CRM_UNIFY */}
         {id ? <CustomFieldsPanel object="company" recordId={String(id)} /> : null}{/* BF_PORTAL_v927_BI_CUSTOM_FIELDS */}
         <CrmAiSummary backend={BI_CRM_BACKEND} entity="company" id={id} />{/* BF_PORTAL_v856_CRM_UNIFY - same spot as on a contact */}
+              <BIRecordHistory entity="company" id={id} />{/* BF_PORTAL_BI_HISTORY_RECYCLE_v1 */}
         <BICompanyActivity companyId={co.id} refreshKey={refreshKey} />
         <div style={{ ...panel, marginTop: 16 }}>
           <div style={panelHeader}>

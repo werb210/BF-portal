@@ -33,7 +33,8 @@ export function showValue(v: string | null): string {
 
 const muted: CSSProperties = { color: "var(--ui-text-muted)", fontSize: 12 };
 
-export default function RecordHistory({ entity, id }: { entity: "contact" | "company"; id: string }) {
+// BF_PORTAL_BI_HISTORY_RECYCLE_v1 - apiBase "/api/v1/bi/crm" reads the BI silo's history from BI-Server (same shape).
+export default function RecordHistory({ entity, id, apiBase = "/api/crm" }: { entity: "contact" | "company"; id: string; apiBase?: string }) {
   const [rows, setRows] = useState<HistoryRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [field, setField] = useState("");
@@ -42,11 +43,11 @@ export default function RecordHistory({ entity, id }: { entity: "contact" | "com
     let alive = true;
     setRows(null);
     setError(null);
-    api.get<{ data: HistoryRow[] }>(`/api/crm/${entity === "contact" ? "contacts" : "companies"}/${id}/history`)
+    api.get<{ data: HistoryRow[] }>(`${apiBase}/${entity === "contact" ? "contacts" : "companies"}/${id}/history`)
       .then((r) => { if (alive) setRows(Array.isArray(r?.data) ? r.data : []); })
       .catch(() => { if (alive) setError("Could not load the history."); });
     return () => { alive = false; };
-  }, [entity, id]);
+  }, [entity, id, apiBase]);
 
   const fields = useMemo(() => {
     const m = new Map<string, string>();

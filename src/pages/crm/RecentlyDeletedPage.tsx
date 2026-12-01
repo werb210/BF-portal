@@ -29,8 +29,10 @@ export function daysLeft(purgeAt: string, now = Date.now()): number {
   return Math.max(0, Math.ceil((t - now) / 86_400_000));
 }
 
-export default function RecentlyDeletedPage() {
-  const base = useCrmBase();
+// BF_PORTAL_BI_HISTORY_RECYCLE_v1 - apiBase "/api/v1/bi/crm" lists the BI silo's deleted records from BI-Server.
+export default function RecentlyDeletedPage({ apiBase = "/api/crm", base: baseOverride }: { apiBase?: string; base?: string } = {}) {
+  const ctxBase = useCrmBase();
+  const base = baseOverride ?? ctxBase;
   const [rows, setRows] = useState<DeletedRow[] | null>(null);
   const [entity, setEntity] = useState<"" | "contact" | "company">("");
   const [q, setQ] = useState("");
@@ -43,10 +45,10 @@ export default function RecentlyDeletedPage() {
     if (entity) params.set("entity", entity);
     if (q.trim()) params.set("q", q.trim());
     setError(null);
-    api.get<{ data: DeletedRow[] }>(`/api/crm/recycle-bin${params.toString() ? `?${params}` : ""}`)
+    api.get<{ data: DeletedRow[] }>(`${apiBase}/recycle-bin${params.toString() ? `?${params}` : ""}`)
       .then((r) => setRows(Array.isArray(r?.data) ? r.data : []))
       .catch(() => setError("Could not load recently deleted records."));
-  }, [entity, q]);
+  }, [entity, q, apiBase]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -58,7 +60,7 @@ export default function RecentlyDeletedPage() {
     setMessage(null);
     setError(null);
     try {
-      await api.post(`/api/crm/recycle-bin/${row.id}/restore`, {});
+      await api.post(`${apiBase}/recycle-bin/${row.id}/restore`, {});
       setMessage({
         text: `${row.label ?? "The record"} is back in the CRM.`,
         to: `${base}/${row.entity === "contact" ? "contacts" : "companies"}/${row.record_id}`,
