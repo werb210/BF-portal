@@ -284,6 +284,32 @@ export default function PipelinePage() {
     await move(cardId, toStage);
   }
 
+  // BF_PORTAL_BOARD_ORDER_v1 (Todd 2026-12-01, HubSpot parity) - drop a card on another card in the same column to put it
+  // just above that card. The column's new order is saved (POST /api/portal/applications/board-order) so everyone sees
+  // it; moving a card to another stage drops it into that stage's normal order.
+  const [dropBefore, setDropBefore] = useState<string | null>(null);
+  async function handleReorder(stage: string, targetId: string) {
+    const cardId = dragging;
+    setDragging(null); setDropBefore(null);
+    if (!cardId || cardId === targetId) return;
+    const column = cards.filter((c) => effectiveStage(c) === stage);
+    if (!column.some((c) => c.id === cardId)) return;
+    const ids = column.map((c) => c.id).filter((id) => id !== cardId);
+    ids.splice(Math.max(0, ids.indexOf(targetId)), 0, cardId);
+    const rank = new Map(ids.map((id, i) => [id, i]));
+    setCards((prev) => {
+      const rest = prev.filter((c) => !rank.has(c.id));
+      const sorted = prev.filter((c) => rank.has(c.id)).sort((a, b) => (rank.get(a.id)! - rank.get(b.id)!));
+      return [...sorted, ...rest];
+    });
+    try {
+      await api.post("/api/portal/applications/board-order", { stage, ids });
+    } catch (e) {
+      window.alert(`Could not save the new order: ${e instanceof Error ? e.message : String(e)}`);
+      load();
+    }
+  }
+
   if (loading) return (
     <div style={{ padding: 32, color: "var(--ui-text-muted)", fontSize: 14 }}>Loading pipeline…</div>
   );
@@ -351,8 +377,13 @@ export default function PipelinePage() {
                     key={card.id}
                     draggable={!acting && !deleting}
                     onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDragging(card.id); }}
-                    onDragEnd={() => { setDragging(null); setDragOver(null); }}
-                    style={{ cursor: "grab", opacity: dragging === card.id ? 0.4 : 1 }}>
+                    onDragEnd={() => { setDragging(null); setDragOver(null); setDropBefore(null); }}
+                    // BF_PORTAL_BOARD_ORDER_v1 - same column: drop above this card. Another column: the column's drop moves stage.
+                    onDragOver={(e) => { if (dragging && dragging !== card.id && col.some((c) => c.id === dragging)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "move"; setDropBefore(card.id); setDragOver(null); } }}
+                    onDragLeave={() => setDropBefore((cur) => (cur === card.id ? null : cur))}
+                    onDrop={(e) => { if (dragging && col.some((c) => c.id === dragging)) { e.preventDefault(); e.stopPropagation(); void handleReorder(stage, card.id); } }}
+                    data-testid={`pipeline-card-${card.id}`}
+                    style={{ cursor: "grab", opacity: dragging === card.id ? 0.4 : 1, borderTop: dropBefore === card.id ? `3px solid ${COLORS[stage]}` : "3px solid transparent", paddingTop: 2 }}>
                   <PipeCard card={card} stage={stage}
                     busy={acting === card.id || deleting === card.id}
                     // BF_PORTAL_BLOCK_v188_PIPELINE_NAV_AND_AUTO_REVIEW_v1 — fire /open, optimistic-advance if Received, then navigate
