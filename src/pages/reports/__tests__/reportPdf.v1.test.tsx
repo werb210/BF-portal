@@ -23,3 +23,16 @@ describe("Dashboard PDF", () => {
     await waitFor(() => expect(exportMock).toHaveBeenCalledWith(screen.getByTestId("reports-masonry"), "Dashboard"));
   });
 });
+
+describe("buildPdf", () => {
+  it("writes a PDF with one page per picture and a header", async () => {
+    const { buildPdf } = await vi.importActual<typeof import("../exportPdf")>("../exportPdf");
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    const bytes = buildPdf([{ jpeg, width: 10, height: 5, drawW: 736, drawH: 368 }, { jpeg, width: 10, height: 5, drawW: 736, drawH: 368 }], "Dashboard (Q4)", "Dec 1, 2026");
+    const text = new TextDecoder("latin1").decode(bytes);
+    expect(text.startsWith("%PDF-1.4")).toBe(true);
+    expect(text).toContain("/Count 2");
+    expect(text).toContain("(Dashboard \\(Q4\\)) Tj");
+    expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
+  });
+});
