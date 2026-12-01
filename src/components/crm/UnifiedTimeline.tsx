@@ -124,6 +124,34 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
 
   const filtered = filter === "all" ? entries : entries.filter((e) => groupOf(e.kind) === filter);
 
+  // BF_PORTAL_ACTIVITY_PREVIEWS_v1 (Todd 2026-12-01) - one-line AI summaries for emails, notes, meetings, logged calls,
+  // recordings and voicemails, so the history can be skimmed. Asked for once per load; kept server-side.
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const previewItems = useMemo(() => entries.flatMap((e) => {
+    if (e.kind === "email") return [{ kind: "email", id: e.email.id }];
+    if (e.kind === "call") return [];
+    if (PREVIEW_KINDS.has(e.item.kind)) return [{ kind: e.item.kind, id: e.item.id }];
+    return [];
+  }).filter((x) => x.id && !String(x.id).startsWith("opened-")).slice(0, 60), [entries]);
+  const previewKey = previewItems.map((x) => `${x.kind}:${x.id}`).join(",");
+  useEffect(() => {
+    if (!previewItems.length) return;
+    let cancelled = false;
+    api.post<{ data?: Record<string, string> }>("/api/crm/activity-previews", { items: previewItems })
+      .then((r) => { if (!cancelled) setPreviews(r?.data ?? {}); })
+      .catch(() => { /* previews are a convenience; the timeline works without them */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKey]);
+  const previewFor = (entry: Entry): string | null => {
+    const key = entry.kind === "email" ? `email:${entry.email.id}` : entry.kind === "call" ? "" : `${entry.item.kind}:${entry.item.id}`;
+    const p = key ? previews[key] : undefined;
+    if (!p) return null;
+    // A short note is its own preview; do not print it twice.
+    if (entry.kind !== "email" && entry.kind !== "call" && String(entry.item.body ?? "").replace(/\s+/g, " ").trim() === p) return null;
+    return p;
+  };
+
   return (
     <div style={container}>
       <div style={tabsRow}>
@@ -150,6 +178,7 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
               <span style={kindBadge(entry.kind)}>{KIND_LABEL[entry.kind] ?? entry.kind}</span>
               <time style={tsStyle}>{entry.ts ? new Date(entry.ts).toLocaleString() : ""}</time>
             </header>
+            {previewFor(entry) && <div data-testid="timeline-preview" style={previewStyle}>{previewFor(entry)}</div>}
 
             {entry.kind === "automation" && (
               <div data-testid="timeline-automation" style={{ color: "var(--ui-text)", display: "flex", alignItems: "center", gap: 6 }}>
@@ -301,6 +330,10 @@ const cardHeader: CSSProperties = { display: "flex", justifyContent: "space-betw
 const tsStyle: CSSProperties = { fontSize: 12, color: "var(--ui-text-muted)" };
 const extra: CSSProperties = { fontSize: 12, color: "var(--ui-text-muted)", marginTop: 4 };
 const empty: CSSProperties = { padding: 16, textAlign: "center", color: "var(--ui-text-muted)" };
+
+// BF_PORTAL_ACTIVITY_PREVIEWS_v1
+const PREVIEW_KINDS: ReadonlySet<string> = new Set(["note", "meeting", "call_logged", "recording", "voicemail"]);
+const previewStyle: CSSProperties = { fontSize: 13, color: "var(--ui-text-muted)", fontStyle: "italic", margin: "2px 0 6px" };
 
 function kindBadge(kind: Kind): CSSProperties {
   const palette: Record<Kind, { bg: string; fg: string }> = {

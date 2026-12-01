@@ -1,3 +1,4 @@
+import LinksFilter, { type Links } from "@/pages/crm/LinksFilter"; // BF_PORTAL_LINKS_FILTER_v1
 import { formatDateTimeShort } from "@/utils/labels";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
@@ -50,6 +51,7 @@ export default function CompaniesPage() {
   const [ownerId, setOwnerId] = useState("");
   const [assignOwnerId, setAssignOwnerId] = useState("");
   const [tagFilter, setTagFilter] = useState("");
+  const [links, setLinks] = useState<Links>(""); // BF_PORTAL_LINKS_FILTER_v1
   const [importOpen, setImportOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   // BF_PORTAL_v870_CRM_DATA_MODEL - custom field columns and filters.
@@ -73,6 +75,7 @@ export default function CompaniesPage() {
           q,
           owner_id: ownerId || undefined,
           tag: tagFilter || undefined,
+          links: links || undefined, // BF_PORTAL_LINKS_FILTER_v1
           sort: `${sort.col}:${sort.dir}`,
           page: crmPage, // BF_PORTAL_CRM_TOTALS_v1
           pageSize: COMPANIES_PAGE_SIZE,
@@ -86,10 +89,10 @@ export default function CompaniesPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [silo, q, sort.col, sort.dir, refreshKey, ownerId, tagFilter, crmPage, cfParamKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [silo, q, sort.col, sort.dir, refreshKey, ownerId, tagFilter, crmPage, cfParamKey, links]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // BF_PORTAL_CRM_TOTALS_v1 - a filter/sort change re-queries from page 1.
-  useEffect(() => { setCrmPage(1); }, [silo, q, sort.col, sort.dir, ownerId, tagFilter, cfParamKey]);
+  useEffect(() => { setCrmPage(1); }, [silo, q, sort.col, sort.dir, ownerId, tagFilter, cfParamKey, links]);
 
   const hasNext = crmPage * COMPANIES_PAGE_SIZE < total;
   const rangeStart = total === 0 ? 0 : (crmPage - 1) * COMPANIES_PAGE_SIZE + 1;
@@ -177,7 +180,7 @@ export default function CompaniesPage() {
     setExporting("Preparing…");
     try {
       const all = await fetchAllRows<CompanyRow>((p, size) => crmApi.listCompaniesPaged({
-        silo: String(silo).toLowerCase(), q, owner_id: ownerId || undefined, tag: tagFilter || undefined, sort: `${sort.col}:${sort.dir}`,
+        silo: String(silo).toLowerCase(), q, owner_id: ownerId || undefined, tag: tagFilter || undefined, links: links || undefined, sort: `${sort.col}:${sort.dir}`,
         page: p, pageSize: size, ...filterParams(cfFilters),
       }), (n, t) => setExporting(`Preparing ${n.toLocaleString()} of ${t.toLocaleString()}…`));
       if (!all.length) { window.alert("No companies match this view, so there is nothing to export."); return; }
@@ -231,6 +234,7 @@ export default function CompaniesPage() {
           <option value="">Owner</option>
           {owners.map((o) => (<option key={o.id} value={o.id}>{`${o.first_name ?? ""} ${o.last_name ?? ""}`.trim() || o.id}</option>))}
         </select>
+        <LinksFilter entity="company" value={links} onChange={setLinks} style={crmSelect} clearStyle={{ ...crmButton, padding: "0 10px" }} />
         {roleCan.exp && <button style={crmButton} disabled={exporting !== null} onClick={() => void exportAll()} data-testid="companies-export">{exporting ?? "Export"}</button>}
         <ColumnsMenu options={[{ key: "industry", label: "Industry" }, { key: "tags", label: "Tags" }, { key: "owner_name", label: "Owner" }, ...cf.columnOptions]} hidden={cf.hiddenWith(hiddenCols)} onToggle={(k) => (cf.isCfKey(k) ? cf.toggle(k) : toggleCol(k))} style={crmButton} />
         {roleCan.create && <button onClick={() => setImportOpen(true)} style={crmButton}>Import</button>}
