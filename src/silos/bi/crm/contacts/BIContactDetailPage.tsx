@@ -31,6 +31,7 @@ import { BI_CRM_BACKEND } from "@/components/crm/unified/crmUnifiedApi"; // BF_P
 import { CrmTagEditor, useTagCatalogue } from "@/components/crm/unified/CrmTags"; // BF_PORTAL_v856_CRM_UNIFY
 import { CrmDuplicatesBanner } from "@/components/crm/unified/CrmDuplicates"; // BF_PORTAL_v856_CRM_UNIFY
 import CustomFieldsPanel from "@/crmFields/CustomFieldsPanel"; // BF_PORTAL_v927_BI_CUSTOM_FIELDS
+import BIRecordHistory from "../BIRecordHistory"; // BF_PORTAL_BI_HISTORY_RECYCLE_v1
 import { CrmAiSummary } from "@/components/crm/unified/CrmAiSummary"; // BF_PORTAL_v856_CRM_UNIFY
 import { CrmContactApplications } from "@/components/crm/unified/CrmContactPanel"; // BF_PORTAL_v856_CRM_UNIFY
 import { ContactStageHistory } from "@/components/crm/ContactStageHistory";
@@ -539,6 +540,7 @@ export default function BIContactDetailPage() {
           analytics={
             <>
               <CrmAiSummary backend={BI_CRM_BACKEND} entity="contact" id={id} />{/* BF_PORTAL_v856_CRM_UNIFY - above Stage history */}
+              <BIRecordHistory entity="contact" id={id} />{/* BF_PORTAL_BI_HISTORY_RECYCLE_v1 */}
               <ContactStageHistory contactId={id} endpoint={`/api/v1/bi/crm/contacts/${id}/stage-events`} showEmpty />
               <ContactJourney contactId={id} endpoint={`/api/v1/bi/crm/contacts/${id}/journey`} site="boreal.insure" />{/* BF_PORTAL_BLOCK_v570 */}
             </>

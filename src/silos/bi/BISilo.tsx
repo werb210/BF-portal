@@ -6,6 +6,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 // PipelinePage stays for BF + SLF; BI is now independent.
 import BIPipeline from "./pipeline/BIPipeline";
 import BICRM from "./crm/BICRM";
+import RecentlyDeletedPage from "@/pages/crm/RecentlyDeletedPage"; // BF_PORTAL_BI_HISTORY_RECYCLE_v1
 // BF_PORTAL_BLOCK_v207_BI_CONTACT_DETAIL_v1
 import BIContactDetailPage from "./crm/contacts/BIContactDetailPage";
 // BF_PORTAL_BLOCK_v211_BI_COMPANY_DETAIL_v1
@@ -38,6 +39,7 @@ export default function BISilo() {
           <Route path="pipeline" element={<BIPipeline />} />
           <Route path="pipeline/:id" element={<BIApplicationDetail />} />
           <Route path="crm" element={<BICRM />} />
+          <Route path="crm/recently-deleted" element={<RecentlyDeletedPage apiBase="/api/v1/bi/crm" base="/silo/bi/crm" />} /> {/* BF_PORTAL_BI_HISTORY_RECYCLE_v1 */}
       {/* BF_PORTAL_BLOCK_v207_BI_CONTACT_DETAIL_v1 */}
       <Route path="crm/contacts/:id" element={<BIContactDetailPage />} />
       {/* BF_PORTAL_BLOCK_v211_BI_COMPANY_DETAIL_v1 */}
