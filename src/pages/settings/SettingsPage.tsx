@@ -9,7 +9,7 @@ import PhoneMenuSettings from "@/settingsPack/PhoneMenuSettings";
 import PrivacySettings from "@/settingsPack/PrivacySettings";
 import SecuritySettings from "@/settingsPack/SecuritySettings";
 import SurveySettings from "@/settingsPack/SurveySettings";
-import { BlockedNumbersSettings, LeadRotationSettings, NeverLogSettings } from "@/settingsPack/ListSettings";
+import { BlockedNumbersSettings, EmailContactsSettings, LeadRotationSettings, NeverLogSettings } from "@/settingsPack/ListSettings";
 import { useEffect, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import RequireRole from "@/components/auth/RequireRole";
@@ -115,6 +115,7 @@ const SettingsPage = () => {
       { id: "lead-rotation", label: "Lead rotation", visible: isAdmin, content: isAdmin ? <LeadRotationSettings /> : null },
       { id: "blocked-numbers", label: "Blocked numbers", visible: isAdmin, content: isAdmin ? <BlockedNumbersSettings /> : null },
       { id: "never-log", label: "Never log", visible: isAdmin, content: isAdmin ? <NeverLogSettings /> : null },
+      { id: "email-contacts", label: "Contacts from email", visible: isAdmin, content: isAdmin ? <EmailContactsSettings /> : null }, // BF_PORTAL_EMAIL_CONTACTS_v1
       { id: "security", label: "Security", visible: isAdmin, content: isAdmin ? <SecuritySettings /> : null },
       // BF_PORTAL_v875_INTEGRATIONS - Admins. Webhooks and API keys follow the topbar silo; Microsoft sign-in is one
       // switch for every silo.
@@ -215,7 +216,7 @@ const SettingsPage = () => {
 // BF_PORTAL_v885_SETTINGS_ROLES - the groups and which sections each holds, in order.
 // UI_REVIEW_2026_11_19 - these sections print their own heading, so the page does not print the same words above it.
 export const SELF_TITLED_SECTIONS = new Set([
-  "phone", "retention", "call-scripts", "lead-rotation", "blocked-numbers", "never-log", "payments",
+  "phone", "retention", "call-scripts", "lead-rotation", "blocked-numbers", "never-log", "email-contacts", "payments",
   "fraud", "id-verification", "your-services",
 ]);
 
@@ -227,7 +228,7 @@ export const SETTINGS_GROUPS: Array<{ id: string; label: string; heading: string
   { id: "team", label: "Team and roles", heading: "BROKERAGE SET-UP", sectionIds: ["users", "teams"] },
   { id: "crm", label: "CRM set-up", heading: "BROKERAGE SET-UP", sectionIds: ["properties", "pipelines", "lead-scoring"] },
   { id: "phone", label: "Phone", heading: "BROKERAGE SET-UP", sectionIds: ["phone", "phone-menu", "call-queues", "call-scripts", "lead-rotation", "blocked-numbers", "never-log"] },
-  { id: "email", label: "Email", heading: "BROKERAGE SET-UP", sectionIds: ["shared-signatures"] }, // BF_PORTAL_v947_BROKERAGE_SETUP
+  { id: "email", label: "Email", heading: "BROKERAGE SET-UP", sectionIds: ["shared-signatures", "email-contacts"] }, // BF_PORTAL_v947_BROKERAGE_SETUP
   { id: "website", label: "Website", heading: "BROKERAGE SET-UP", sectionIds: ["website-kit"] }, // BF_PORTAL_v947_BROKERAGE_SETUP
   { id: "money", label: "Money", heading: "BROKERAGE SET-UP", sectionIds: ["broker-pay", "quickbooks", "payments"] }, // BF_PORTAL_v950 - Broker pay was built but in no group, so nobody could reach it
   { id: "risk", label: "Risk and ID checks", heading: "BROKERAGE SET-UP", sectionIds: ["fraud", "id-verification", "your-services"] },
