@@ -5,6 +5,7 @@
 // /silo/ks/crm (CrmBaseProvider). The Keystone sales pipeline is the one screen of its own.
 import type { CSSProperties, ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import RecentlyDeletedPage from "@/pages/crm/RecentlyDeletedPage"; // BF_PORTAL_CRM_HISTORY_RECYCLE_v1
 import { btn, toggleRow } from "@/pages/crm/CrmListPage"; // BF_PORTAL_v916_KS_NAV - the Financial CRM's tab row
 import { KsSignInGate } from "../KSSilo";
 import KsLicensees from "../KsLicensees";
@@ -52,6 +53,7 @@ function CrmTabs({ children }: { children: ReactNode }) {
     <>
       <div style={toggleRow} role="tablist" aria-label="Keystone CRM">
         {tab(`${KS_CRM_BASE}/contacts`, "Contacts & companies", /\/silo\/ks\/crm\/(contacts|companies)/)}
+        {tab(`${KS_CRM_BASE}/recently-deleted`, "Recently deleted", /\/silo\/ks\/crm\/recently-deleted/)}{/* BF_PORTAL_CRM_HISTORY_RECYCLE_v1 */}
         {/* BF_PORTAL_SAME_MENU_v1 - Licensees moved to the menu under "Running Keystone" */}
       </div>
       {children}
@@ -76,6 +78,7 @@ export default function KsCrm() {
           <Route path="licensees" element={<div style={{ padding: "16px 24px" }}><KsSignInGate><KsLicensees /></KsSignInGate></div>} />{/* BF_PORTAL_v916_KS_NAV */}
           <Route path="licensees/:id" element={<div style={{ padding: "16px 24px" }}><KsSignInGate><KsLicenseeDetail /></KsSignInGate></div>} />
           <Route path="companies/:id" element={<CompanyDetailPage />} />
+          <Route path="recently-deleted" element={<CrmTabs><RecentlyDeletedPage /></CrmTabs>} />{/* BF_PORTAL_CRM_HISTORY_RECYCLE_v1 */}
           <Route path="pipeline" element={<KsPipeline />} />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="inbox" element={<KsSharedInbox />} />{/* BF_PORTAL_v895_KS_INBOX */}
