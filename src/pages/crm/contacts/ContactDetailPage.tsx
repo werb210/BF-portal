@@ -17,6 +17,7 @@ import { ContactApplicantFields, ContactAdvisors, ContactPartners, ContactMarket
 import { EntityEditModal } from "@/components/EntityEditModal";
 import ContactJourney from "@/components/crm/ContactJourney"; // BF_PORTAL_VISITOR_JOURNEY_v1
 import ContactRecordTabs from "@/components/crm/ContactRecordTabs"; // BF_PORTAL_CONTACT_RECORD_TABS_v272
+import RecordHistory from "@/components/crm/RecordHistory"; // BF_PORTAL_CRM_HISTORY_RECYCLE_v1
 import ActiveContractsTab from "@/features/activeContracts/ActiveContractsTab"; // BF_PORTAL_v864_ACTIVE_CONTRACTS
 import { ContactDocuments } from "@/components/crm/ContactDocuments"; // BF_PORTAL_CONTACT_DOCUMENTS_v1
 import { crmUnified, useBfCrmBackend } from "@/components/crm/unified/crmUnifiedApi"; // BF_PORTAL_v856_CRM_UNIFY
@@ -189,6 +190,7 @@ export default function ContactDetailPage() {
             </>
           }
           contracts={crmBase === "/crm" ? <ActiveContractsTab contactId={id} /> : undefined} // BF_PORTAL_v864_ACTIVE_CONTRACTS - BF CRM only
+          history={<RecordHistory entity="contact" id={id} />} // BF_PORTAL_CRM_HISTORY_RECYCLE_v1
         />
       </main>
 

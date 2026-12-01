@@ -152,6 +152,8 @@ type ImportResult = {
   skipped: number;
   total: number;
   owners_unmatched?: string[];
+  matched_by_name?: number; // BF_PORTAL_CRM_HISTORY_RECYCLE_v1
+  matched_by_phone?: number;
 };
 
 export default function ImportContactsModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
@@ -248,6 +250,12 @@ export default function ImportContactsModal({ onClose, onDone }: { onClose: () =
               <div>
                 {result.created} created · {result.updated} updated · {result.skipped} skipped (of {result.total})
               </div>
+              {(result.matched_by_name ?? 0) + (result.matched_by_phone ?? 0) > 0 ? (
+                <div data-testid="import-matched-loosely" style={{ marginTop: 6, fontSize: 13 }}>
+                  {(result.matched_by_name ?? 0) + (result.matched_by_phone ?? 0)} of the updated were already in the CRM under a slightly different spelling
+                  {result.matched_by_phone ? " or with the same phone number" : ""}, so they were updated instead of added twice.
+                </div>
+              ) : null}
               {result.owners_unmatched && result.owners_unmatched.length > 0 ? (
                 <div data-testid="import-owners-unmatched" style={{ marginTop: 8, color: "#78350f", background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: 6, padding: "6px 8px", fontSize: 13 }}>
                   These owners did not match a staff member, so those contacts were assigned to you: {result.owners_unmatched.join(", ")}

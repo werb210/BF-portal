@@ -25,9 +25,9 @@ describe("Revenue", () => {
 
 describe("CRM tabs", () => {
   const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="*" element={<CrmTabs />} /></Routes></MemoryRouter>);
-  it("shows Contacts & companies and Active Contracts on the list pages", () => {
+  it("shows Contacts & companies, Active Contracts and Recently deleted on the list pages", () => {
     at("/crm/active-contracts");
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Contacts & companies", "Active Contracts"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Contacts & companies", "Active Contracts", "Recently deleted"]); // BF_PORTAL_CRM_HISTORY_RECYCLE_v1
     expect(screen.getByRole("tab", { name: "Active Contracts" }).getAttribute("aria-selected")).toBe("true");
   });
   it("is hidden on a single record", () => {
