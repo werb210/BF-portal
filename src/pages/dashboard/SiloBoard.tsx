@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { api } from "@/api";
 import { confirmAction } from "@/lib/confirmAction";
+import { exportElementToPdf } from "@/pages/reports/exportPdf"; // BF_PORTAL_REPORT_PDF_v1
 import { BoardCard, CARD_BG, CARD_TEXT, reorder, type DashCard, type Size } from "./DashboardHome";
 
 export type BoardSection = { key: string; title: string; size: Size; description: string; standard?: boolean; render: () => ReactNode };
@@ -35,6 +36,8 @@ export default function SiloBoard({ silo, title, sections, actions }: { silo: "B
   const [serverOk, setServerOk] = useState(false);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [gridNode, setGridNode] = useState<HTMLDivElement | null>(null); // BF_PORTAL_REPORT_PDF_v1
+  const [exporting, setExporting] = useState(false);
   const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= 900);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }));
   useEffect(() => { const resize = () => setWide(window.innerWidth >= 900); window.addEventListener("resize", resize); return () => window.removeEventListener("resize", resize); }, []);
@@ -78,6 +81,11 @@ export default function SiloBoard({ silo, title, sections, actions }: { silo: "B
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {actions}
           <button type="button" className="ui-button ui-button--primary" data-testid="board-add" onClick={() => setAdding(!adding)}>+ Add section</button>
+          {/* BF_PORTAL_REPORT_PDF_v1 - the BI and Keystone dashboards download as a PDF too. */}
+          <button type="button" className="ui-button ui-button--secondary" data-testid="board-pdf" disabled={exporting || !gridNode || !cards?.length}
+            onClick={async () => { if (!gridNode) return; setExporting(true); try { await exportElementToPdf(gridNode, title); } catch { setMessage("Could not make the PDF. Please try again."); } finally { setExporting(false); } }}>
+            {exporting ? "Making PDF..." : "Download PDF"}
+          </button>
           <button type="button" className="ui-button ui-button--secondary" onClick={async () => { if (await confirmAction("Put the Dashboard back to the standard layout?")) void save(standardCards(sections)); }}>Reset layout</button>
         </div>
       </div>
@@ -94,7 +102,7 @@ export default function SiloBoard({ silo, title, sections, actions }: { silo: "B
       )}
       {cards === null ? <p>Loading the Dashboard…</p> : (
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 12 }}>
+          <div ref={setGridNode} style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 12 }}>
             {cards.map((card) => {
               const section = byKey.get(card.report);
               if (!section) return null;

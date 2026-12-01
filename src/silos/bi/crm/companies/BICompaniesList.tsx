@@ -9,6 +9,7 @@ import { exportFileName, fetchAllRows, rowsToCsv, saveCsv, type ExportColumn } f
 import { bulkDeleteMessage, skippedFrom } from "@/pages/crm/bulkDeleteResult"; // BF_PORTAL_v914_BI_CRM_PARITY
 import ColumnsMenu from "@/components/crm/ColumnsMenu";
 import { crmToolbar, crmSearch, crmSelect, crmButton, crmPrimary } from "@/components/crm/crmToolbar"; // BF_PORTAL_CRM_TOOLBAR_ONE_ROW_v1
+import LinksFilter, { type Links } from "@/pages/crm/LinksFilter"; // BF_PORTAL_BI_LINKS_FILTER_v1
 import { BI_CRM_BACKEND } from "@/components/crm/unified/crmUnifiedApi"; // BF_PORTAL_v856_CRM_UNIFY
 import { CrmBulkTagActions, CrmTagChips, CrmTagViewBy, useTagCatalogue } from "@/components/crm/unified/CrmTags";
 import { confirmAction } from "@/lib/confirmAction";
@@ -35,6 +36,7 @@ export default function BICompaniesList({ onUnfilteredTotal }: { onUnfilteredTot
   const isAdmin = user?.role === "Admin";
   const [rows, setRows] = useState<BICompanyRow[]>([]);
   const [q, setQ] = useState("");
+  const [links, setLinks] = useState<Links>(""); // BF_PORTAL_BI_LINKS_FILTER_v1
   const [sort, setSort] = useState<{ col: SortCol; dir: "asc" | "desc" }>({ col: "created_at", dir: "desc" });
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -112,6 +114,7 @@ export default function BICompaniesList({ onUnfilteredTotal }: { onUnfilteredTot
         if (q.trim()) params.set("q", q.trim());
         if (ownerFilter) params.set("owner_id", ownerFilter);
         if (tagFilter) params.set("tag", tagFilter);
+        if (links) params.set("links", links); // BF_PORTAL_BI_LINKS_FILTER_v1
         params.set("sort", `${sort.col}:${sort.dir}`);
         params.set("page", String(crmPage)); // BF_PORTAL_BLOCK_v696_CRM_PAGER_v1
         params.set("pageSize", String(BI_COMPANIES_PAGE_SIZE));
@@ -125,7 +128,7 @@ export default function BICompaniesList({ onUnfilteredTotal }: { onUnfilteredTot
       } finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [q, sort.col, sort.dir, refreshKey, crmPage, ownerFilter, tagFilter]); // BF_PORTAL_BLOCK_v696_CRM_PAGER_v1
+  }, [q, sort.col, sort.dir, refreshKey, crmPage, ownerFilter, tagFilter, links]); // BF_PORTAL_BLOCK_v696_CRM_PAGER_v1
 
   useEffect(() => {
     let cancelled = false;
@@ -204,6 +207,7 @@ export default function BICompaniesList({ onUnfilteredTotal }: { onUnfilteredTot
         if (q.trim()) params.set("q", q.trim());
         if (ownerFilter) params.set("owner_id", ownerFilter);
         if (tagFilter) params.set("tag", tagFilter);
+        if (links) params.set("links", links); // BF_PORTAL_BI_LINKS_FILTER_v1
         params.set("sort", `${sort.col}:${sort.dir}`); params.set("page", String(p)); params.set("pageSize", String(size));
         const r: any = await apiGetEnvelope(`/api/v1/bi/crm/companies?${params}`) /* BF_PORTAL_v921_BI_TOTALS - envelope keeps the real total */;
         const list: BICompanyRow[] = Array.isArray(r?.data) ? r.data : Array.isArray(r) ? r : [];
@@ -264,6 +268,7 @@ export default function BICompaniesList({ onUnfilteredTotal }: { onUnfilteredTot
           <option value="">Owner</option>
           {owners.map((o) => (<option key={o.id} value={o.id}>{`${o.first_name ?? ""} ${o.last_name ?? ""}`.trim() || o.id}</option>))}
         </select>
+        <LinksFilter entity="company" value={links} onChange={(v) => { setLinks(v); setCrmPage(1); }} style={crmSelect} clearStyle={{ ...crmButton, padding: "0 10px" }} />
         <button type="button" disabled={exporting !== null} onClick={() => void exportCsv()} style={crmButton} data-testid="bi-companies-export">{exporting ?? "Export"}</button>
         <ColumnsMenu options={[{ key: "industry", label: "Industry" }, { key: "tags", label: "Tags" }, { key: "contacts", label: "Contacts" }, { key: "location", label: "Location" }, { key: "owner", label: "Owner" }]} hidden={hiddenCols} onToggle={toggleCol} style={crmButton} />
         <button type="button" onClick={() => importInputRef.current?.click()} disabled={importing} style={{ ...crmButton, opacity: importing ? 0.6 : 1 }} data-testid="bi-companies-import">{importing ? "Importing…" : "Import"}</button>
