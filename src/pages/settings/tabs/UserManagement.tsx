@@ -12,6 +12,7 @@ import { getErrorMessage } from "@/utils/errors";
 import UserDetailsFields from "../components/UserDetailsFields";
 import { useRoleChoices } from "@/roles/useRoleChoices"; // BF_PORTAL_v870_CRM_DATA_MODEL
 import { assignRole, bodyForChoice, choiceForUser } from "@/roles/rolesApi"; // BF_PORTAL_v870_CRM_DATA_MODEL
+import { confirmAction } from "@/lib/confirmAction"; // BF_PORTAL_COPY_ACCESS_v1
 
 const UserManagement = () => {
   const {
@@ -235,6 +236,29 @@ const UserManagement = () => {
       setFormError(getErrorMessage(error, "Unable to update user status."));
     } finally {
       setUserPending(id, false);
+    }
+  };
+
+  // BF_PORTAL_COPY_ACCESS_v1 (Todd 2026-12-01, HubSpot parity) - give this person exactly the access another staff
+  // member has: role, silos, record visibility and teams (POST /api/users/:id/copy-access).
+  const [copyFrom, setCopyFrom] = useState("");
+  const nameOf = (u: AdminUser) => u.name || [u.firstName ?? u.first_name, u.lastName ?? u.last_name].filter(Boolean).join(" ") || u.email;
+  const onCopyAccess = async (): Promise<void> => {
+    if (!editingUser?.id || !copyFrom) return;
+    const source = users.find((u) => u.id === copyFrom);
+    if (!(await confirmAction(`Give ${nameOf(editingUser)} the same role, silos, record visibility and teams as ${source ? nameOf(source) : "that person"}? They will be signed out if their role changes.`))) return;
+    setFormError(null);
+    setIsSavingUser(true);
+    try {
+      await api.post(`/api/users/${editingUser.id}/copy-access`, { from_user_id: copyFrom });
+      await fetchUsers();
+      setCopyFrom("");
+      setIsModalOpen(false);
+      setEditingUser(null);
+    } catch (error) {
+      setFormError(getErrorMessage(error, "Copying access failed."));
+    } finally {
+      setIsSavingUser(false);
     }
   };
 
@@ -495,6 +519,19 @@ const UserManagement = () => {
                 <p style={{ fontSize: 12, color: "var(--ui-text-muted)", marginTop: 4 }}>
                   {numbersNote ?? (freeNumbers === null ? "Loading the free numbers…" : freeNumbers.length === 0 ? "No free numbers. Buy one in Twilio, then assign it in Settings > Phone lines." : "Calls to this number ring only this person, then their voicemail.")}
                 </p>
+              </div>
+            )}
+            {editingUser?.id && (
+              <div className="ui-field" data-testid="copy-access">
+                <label className="ui-field__label" htmlFor="copy-access-from">Copy access from another person</label>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <select id="copy-access-from" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} style={{ padding: 8, borderRadius: 6, border: "1px solid var(--ui-border)", flex: 1, minWidth: 180 }}>
+                    <option value="">Pick a person</option>
+                    {users.filter((u) => u.id !== editingUser.id && !u.disabled).map((u) => <option key={u.id} value={u.id}>{nameOf(u)} ({u.custom_role_name ?? u.role})</option>)}
+                  </select>
+                  <Button type="button" variant="secondary" disabled={!copyFrom || isSavingUser} onClick={() => void onCopyAccess()}>Copy access</Button>
+                </div>
+                <p style={{ fontSize: 12, color: "var(--ui-text-muted)", marginTop: 4 }}>Copies role, silos, record visibility and teams.</p>
               </div>
             )}
             <Select

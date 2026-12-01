@@ -53,6 +53,8 @@ export default function TasksPage() {
   const [queueId, setQueueId] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [queues, setQueues] = useState<Queue[]>([]);
+  const [staff, setStaff] = useState<{ id: string; name: string }[]>([]); // BF_PORTAL_TASK_BULK_v1
+  const [remindAt, setRemindAt] = useState(""); // BF_PORTAL_TASK_BULK_v1
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [showCreate, setShowCreate] = useState(false);
   // BF_PORTAL_TASKS_M2_M3_v1 - runner + manage-queues state.
@@ -82,6 +84,9 @@ export default function TasksPage() {
   }, [view, type, priority, queueId]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    api.get<unknown>("/api/tasks/staff").then((s) => setStaff(unwrap<{ staff: { id: string; name: string }[] }>(s).staff ?? [])).catch(() => setStaff([]));
+  }, []);
 
   const selectedIds = useMemo(() => Object.keys(selected).filter((k) => selected[k]), [selected]);
 
@@ -91,6 +96,13 @@ export default function TasksPage() {
       ? postOrQueue(`/api/tasks/${ids[0]}/complete`, {}, "Task completed") // BF_PORTAL_OFFLINE_OUTBOX_v251
       : api.post("/api/tasks/bulk", { action: "complete", ids });
     call.then(load).catch(() => setError("Failed to complete."));
+  };
+
+  // BF_PORTAL_TASK_BULK_v1 (Todd 2026-12-01, HubSpot parity) - more bulk tools: hand the selected tasks to someone else,
+  // change priority, push the due date, or add a reminder.
+  const bulk = (body: Record<string, unknown>, failed: string) => {
+    if (!selectedIds.length) return;
+    api.post("/api/tasks/bulk", { ...body, ids: selectedIds }).then(load).catch(() => setError(failed));
   };
 
   return (
@@ -139,6 +151,33 @@ export default function TasksPage() {
           <button className="border rounded px-3 py-1 text-sm font-semibold" style={inputStyle} onClick={() => complete(selectedIds)}>
             Complete {selectedIds.length} selected
           </button>
+        )}
+        {selectedIds.length > 0 && view !== "completed" && (
+          <span className="flex gap-2 flex-wrap items-center" data-testid="task-bulk-tools">
+            <select aria-label="Reassign selected" value="" className="border rounded px-2 py-1 text-sm" style={inputStyle}
+              onChange={(e) => { if (e.target.value) bulk({ action: "reassign", assignee_user_id: e.target.value }, "Failed to reassign."); }}>
+              <option value="">Reassign to...</option>
+              {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <select aria-label="Set priority of selected" value="" className="border rounded px-2 py-1 text-sm" style={inputStyle}
+              onChange={(e) => { if (e.target.value) bulk({ action: "set_priority", priority: e.target.value }, "Failed to change priority."); }}>
+              <option value="">Set priority...</option>
+              {PRIORITIES.map((p) => <option key={p} value={p}>{p === "NONE" ? "None" : p.charAt(0) + p.slice(1).toLowerCase()}</option>)}
+            </select>
+            <select aria-label="Push due date of selected" value="" className="border rounded px-2 py-1 text-sm" style={inputStyle}
+              onChange={(e) => { if (e.target.value) bulk({ action: "set_due", shift_days: Number(e.target.value) }, "Failed to move due dates."); }}>
+              <option value="">Push due date...</option>
+              <option value="1">+1 day</option>
+              <option value="3">+3 days</option>
+              <option value="7">+1 week</option>
+              <option value="14">+2 weeks</option>
+            </select>
+            <input type="datetime-local" aria-label="Reminder time" value={remindAt} onChange={(e) => setRemindAt(e.target.value)} className="border rounded px-2 py-1 text-sm" style={inputStyle} />
+            <button className="border rounded px-3 py-1 text-sm" style={inputStyle} disabled={!remindAt}
+              onClick={() => { bulk({ action: "add_reminder", remind_at: new Date(remindAt).toISOString() }, "Failed to add the reminder."); setRemindAt(""); }}>
+              Add reminder
+            </button>
+          </span>
         )}
       </div>
 
