@@ -72,17 +72,46 @@ async function canvasJpeg(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+/** Where to end each page: the lowest point at or above the page's limit that cuts through no card, so a card is never
+ * split unless it is taller than a page. Exported for the test. */
+export function pageCuts(total: number, perPage: number, cards: Array<{ top: number; bottom: number }>): number[] {
+  const cuts: number[] = [];
+  let y = 0;
+  while (y < total && cuts.length < 40) {
+    const limit = Math.min(total, y + perPage);
+    let cut = limit;
+    if (limit < total) {
+      const safe = (c: number) => !cards.some((k) => k.top < c && k.bottom > c);
+      const candidates = [limit, ...cards.map((k) => k.top), ...cards.map((k) => k.bottom)]
+        .filter((c) => c > y + perPage * 0.25 && c <= limit && safe(c))
+        .sort((a, b) => b - a);
+      cut = candidates[0] ?? limit;
+    }
+    cuts.push(cut);
+    y = cut;
+  }
+  return cuts;
+}
+
 export async function exportElementToPdf(el: HTMLElement, title: string): Promise<void> {
   const { toCanvas } = await import("html-to-image");
-  const bg = getComputedStyle(document.body).backgroundColor || "#ffffff";
-  const full = await toCanvas(el, { pixelRatio: 2, backgroundColor: bg, width: el.scrollWidth, height: el.scrollHeight, cacheBust: true, skipFonts: true });
+  // White paper whatever the screen theme: the space between cards would otherwise print as the page background.
+  const bg = "#ffffff";
+  const ratio = 2;
+  const full = await toCanvas(el, { pixelRatio: ratio, backgroundColor: bg, width: el.scrollWidth, height: el.scrollHeight, cacheBust: true, skipFonts: true });
   const drawW = PAGE_W - MARGIN * 2;
   const usableH = PAGE_H - MARGIN * 2 - HEADER;
   const scale = drawW / full.width; // points per canvas pixel
-  const slicePx = Math.max(1, Math.floor(usableH / scale));
+  const perPage = Math.max(1, Math.floor(usableH / scale));
+  const box = el.getBoundingClientRect();
+  const cards = Array.from(el.children).map((c) => {
+    const r = (c as HTMLElement).getBoundingClientRect();
+    return { top: Math.round((r.top - box.top) * ratio), bottom: Math.round((r.bottom - box.top) * ratio) };
+  });
   const pages: PageImage[] = [];
-  for (let y = 0; y < full.height && pages.length < 40; y += slicePx) {
-    const h = Math.min(slicePx, full.height - y);
+  let y = 0;
+  for (const cut of pageCuts(full.height, perPage, cards)) {
+    const h = Math.max(1, cut - y);
     const c = document.createElement("canvas");
     c.width = full.width; c.height = h;
     const ctx = c.getContext("2d");
@@ -90,6 +119,7 @@ export async function exportElementToPdf(el: HTMLElement, title: string): Promis
     ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(full, 0, y, full.width, h, 0, 0, full.width, h);
     pages.push({ jpeg: await canvasJpeg(c), width: c.width, height: h, drawW, drawH: h * scale });
+    y = cut;
   }
   const stamp = new Date().toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const bytes = buildPdf(pages, title, stamp);
