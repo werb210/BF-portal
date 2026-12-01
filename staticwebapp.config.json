@@ -1,20 +1,36 @@
 {
   "routes": [
     {
+      "route": "/outlook/*",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com https://ajax.aspnetcdn.com; connect-src 'self' https://server.boreal.financial https://*.office.com https://*.office365.com https://*.outlook.com https://*.microsoft.com https://outlook.live.com https://outlook.office.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://*.office.com https://*.office365.com https://*.outlook.com https://*.microsoft.com https://outlook.live.com https://outlook.office.com; frame-ancestors 'self' https://*.office.com https://*.office365.com https://*.outlook.com https://*.microsoft.com https://outlook.live.com https://outlook.office.com",
+        "Cache-Control": "no-cache"
+      }
+    },
+    {
       "route": "/",
-      "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" }
+      "headers": {
+        "Cache-Control": "no-cache, no-store, must-revalidate"
+      }
     },
     {
       "route": "/index.html",
-      "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" }
+      "headers": {
+        "Cache-Control": "no-cache, no-store, must-revalidate"
+      }
     },
     {
       "route": "/.well-known/apple-app-site-association",
-      "headers": { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" }
+      "headers": {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, max-age=3600"
+      }
     },
     {
       "route": "/assets/*",
-      "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
     }
   ],
   "navigationFallback": {

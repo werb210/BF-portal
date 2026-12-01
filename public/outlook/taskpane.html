@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Boreal CRM</title>
+  <!-- BF_PORTAL_OUTLOOK_ADDIN_v1 - the Outlook sidebar. Office.js must come from Microsoft's CDN. -->
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <style>
+    :root { --bg:#ffffff; --text:#111827; --muted:#6b7280; --border:#e5e7eb; --accent:#1d4ed8; --chip:#eef2ff; --ok:#065f46; --err:#b91c1c; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111827; --text:#f9fafb; --muted:#9ca3af; --border:#374151; --accent:#60a5fa; --chip:#1e293b; --ok:#6ee7b7; --err:#fca5a5; } }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:14px; font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background:var(--bg); color:var(--text); }
+    h1 { font-size:15px; margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+    h1 img { width:20px; height:20px; border-radius:4px; }
+    .card { border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; }
+    .name { font-weight:600; font-size:15px; }
+    .muted { color:var(--muted); font-size:12px; }
+    .chip { display:inline-block; background:var(--chip); border-radius:999px; padding:1px 8px; font-size:11px; font-weight:600; margin-right:6px; }
+    .row { margin-top:6px; }
+    button, .btn { display:inline-block; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer; text-decoration:none; }
+    .quiet { background:transparent; color:var(--accent); }
+    input, select { width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font-size:14px; margin:4px 0 8px; }
+    .err { color:var(--err); font-size:13px; }
+    .ok { color:var(--ok); font-size:13px; }
+    ul { margin:6px 0 0; padding-left:18px; }
+  </style>
+</head>
+<body>
+  <h1><img src="icon-32.png" alt="">Boreal CRM</h1>
+  <div id="app"><p class="muted">Loading…</p></div>
+  <script src="taskpane.js"></script>
+</body>
+</html>
