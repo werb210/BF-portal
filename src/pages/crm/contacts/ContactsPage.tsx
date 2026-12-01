@@ -26,6 +26,7 @@ import { useCustomFieldColumns } from "@/crmFields/useCustomFieldColumns"; // BF
 import { displayValue, filterParams, type CustomFilter } from "@/crmFields/customFieldsApi";
 import SavedViewsBar, { type ViewFilters } from "./SavedViewsBar"; // BF_PORTAL_CRM_SAVED_VIEWS_v1
 import ReachFilter, { asReach, type Reach } from "@/pages/crm/ReachFilter"; // BF_PORTAL_CRM_REACH_FILTER_v1
+import LinksFilter, { asLinks, type Links } from "@/pages/crm/LinksFilter"; // BF_PORTAL_LINKS_FILTER_v1
 import { confirmAction } from "@/lib/confirmAction";
 
 type SortCol = "name" | "company_name" | "tags" | "lead_status" | "owner_name" | "marketing_contact" | "created_at" | `cf_${string}`; // BF_PORTAL_CRM_COLUMNS_MATCH_v1
@@ -100,6 +101,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
   // BF_PORTAL_v958_MARKETING_CONTACTS - only marketing contacts get campaign emails / texts.
   const [marketingFilter, setMarketingFilter] = useState<"" | "yes" | "no">(savedFilters.marketingFilter === "yes" || savedFilters.marketingFilter === "no" ? savedFilters.marketingFilter : "");
   const [reach, setReach] = useState<Reach>(asReach(savedFilters.reach)); // BF_PORTAL_CRM_REACH_FILTER_v1
+  const [links, setLinks] = useState<Links>(asLinks(savedFilters.links, "contact")); // BF_PORTAL_LINKS_FILTER_v1
   const [mkSummary, setMkSummary] = useState<{ total: number; marketing: number; emailable: number; unsubscribed: number; noEmail: number; blocked?: { bounced: number; spam: number; unsubscribed: number; opted_out: number } | null; budget: { allowance: number; used: number; remaining: number | null; addon: boolean } | null } | null>(null);
   const [assignOwnerId, setAssignOwnerId] = useState("");
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -143,6 +145,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
           tag: tagFilter || undefined, // BF_PORTAL_BLOCK_v806_TAG_FILTER
           marketing: marketingFilter || undefined, // BF_PORTAL_v958_MARKETING_CONTACTS
           reach: reach || undefined, // BF_PORTAL_CRM_REACH_FILTER_v1
+          links: links || undefined, // BF_PORTAL_LINKS_FILTER_v1
           page: crmPage, // BF_PORTAL_BF_CONTACTS_PAGER_v1
           pageSize: CONTACTS_PAGE_SIZE,
           ...filterParams(cfFilters), // BF_PORTAL_v870_CRM_DATA_MODEL
@@ -158,7 +161,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
       }
     })();
     return () => { cancelled = true; };
-  }, [silo, q, sort.col, sort.dir, ownerId, tagFilter, refreshKey, crmPage, cfParamKey, marketingFilter, reach]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [silo, q, sort.col, sort.dir, ownerId, tagFilter, refreshKey, crmPage, cfParamKey, marketingFilter, reach, links]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // BF_PORTAL_v958_MARKETING_CONTACTS - how many contacts are marketing contacts (and, where a plan sets one, the month's allowance).
   useEffect(() => {
@@ -177,13 +180,13 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
   // BF_PORTAL_CRM_FILTER_PERSIST_v1 - save the view on change, and don't clobber the
   // restored page on the initial mount (only reset to page 1 when filters actually change).
   useEffect(() => {
-    try { sessionStorage.setItem("crm.contacts.filters", JSON.stringify({ q, ownerId, tagFilter, sort, crmPage, cfFilters, marketingFilter, reach })); } catch { /* ignore */ }
-  }, [q, ownerId, tagFilter, sort, crmPage, cfFilters, marketingFilter, reach]);
+    try { sessionStorage.setItem("crm.contacts.filters", JSON.stringify({ q, ownerId, tagFilter, sort, crmPage, cfFilters, marketingFilter, reach, links })); } catch { /* ignore */ }
+  }, [q, ownerId, tagFilter, sort, crmPage, cfFilters, marketingFilter, reach, links]);
   const filtersMountRef = useRef(false);
   useEffect(() => {
     if (!filtersMountRef.current) { filtersMountRef.current = true; return; }
     setCrmPage(1);
-  }, [silo, q, sort.col, sort.dir, ownerId, tagFilter, cfParamKey, marketingFilter, reach]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [silo, q, sort.col, sort.dir, ownerId, tagFilter, cfParamKey, marketingFilter, reach, links]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // BF_PORTAL_CRM_TOTALS_v1 - exact, from the server's total.
   const hasNext = crmPage * CONTACTS_PAGE_SIZE < total;
@@ -307,7 +310,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
     try {
       const all = await fetchAllRows<ContactRow>((p, size) => crmApi.listContactsPaged({
         silo: String(silo).toLowerCase(), search: q, q, sort: `${sort.col}:${sort.dir}`, owner_id: ownerId || undefined,
-        tag: tagFilter || undefined, marketing: marketingFilter || undefined, reach: reach || undefined, page: p, pageSize: size, ...filterParams(cfFilters),
+        tag: tagFilter || undefined, marketing: marketingFilter || undefined, reach: reach || undefined, links: links || undefined, page: p, pageSize: size, ...filterParams(cfFilters),
       }), (n, t) => setExporting(`Preparing ${n.toLocaleString()} of ${t.toLocaleString()}…`));
       if (!all.length) { window.alert("No contacts match this view, so there is nothing to export."); return; }
       const cols: ExportColumn<ContactRow>[] = [
@@ -417,6 +420,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
           <button type="button" onClick={() => setMarketingFilter("")} style={{ ...crmButton, padding: "0 10px" }} aria-label="Clear marketing filter" title="Show all contacts" data-testid="marketing-filter-clear">×</button>
         )}
         <ReachFilter value={reach} onChange={setReach} style={crmMarketingSelect} clearStyle={{ ...crmButton, padding: "0 10px" }} />
+        <LinksFilter entity="contact" value={links} onChange={setLinks} style={crmMarketingSelect} clearStyle={{ ...crmButton, padding: "0 10px" }} />
         {roleCan.exp && <button style={crmButton} disabled={exporting !== null} onClick={() => void exportAll()} data-testid="contacts-export">{exporting ?? "Export"}</button>}
         <ColumnsMenu options={[{ key: "company_name", label: "Company" }, { key: "tags", label: "Tags" }, { key: "lead_status", label: "Lead status" }, { key: "owner_name", label: "Owner" }, { key: "marketing_contact", label: "Marketing" }, ...cf.columnOptions]} hidden={cf.hiddenWith(hiddenCols)} onToggle={(k) => (cf.isCfKey(k) ? cf.toggle(k) : toggleCol(k))} style={crmButton} />
         {roleCan.create && <button onClick={() => setImportOpen(true)} style={crmButton}>Import</button>}
@@ -510,7 +514,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
             <tr><td colSpan={(isAdmin ? 8 : 7) - (hiddenCols.has("marketing_contact") ? 1 : 0) + cf.shown.length} style={emptyCell}>
               {/* BF_PORTAL_CRM_EMPTY_SEARCH_v1 - a remembered search made the list look broken ("No contacts in this silo") when
                   the person searched for is in another business (Insurance or Keystone keep their own contacts). */}
-              {q.trim() || ownerId || tagFilter || marketingFilter || reach || cfFilters.length > 0 ? (
+              {q.trim() || ownerId || tagFilter || marketingFilter || reach || links || cfFilters.length > 0 ? (
                 <>
                   No contacts match{q.trim() ? <> &ldquo;{q.trim()}&rdquo;</> : " these filters"} here. Insurance and Keystone keep their own contacts, so
                   switch business at the top to look there.{" "}
