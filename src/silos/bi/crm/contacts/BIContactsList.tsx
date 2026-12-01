@@ -16,6 +16,7 @@ import { BI_CRM_BACKEND } from "@/components/crm/unified/crmUnifiedApi"; // BF_P
 import { CrmBulkTagActions, CrmTagChips, CrmTagViewBy, useTagCatalogue } from "@/components/crm/unified/CrmTags";
 import { confirmAction } from "@/lib/confirmAction";
 import ReachFilter, { asReach, type Reach } from "@/pages/crm/ReachFilter"; // BF_PORTAL_CRM_REACH_FILTER_v1
+import LinksFilter, { asLinks, type Links } from "@/pages/crm/LinksFilter"; // BF_PORTAL_BI_LINKS_FILTER_v1
 
 // BF_PORTAL_BI_MARKETING_REASON_v1 (Todd 2026-11-30) - "No" says why.
 const BI_BLOCK_LABEL: Record<string, string> = {
@@ -93,6 +94,7 @@ export default function BIContactsList({ onUnfilteredTotal }: { onUnfilteredTota
   // BF_PORTAL_CRM_CONSISTENCY_v1 - the same Marketing filter as Boreal Financial and Keystone (BI-Server ?marketing=yes|no).
   const [marketingFilter, setMarketingFilter] = useState<"" | "yes" | "no">(saved.marketingFilter === "yes" || saved.marketingFilter === "no" ? saved.marketingFilter : "");
   const [reach, setReach] = useState<Reach>(asReach(saved.reach)); // BF_PORTAL_CRM_REACH_FILTER_v1
+  const [links, setLinks] = useState<Links>(asLinks(saved.links, "contact")); // BF_PORTAL_BI_LINKS_FILTER_v1
   const [crmPage, setCrmPage] = useState(typeof saved.crmPage === "number" && saved.crmPage > 0 ? saved.crmPage : 1); // BF_PORTAL_BLOCK_v696_CRM_PAGER_v1
   const [tagOptions, setTagOptions] = useState<string[]>([]); // BF_PORTAL_BLOCK_v749_VIEWBY
   const [tagFilter, setTagFilter] = useState<Set<string>>(new Set(Array.isArray(saved.tagFilter) ? (saved.tagFilter as string[]) : [])); // BF_PORTAL_BLOCK_v749_VIEWBY
@@ -155,7 +157,8 @@ export default function BIContactsList({ onUnfilteredTotal }: { onUnfilteredTota
         if (tagKey) params.set("tags", tagKey); // BF_PORTAL_BLOCK_v749_VIEWBY
         if (ownerId) params.set("owner_id", ownerId); // BF_PORTAL_BLOCK_v807_BI_OWNER_PARITY
         if (marketingFilter) params.set("marketing", marketingFilter); // BF_PORTAL_CRM_CONSISTENCY_v1
-        if (reach) params.set("reach", reach); // BF_PORTAL_CRM_REACH_FILTER_v1
+        if (reach) params.set("reach", reach);
+        if (links) params.set("links", links); // BF_PORTAL_BI_LINKS_FILTER_v1 // BF_PORTAL_CRM_REACH_FILTER_v1
         const r: any = await apiGetEnvelope(`/api/v1/bi/crm/contacts${params.toString() ? `?${params}` : ""}`) /* BF_PORTAL_v921_BI_TOTALS - envelope keeps the real total */;
         const list: BIContactRow[] = Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : Array.isArray(r?.data) ? r.data : [];
         const t = Number(r?.total ?? list.length); // BF_PORTAL_v914_BI_CRM_PARITY - the server's real total
@@ -168,11 +171,11 @@ export default function BIContactsList({ onUnfilteredTotal }: { onUnfilteredTota
       } finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [q, sort.col, sort.dir, refreshKey, crmPage, tagKey, ownerId, marketingFilter, reach]); // BF_PORTAL_BLOCK_v696_CRM_PAGER_v1
+  }, [q, sort.col, sort.dir, refreshKey, crmPage, tagKey, ownerId, marketingFilter, reach, links]); // BF_PORTAL_BLOCK_v696_CRM_PAGER_v1
 
   useEffect(() => { // BF_PORTAL_v914_BI_CRM_PARITY
-    try { sessionStorage.setItem("bi.crm.contacts.filters", JSON.stringify({ q, ownerId, marketingFilter, reach, tagFilter: Array.from(tagFilter), sort, crmPage })); } catch { /* private window */ }
-  }, [q, ownerId, marketingFilter, reach, tagFilter, sort, crmPage]);
+    try { sessionStorage.setItem("bi.crm.contacts.filters", JSON.stringify({ q, ownerId, marketingFilter, reach, links, tagFilter: Array.from(tagFilter), sort, crmPage })); } catch { /* private window */ }
+  }, [q, ownerId, marketingFilter, reach, links, tagFilter, sort, crmPage]);
   const rangeStart = total === 0 ? 0 : (crmPage - 1) * BI_CONTACTS_PAGE_SIZE + 1;
   const rangeEnd = Math.min(crmPage * BI_CONTACTS_PAGE_SIZE, total);
   async function exportAll() { // BF_PORTAL_v914_BI_CRM_PARITY - every contact in this view, not just the page on screen
@@ -186,6 +189,7 @@ export default function BIContactsList({ onUnfilteredTotal }: { onUnfilteredTota
         if (ownerId) params.set("owner_id", ownerId);
         if (marketingFilter) params.set("marketing", marketingFilter);
         if (reach) params.set("reach", reach);
+        if (links) params.set("links", links); // BF_PORTAL_BI_LINKS_FILTER_v1
         const r: any = await apiGetEnvelope(`/api/v1/bi/crm/contacts?${params}`) /* BF_PORTAL_v921_BI_TOTALS - envelope keeps the real total */;
         const list: BIContactRow[] = Array.isArray(r?.data) ? r.data : Array.isArray(r) ? r : [];
         return { rows: list, total: Number(r?.total ?? list.length) };
@@ -296,6 +300,7 @@ export default function BIContactsList({ onUnfilteredTotal }: { onUnfilteredTota
           <button type="button" onClick={() => { setMarketingFilter(""); setCrmPage(1); }} style={{ ...crmButton, padding: "0 10px" }} aria-label="Clear marketing filter" title="Show all contacts" data-testid="marketing-filter-clear">×</button>
         )}
         <ReachFilter value={reach} onChange={(v) => { setReach(v); setCrmPage(1); }} style={crmMarketingSelect} clearStyle={{ ...crmButton, padding: "0 10px" }} />
+        <LinksFilter entity="contact" value={links} onChange={(v) => { setLinks(v); setCrmPage(1); }} style={crmMarketingSelect} clearStyle={{ ...crmButton, padding: "0 10px" }} />
         <button type="button" disabled={exporting !== null} onClick={() => void exportAll()} style={crmButton} data-testid="bi-contacts-export">{exporting ?? "Export"}</button>
         <ColumnsMenu options={[{ key: "company_name", label: "Company" }, { key: "tags", label: "Tags" }, { key: "lead_status", label: "Lead status" }, { key: "owner_name", label: "Owner" }, { key: "marketing_contact", label: "Marketing" }]} hidden={hiddenCols} onToggle={toggleCol} style={crmButton} />
         <button type="button" onClick={() => importInputRef.current?.click()} disabled={importing} style={{ ...crmButton, opacity: importing ? 0.6 : 1 }}>{importing ? "Importing…" : "Import"}</button>
