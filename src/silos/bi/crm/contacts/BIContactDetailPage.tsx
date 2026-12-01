@@ -38,7 +38,7 @@ import { ContactStageHistory } from "@/components/crm/ContactStageHistory";
 import ContactRecordTabs from "@/components/crm/ContactRecordTabs"; // BF_PORTAL_CONTACT_RECORD_TABS_v272
 import ContactJourney from "@/components/crm/ContactJourney"; // BF_PORTAL_BLOCK_v570
 // BF_PORTAL_v789_BI_CONTACT_CARD - BI-Server feeds replace the BF email/call feeds.
-import { BIContactCommsFeed, BIContactDocuments, BIContactTimeline } from "./BIContactPanels";
+import { BIContactCommsFeed, BIContactDocuments, BIContactTimeline, useBiPreviews } from "./BIContactPanels";
 import { getCommsTimelineByPhone } from "@/api/sharedShell";
 import { ContactMarketingSource } from "@/components/crm/ContactApplicationDetails"; // BF_PORTAL_AD_ATTRIBUTION_v1
 import type { TimelineItem } from "@/api/crm";
@@ -391,6 +391,13 @@ export default function BIContactDetailPage() {
     [unifiedEvents],
   );
 
+  // BF_PORTAL_BI_TIMELINE_PREVIEWS_v1 - one-line summaries for long BI items (BF-Server items are not BI rows).
+  const biPreviews = useBiPreviews(events.map((e) => ({ id: String(e.id), body: e.body })));
+  const timelinePreviews = useMemo(
+    () => Object.fromEntries(Object.entries(biPreviews).map(([k, v]) => [`bi:${k}`, v])),
+    [biPreviews],
+  );
+
   // BF_PORTAL_BLOCK_v208_BI_CONTACT_DETAIL_ACTIONS_v1
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
@@ -550,7 +557,7 @@ export default function BIContactDetailPage() {
               {/* BF_PORTAL_BLOCK_v699_BI_CARD_PARITY_v1 — render the merged feed
                   through the shared tabbed timeline so the BI card matches BF.
                   Data is unchanged; <ActivityTimeline> is controlled via items. */}
-              <ActivityTimeline items={timelineItems} />
+              <ActivityTimeline items={timelineItems} previews={timelinePreviews} />
 
               <BIContactCommsFeed contactId={id} refreshKey={refreshKey} />
               <BIContactTimeline contactId={id} refreshKey={refreshKey} />

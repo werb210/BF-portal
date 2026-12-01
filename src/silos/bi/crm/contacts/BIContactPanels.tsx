@@ -34,6 +34,30 @@ const when = (v: unknown): string => {
   return Number.isNaN(t) ? "" : new Date(t).toLocaleString();
 };
 
+// BF_PORTAL_BI_TIMELINE_PREVIEWS_v1 (HubSpot parity) - one-line summaries of long timeline items, from BI-Server
+// (POST /api/v1/bi/crm/activity-previews). Only items with long text are asked about; a short one is its own summary.
+const LONG = 160;
+export function useBiPreviews(rows: Array<{ id: string; body: string | null | undefined }>): Record<string, string> {
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const ids = rows.filter((r) => String(r.body ?? "").replace(/\s+/g, " ").trim().length > LONG).map((r) => r.id).slice(0, 60);
+  const key = ids.join(",");
+  useEffect(() => {
+    if (!ids.length) return;
+    let cancelled = false;
+    api<{ data?: Record<string, string> }>("/api/v1/bi/crm/activity-previews", { method: "POST", body: { ids } })
+      .then((r) => { if (!cancelled) setPreviews((r as { data?: Record<string, string> })?.data ?? {}); })
+      .catch(() => { /* previews are a convenience; the timeline works without them */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return previews;
+}
+
+export function PreviewLine({ text }: { text: string | undefined }) {
+  if (!text) return null;
+  return <div data-testid="bi-timeline-preview" style={{ color: "var(--ui-text)", fontStyle: "italic", marginTop: 2 }}>{text}</div>;
+}
+
 function useBiList<T>(path: string | null, map: (raw: unknown) => T[], refreshKey?: number) {
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
@@ -136,6 +160,7 @@ export function BIContactTimeline({ contactId, refreshKey }: { contactId: string
   const [filter, setFilter] = useState("all");
   const kinds = useMemo(() => Array.from(new Set(items.map((i) => i.kind))).sort(), [items]);
   const shown = filter === "all" ? items : items.filter((i) => i.kind === filter);
+  const previews = useBiPreviews(items);
   return (
     <Panel title="Timeline" testId="bi-contact-timeline">
       {kinds.length > 1 && (
@@ -155,6 +180,7 @@ export function BIContactTimeline({ contactId, refreshKey }: { contactId: string
             <time style={muted}>{when(e.at)}</time>
           </header>
           {e.title && <div style={{ fontWeight: 600, color: "var(--ui-text)" }}>{e.title}</div>}
+          <PreviewLine text={previews[e.id]} />
           {e.body && <div style={{ ...muted, whiteSpace: "pre-wrap", marginTop: 4 }}>{e.body}</div>}
           {e.actor && <div style={{ ...muted, marginTop: 4 }}>{e.actor}</div>}
         </article>

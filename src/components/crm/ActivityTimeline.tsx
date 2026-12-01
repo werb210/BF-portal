@@ -52,8 +52,10 @@ export function TimelineField({ text, muted }: { text: string; muted?: boolean }
 // BI contact card, whose feed is merged from BI-Server + BF-Server), the
 // internal fetch is skipped entirely. BF callers pass scope/refreshKey and
 // behave exactly as before.
-export function ActivityTimeline({ scope, refreshKey, items: itemsProp }: {
+export function ActivityTimeline({ scope, refreshKey, items: itemsProp, previews }: {
   scope?: Scope; refreshKey?: number; items?: TimelineItem[];
+  /** BF_PORTAL_BI_TIMELINE_PREVIEWS_v1 - optional one-line summaries keyed by item id, shown above the full text. */
+  previews?: Record<string, string>;
 }): JSX.Element {
   const controlled = itemsProp !== undefined;
   const [fetchedItems, setFetchedItems] = useState<TimelineItem[]>([]);
@@ -106,6 +108,7 @@ export function ActivityTimeline({ scope, refreshKey, items: itemsProp }: {
             <time style={ts}>{new Date(item.ts).toLocaleString()}</time>
           </header>
           {item.title && <div style={{ fontWeight: 500, color: "var(--ui-text)" }}>{item.title}</div>}
+          {previews?.[String(item.id)] && <div data-testid="timeline-preview" style={{ color: "var(--ui-text)", fontStyle: "italic", marginTop: 2 }}>{previews[String(item.id)]}</div>}
           {item.body && <TimelineField text={item.body} />}
           {item.extra && (item.kind === "contract" ? <ContractTimelineLink contractId={item.extra} /> : <TimelineField text={item.extra} muted />)}
         </article>
