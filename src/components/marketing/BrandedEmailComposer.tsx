@@ -336,9 +336,11 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
         if (hasSendOptions) Object.assign(payload, sendOptionsPayload(sendOptions)); // BF_PORTAL_v874_MARKETING_TOOLS
       }
       const res = await api.post<{ data?: Record<string, unknown> } & Record<string, unknown>>(`${apiBase}/email/send-template`, payload);
-      const r = (res?.data ?? res) as { test?: boolean; ok?: boolean; sent?: number; failed?: number; configured?: boolean; error?: string; queued?: boolean; jobId?: string; total?: number; scheduled?: boolean };
+      const r = (res?.data ?? res) as { test?: boolean; ok?: boolean; sent?: number; failed?: number; configured?: boolean; error?: string; queued?: boolean; jobId?: string; total?: number; scheduled?: boolean; warning?: string };
       if (r?.configured === false) setMsg("SendGrid not connected yet (set SENDGRID_API_KEY).");
       else if (r?.error) setMsg(r.error);
+      // BF_PORTAL_CAMPAIGN_LINK_CHECK_v1 - a test send says when a link in the email does not work.
+      else if (r?.test && r.warning) setMsg(`Test sent, but ${r.warning.replace(/^Not sent: /, "")}`);
       else if (r?.test) setMsg(r.ok
         ? "Test accepted by SendGrid. Acceptance is not delivery; if it does not arrive, check spam, sender authentication, and suppression lists."
         : `Test failed${r.error ? `: ${r.error}` : ""}.`);
