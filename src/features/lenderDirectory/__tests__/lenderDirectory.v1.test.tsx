@@ -12,7 +12,7 @@ const row = (id: string, company: string, extra: Record<string, unknown> = {}) =
 });
 const dir = vi.hoisted(() => ({
   facets: vi.fn(), search: vi.fn(), changes: vi.fn(), apply: vi.fn(), reject: vi.fn(), matches: vi.fn(), seen: vi.fn(), outcome: vi.fn(),
-  lender: vi.fn(), addToBf: vi.fn(), importRows: vi.fn(), propose: vi.fn(),
+  lender: vi.fn(), addToBf: vi.fn(), importRows: vi.fn(), propose: vi.fn(), changeSets: vi.fn(), setChanges: vi.fn(),
 }));
 let role = "Admin";
 vi.mock("../api", async (orig) => ({ ...(await orig<Record<string, unknown>>()), dirApi: dir, downloadDirectoryCsv: vi.fn() }));
@@ -61,27 +61,31 @@ describe("Lender directory page", () => {
     await waitFor(() => expect(dir.search).toHaveBeenLastCalledWith(expect.objectContaining({ occ: "yes" }), 0, 50));
   });
 
-  it("shows proposed changes as was → new and lets an Admin accept them", async () => {
-    dir.changes.mockResolvedValue({ rows: [{ id: "c1", set_id: "s1", lender_id: "a", company: "Big Sky Bank", kind: "update_lender", product: null,
+  it("lists every waiting batch with its size, shows was → new, and accepts a whole batch", async () => {
+    const set = { set_id: "s1", source: "research", title: "Montana banks", submitted_name: null, submitted_email: null, created_at: "2026-12-02T00:00:00Z",
+      pending: 4200, new_lenders: 0, lender_updates: 4200, product_changes: 0 };
+    dir.changeSets.mockResolvedValue({ rows: [set, { ...set, set_id: "s2", title: "New lenders 09", pending: 2841, new_lenders: 2841, lender_updates: 0 }], total: 7041 });
+    dir.setChanges.mockResolvedValue({ rows: [{ id: "c1", set_id: "s1", lender_id: "a", company: "Big Sky Bank", kind: "update_lender", product: null,
       before: { website: "old.test" }, after: { website: "bigsky.test" }, source_url: "https://src.test", status: "pending", created_at: "2026-12-02T00:00:00Z",
       source: "research", title: "Montana banks", submitted_name: null, submitted_email: null }] });
-    dir.apply.mockResolvedValue({ applied: 1, failed: 0 });
+    dir.apply.mockResolvedValue({ applied: 4200, failed: 0 });
     const { default: Page } = await import("../LenderDirectoryPage");
     wrap(<Page />);
     fireEvent.click(await screen.findByRole("tab", { name: "Proposed changes (1)" }));
-    expect(await screen.findByText("Montana banks")).toBeInTheDocument();
-    expect(screen.getByText("old.test")).toBeInTheDocument();
+    expect(await screen.findByText("7,041 changes waiting in 2 batches")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Montana banks/ }));
+    expect(await screen.findByText("old.test")).toBeInTheDocument();
     expect(screen.getByText("bigsky.test")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
-    await waitFor(() => expect(dir.apply).toHaveBeenCalledWith(["c1"]));
-    expect(await screen.findByText("Accepted 1.")).toBeInTheDocument();
+    expect(screen.getByText(/Showing 1 of 4,200/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Accept all" })[0]!);
+    await waitFor(() => expect(dir.apply).toHaveBeenCalledWith([], ["s1"]));
+    expect(await screen.findByText("Accepted 4,200.")).toBeInTheDocument();
   });
 
   it("staff see proposed changes but cannot accept them, and have no Import tab", async () => {
     role = "Staff";
-    dir.changes.mockResolvedValue({ rows: [{ id: "c1", set_id: "s1", lender_id: "a", company: "Big Sky Bank", kind: "new_lender", product: null,
-      before: {}, after: { company: "Big Sky Bank" }, source_url: null, status: "pending", created_at: "2026-12-02T00:00:00Z", source: "lender", title: null,
-      submitted_name: "Pat", submitted_email: "pat@bigsky.test" }] });
+    dir.changeSets.mockResolvedValue({ rows: [{ set_id: "s1", source: "lender", title: "Big Sky Bank: update from Pat", submitted_name: "Pat", submitted_email: "pat@bigsky.test",
+      created_at: "2026-12-02T00:00:00Z", pending: 1, new_lenders: 0, lender_updates: 1, product_changes: 0 }], total: 1 });
     const { default: Page } = await import("../LenderDirectoryPage");
     wrap(<Page />);
     expect(screen.queryByRole("tab", { name: "Import" })).toBeNull();

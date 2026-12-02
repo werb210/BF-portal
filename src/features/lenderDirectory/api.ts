@@ -26,6 +26,8 @@ export type Facets = { total: number; types: Record<string, number>; products: R
 export type Change = { id: string; set_id: string; lender_id: string; company: string | null; kind: "new_lender" | "update_lender" | "new_product" | "update_product";
   product: string | null; before: Record<string, unknown>; after: Record<string, unknown>; source_url: string | null; status: string; created_at: string;
   source: string; title: string | null; submitted_name: string | null; submitted_email: string | null };
+export type ChangeSet = { set_id: string; source: string; title: string | null; submitted_name: string | null; submitted_email: string | null;
+  created_at: string; pending: number; new_lenders: number; lender_updates: number; product_changes: number };
 export type Matches = { inputs: Record<string, unknown>; matches: DirRow[]; total: number; new_lender_ids: string[]; computed_at: string };
 
 export type Filters = { q?: string; country?: string; region?: string; product?: string; type?: string; broker?: string; amount?: string;
@@ -47,8 +49,10 @@ export const dirApi = {
     bf("/api/lender-directory/outcomes", { method: "POST", body }),
   addToBf: (id: string) => bf<{ ok: boolean; lender_id: string; existed: boolean }>(`/api/lender-directory/lenders/${encodeURIComponent(id)}/add-to-bf`, { method: "POST" }),
   changes: (status = "pending") => bf<{ rows: Change[] }>(`/api/lender-directory/changes?status=${status}`),
-  apply: (ids: string[]) => bf<{ applied: number; failed: number }>("/api/lender-directory/changes/apply", { method: "POST", body: { ids } }),
-  reject: (ids: string[]) => bf<{ rejected: number }>("/api/lender-directory/changes/reject", { method: "POST", body: { ids } }),
+  changeSets: () => bf<{ rows: ChangeSet[]; total: number }>("/api/lender-directory/change-sets"),
+  setChanges: (setId: string, limit = 300) => bf<{ rows: Change[] }>(`/api/lender-directory/changes?set_id=${encodeURIComponent(setId)}&limit=${limit}`),
+  apply: (ids: string[], setIds: string[] = []) => bf<{ applied: number; failed: number }>("/api/lender-directory/changes/apply", { method: "POST", body: { ids, set_ids: setIds } }),
+  reject: (ids: string[], setIds: string[] = []) => bf<{ rejected: number }>("/api/lender-directory/changes/reject", { method: "POST", body: { ids, set_ids: setIds } }),
   importRows: (body: { lenders: unknown[]; products: unknown[]; file_name?: string; final?: boolean }) =>
     bf<{ lenders: number; products: number; skipped: number }>("/api/lender-directory/import", { method: "POST", body }),
   propose: (body: { lenders: unknown[]; products: unknown[]; title?: string; source?: string }) =>
