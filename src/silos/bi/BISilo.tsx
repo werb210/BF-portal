@@ -17,6 +17,7 @@ import BIReferrerManagement from "./referrer/BIReferrerManagement"; // BF_PORTAL
 import BIDashboard from "./dashboard/BIDashboard";
 import BIMarketing from "./marketing/BIMarketing";
 import BISettings from "./settings/BISettings";
+import LenderDirectoryPage from "@/features/lenderDirectory/LenderDirectoryPage"; // BF_PORTAL_LENDER_DIRECTORY_v1
 import PartnersTabs, { BI_PARTNER_TABS } from "@/pages/partners/PartnersTabs"; // BF_PORTAL_SAME_MENU_v1
 // BF_PORTAL_BLOCK_BI_SILO_TRIM_v1 -- Marketing tab consolidated into CRM > Outreach (BIMarketing kept on disk for future reuse).
 // BF_PORTAL_BLOCK_BI_SILO_TRIM_v1 -- Settings tab removed; sign-in lives in BF silo (design note 7).
@@ -46,6 +47,7 @@ export default function BISilo() {
       <Route path="crm/companies/:id" element={<BICompanyDetailPage />} />
           <Route path="lender" element={<><PartnersTabs tabs={BI_PARTNER_TABS} /><BILender /></>} /> {/* BF_PORTAL_BLOCK_v125_BI_LENDER_APOLLO_PHASE1_v1 */}
           <Route path="referrer" element={<><PartnersTabs tabs={BI_PARTNER_TABS} /><BIReferrerManagement /></>} />
+          <Route path="lender-directory" element={<><PartnersTabs tabs={BI_PARTNER_TABS} /><LenderDirectoryPage /></>} /> {/* BF_PORTAL_LENDER_DIRECTORY_v1 - same directory, BI tabs */}
           <Route path="reps" element={<><PartnersTabs tabs={BI_PARTNER_TABS} /><BIFieldReps /></>} /> {/* BF_PORTAL_BI_FIELD_REPS_v1 */}
           {/* BF_PORTAL_BLOCK_BI_SILO_TRIM_v1 -- legacy paths redirect into the consolidated locations */}
           <Route path="marketing" element={<BIMarketing />} />

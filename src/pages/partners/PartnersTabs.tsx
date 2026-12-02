@@ -31,9 +31,11 @@ export default function PartnersTabs({ tabs }: { tabs: PartnerTab[] }) {
 export const BF_PARTNER_TABS: PartnerTab[] = [
   { to: "/lenders", label: "Lenders" },
   { to: "/partners/referrers", label: "Referrers" },
+  { to: "/lender-directory", label: "Lender directory" }, // BF_PORTAL_LENDER_DIRECTORY_v1
 ];
 export const BI_PARTNER_TABS: PartnerTab[] = [
   { to: "/silo/bi/lender", label: "Lenders" },
   { to: "/silo/bi/referrer", label: "Referrers" },
   { to: "/silo/bi/reps", label: "Reps" },
+  { to: "/silo/bi/lender-directory", label: "Lender directory" }, // BF_PORTAL_LENDER_DIRECTORY_v1
 ];
