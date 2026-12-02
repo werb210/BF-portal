@@ -4,8 +4,9 @@ import FileDropZone from "@/components/FileDropZone";
 // (or any) CSV export. Parses the file in the browser, auto-maps columns to
 // BF contact fields with manual override, previews, and POSTs the mapped rows
 // to /api/crm/contacts/import (upsert by email).
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api } from "@/api";
+import { AuthContext } from "@/auth/AuthContext";
 
 type Field =
   | "first_name"
@@ -17,7 +18,8 @@ type Field =
   | "job_title"
   | "lead_status"
   | "owner"
-  | "marketing_contact"; // BF_PORTAL_v958_MARKETING_CONTACTS
+  | "marketing_contact" // BF_PORTAL_v958_MARKETING_CONTACTS
+  | "tags" | "address_city" | "address_state"; // BF_PORTAL_IMPORT_REFERRAL_PARTNER_v1
 
 const FIELDS: { key: Field; label: string }[] = [
   { key: "email", label: "Email" },
@@ -32,6 +34,10 @@ const FIELDS: { key: Field; label: string }[] = [
   { key: "owner", label: "Owner (staff email or name)" },
   // BF_PORTAL_v958_MARKETING_CONTACTS - Yes / No per row; blank follows the box below.
   { key: "marketing_contact", label: "Marketing contact (Yes / No)" },
+  // BF_PORTAL_IMPORT_REFERRAL_PARTNER_v1 - a column of tags (e.g. the trade), and the city and state.
+  { key: "tags", label: "Tags (separate several with ;)" },
+  { key: "address_city", label: "City" },
+  { key: "address_state", label: "State / province" },
 ];
 
 // Minimal RFC-4180 CSV parser: handles quoted fields, embedded commas/newlines,
@@ -106,7 +112,10 @@ function guess(header: string): Field | "" {
   if (h.includes("company") || h.includes("organization") || h.includes("organisation")) return "company_name";
   if (h.includes("phone") || h.includes("mobile") || h.includes("tel")) return "phone";
   if (h.includes("leadstatus") || h.includes("status") || h.includes("stage")) return "lead_status";
-  if (h.includes("fullname") || h === "name" || h === "contact") return "name";
+  if (h.includes("fullname") || h === "name" || h === "contact" || h === "contactname") return "name";
+  if (h === "tags" || h === "tag") return "tags";
+  if (h === "city" || h === "town") return "address_city";
+  if (h === "state" || h === "province" || h === "stateprovince") return "address_state";
   return "";
 }
 
@@ -154,7 +163,10 @@ type ImportResult = {
   owners_unmatched?: string[];
   matched_by_name?: number; // BF_PORTAL_CRM_HISTORY_RECYCLE_v1
   matched_by_phone?: number;
+  referred?: number; // BF_PORTAL_IMPORT_REFERRAL_PARTNER_v1
 };
+type Partner = { id: string; company_name: string | null; first_name: string | null; last_name: string | null };
+const CHUNK = 1000; // large lists go up in pieces so no single request runs too long
 
 export default function ImportContactsModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [headers, setHeaders] = useState<string[]>([]);
@@ -169,6 +181,27 @@ export default function ImportContactsModal({ onClose, onDone }: { onClose: () =
   const [smsConsent, setSmsConsent] = useState(false); // BF_PORTAL_IMPORT_CONSENT_v1
   const [marketingContacts, setMarketingContacts] = useState(false); // BF_PORTAL_v958_MARKETING_CONTACTS
   const fileRef = useRef<HTMLInputElement>(null);
+  // BF_PORTAL_IMPORT_REFERRAL_PARTNER_v1 - tag every row, and (Admin) credit the whole list to a referral partner.
+  const auth = useContext(AuthContext) as any; // no provider in some embeds/tests: then no partner choice
+  const isAdmin = auth?.user?.role === "Admin";
+  const [fileTags, setFileTags] = useState("");
+  const [referrerId, setReferrerId] = useState("");
+  const [progress, setProgress] = useState<string | null>(null);
+  const [partnerList, setPartnerList] = useState<Partner[]>([]);
+  const loadPartners = async () => {
+    try { const r = await api.get<any>("/api/admin/referrers"); setPartnerList(((r?.referrers ?? []) as Partner[]).filter((x) => x && x.id)); }
+    catch { setPartnerList([]); }
+  };
+  useEffect(() => { if (isAdmin) void loadPartners(); }, [isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+  const partners = { data: partnerList, refetch: loadPartners };
+  const addPartner = async () => {
+    const name = window.prompt("Referral partner's company name (e.g. Site Level Financial)")?.trim();
+    if (!name) return;
+    try {
+      const r = await api.post<{ id: string }>("/api/admin/referrers", { company_name: name });
+      await partners.refetch(); setReferrerId(r.id);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not add the partner."); }
+  };
 
   const onFile = async (file: File) => {
     setErr(null);
@@ -211,14 +244,27 @@ export default function ImportContactsModal({ onClose, onDone }: { onClose: () =
   const doImport = async () => {
     setBusy(true);
     setErr(null);
+    const tags = fileTags.split(/[;,]/).map((t) => t.trim()).filter(Boolean);
+    const total: ImportResult = { created: 0, updated: 0, skipped: 0, total: rows.length, owners_unmatched: [], matched_by_name: 0, matched_by_phone: 0, referred: 0 };
     try {
-      const res = await api.post<ImportResult>("/api/crm/contacts/import", { rows, smsConsentExpress: smsConsent, marketingContacts }); // BF_PORTAL_IMPORT_CONSENT_v1
-      setResult(res);
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        if (rows.length > CHUNK) setProgress(`Importing ${Math.min(i + CHUNK, rows.length).toLocaleString()} of ${rows.length.toLocaleString()}…`);
+        const res = await api.post<ImportResult>("/api/crm/contacts/import", {
+          rows: rows.slice(i, i + CHUNK), smsConsentExpress: smsConsent, marketingContacts, // BF_PORTAL_IMPORT_CONSENT_v1
+          ...(tags.length ? { fileTags: tags } : {}), ...(referrerId ? { referrerId } : {}),
+        });
+        total.created += res.created; total.updated += res.updated; total.skipped += res.skipped;
+        total.matched_by_name! += res.matched_by_name ?? 0; total.matched_by_phone! += res.matched_by_phone ?? 0; total.referred! += res.referred ?? 0;
+        total.owners_unmatched = [...new Set([...(total.owners_unmatched ?? []), ...(res.owners_unmatched ?? [])])];
+      }
+      setResult(total);
       onDone();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Import failed");
+      const done = total.created + total.updated + total.skipped;
+      setErr(`${e instanceof Error ? e.message : "Import failed"}${done ? ` (${done.toLocaleString()} rows were already imported; importing the file again updates them rather than adding them twice)` : ""}`);
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -250,6 +296,7 @@ export default function ImportContactsModal({ onClose, onDone }: { onClose: () =
               <div>
                 {result.created} created · {result.updated} updated · {result.skipped} skipped (of {result.total})
               </div>
+              {result.referred ? <div data-testid="import-referred" style={{ marginTop: 6, fontSize: 13 }}>{result.referred.toLocaleString()} credited to the referral partner, each with its own referral code.</div> : null}
               {(result.matched_by_name ?? 0) + (result.matched_by_phone ?? 0) > 0 ? (
                 <div data-testid="import-matched-loosely" style={{ marginTop: 6, fontSize: 13 }}>
                   {(result.matched_by_name ?? 0) + (result.matched_by_phone ?? 0)} of the updated were already in the CRM under a slightly different spelling
@@ -347,6 +394,24 @@ export default function ImportContactsModal({ onClose, onDone }: { onClose: () =
                 <input type="checkbox" checked={marketingContacts} onChange={(e) => setMarketingContacts(e.target.checked)} data-testid="import-marketing-contacts" />
                 Make these marketing contacts (they get campaign emails and texts). Left unticked, they are kept in the CRM but not marketed to.
               </label>
+              {/* BF_PORTAL_IMPORT_REFERRAL_PARTNER_v1 */}
+              <label style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 6 }}>
+                Tag every contact:
+                <input value={fileTags} onChange={(e) => setFileTags(e.target.value)} placeholder="e.g. Construction – SLF" aria-label="Tag every contact"
+                  style={{ flex: 1, padding: "4px 8px", border: "1px solid var(--ui-border)", borderRadius: 6, background: "var(--ui-surface)", color: "var(--ui-text)" }} />
+              </label>
+              {isAdmin ? (
+                <label style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 6 }}>
+                  Referred by:
+                  <select value={referrerId} onChange={(e) => (e.target.value === "__new" ? void addPartner() : setReferrerId(e.target.value))} aria-label="Referred by"
+                    style={{ flex: 1, padding: "4px 8px", border: "1px solid var(--ui-border)", borderRadius: 6, background: "var(--ui-surface)", color: "var(--ui-text)" }}>
+                    <option value="">No one</option>
+                    {(partners.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.company_name || [p.first_name, p.last_name].filter(Boolean).join(" ") || p.id}</option>)}
+                    <option value="__new">Add a referral partner…</option>
+                  </select>
+                </label>
+              ) : null}
+              {progress ? <div role="status" style={{ flexBasis: "100%", fontSize: 13, marginBottom: 6 }}>{progress}</div> : null}
               <button
                 style={btnGhost}
                 onClick={() => {
