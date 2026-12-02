@@ -16,7 +16,7 @@ export const REGIONS: Array<{ code: string; name: string; country: "US" | "CA" }
     .map(([code, name]) => ({ code: code!, name: name!, country: "US" as const })),
 ];
 
-export const card: React.CSSProperties = { border: "1px solid var(--ui-border)", borderRadius: 10, padding: 14, background: "var(--ui-surface)" };
+export const card: React.CSSProperties = { border: "1px solid var(--ui-border)", borderRadius: 10, padding: 14, background: "var(--ui-surface)", color: "var(--ui-text)" }; // every card uses the theme text colour, not the page's white
 export const input: React.CSSProperties = { width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid var(--ui-border)", background: "var(--ui-surface)", color: "var(--ui-text)", fontSize: 14 };
 export const label: React.CSSProperties = { display: "block", fontSize: 12, color: "var(--ui-text-muted)", marginBottom: 4 };
 export const btn = (primary = false): React.CSSProperties => ({ padding: "7px 12px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer",

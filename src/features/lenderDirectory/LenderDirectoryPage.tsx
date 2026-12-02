@@ -46,7 +46,7 @@ export default function LenderDirectoryPage() {
   const pending = facets.data?.pending_changes ?? 0;
 
   return (
-    <div style={{ padding: 16, maxWidth: 1200 }}>
+    <div style={{ padding: 16, maxWidth: 1200, color: "var(--ui-text)" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Lender directory</h1>
         <span style={{ color: "var(--ui-text-muted)", fontSize: 13 }}>
