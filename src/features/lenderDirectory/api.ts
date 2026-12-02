@@ -18,18 +18,18 @@ export type DirRow = {
   lender_id: string; company: string; type: string | null; country: string | null; hq_state: string | null; website: string | null;
   accepts_broker_deals: string | null; broker_submission: string | null; broker_submission_contact: string | null;
   contact: { name: string | null; title: string | null; email: string | null; phone: string | null };
-  application_url: string | null; bf_portal_lender_id: string | null; lends_in: string[]; products: DirProduct[]; score: number; reasons: Reason[];
+  application_url: string | null; bf_portal_lender_id: string | null; lends_in: string[]; occ_1194_eligible?: string | null; products: DirProduct[]; score: number; reasons: Reason[];
 };
 export type SearchResult = { total: number; by_type: Record<string, number>; by_broker: Record<string, number>; rows: DirRow[] };
 export type Facets = { total: number; types: Record<string, number>; products: Record<string, number>; countries: Record<string, number>;
-  broker: Record<string, number>; last_import: { file_name: string | null; lenders: number; products: number; created_at: string } | null; pending_changes: number };
+  broker: Record<string, number>; occ?: Record<string, number>; last_import: { file_name: string | null; lenders: number; products: number; created_at: string } | null; pending_changes: number };
 export type Change = { id: string; set_id: string; lender_id: string; company: string | null; kind: "new_lender" | "update_lender" | "new_product" | "update_product";
   product: string | null; before: Record<string, unknown>; after: Record<string, unknown>; source_url: string | null; status: string; created_at: string;
   source: string; title: string | null; submitted_name: string | null; submitted_email: string | null };
 export type Matches = { inputs: Record<string, unknown>; matches: DirRow[]; total: number; new_lender_ids: string[]; computed_at: string };
 
 export type Filters = { q?: string; country?: string; region?: string; product?: string; type?: string; broker?: string; amount?: string;
-  credit?: string; tib?: string; revenue?: string; industry?: string; in_bf?: string };
+  credit?: string; tib?: string; revenue?: string; industry?: string; in_bf?: string; occ?: string };
 
 export const toQuery = (f: Filters) => {
   const p = new URLSearchParams();
@@ -83,3 +83,6 @@ export const TYPE_LABELS: Record<string, string> = {
 export const BROKER_LABELS: Record<string, string> = { yes: "Takes broker deals", referral_only: "Referrals only", unknown: "Unknown", no: "No brokers" };
 export const productLabel = (p: string) => PRODUCT_LABELS[p] ?? p.replace(/_/g, " ").toLowerCase();
 export const money = (n: number | null | undefined, cur?: string | null) => n == null ? "" : `${cur === "CAD" ? "C$" : "$"}${Math.round(n).toLocaleString("en-US")}`;
+
+// BF_PORTAL_LENDER_DIRECTORY_PGI_v1 - who can offer PGI under OCC Interpretive Letter 1194.
+export const OCC_LABELS: Record<string, string> = { yes: "PGI: eligible (OCC 1194)", maybe: "PGI: maybe (OCC 1194)", state_licence: "PGI: state licence" };

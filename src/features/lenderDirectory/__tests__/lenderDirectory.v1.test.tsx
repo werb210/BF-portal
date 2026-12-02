@@ -51,6 +51,16 @@ describe("Lender directory page", () => {
     await waitFor(() => expect(dir.search).toHaveBeenLastCalledWith(expect.objectContaining({ broker: "yes,referral_only,unknown,no" }), 0, 50));
   });
 
+  it("lists the lenders that can offer PGI under OCC 1194, with the label on each", async () => {
+    dir.search.mockResolvedValue({ total: 1, by_type: { bank: 1 }, by_broker: { yes: 1 }, rows: [row("a", "Big Sky Bank", { occ_1194_eligible: "yes" })] });
+    const { default: Page } = await import("../LenderDirectoryPage");
+    wrap(<Page />);
+    expect(await screen.findByText("PGI: eligible (OCC 1194)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("PGI (OCC 1194)"), { target: { value: "yes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(dir.search).toHaveBeenLastCalledWith(expect.objectContaining({ occ: "yes" }), 0, 50));
+  });
+
   it("shows proposed changes as was → new and lets an Admin accept them", async () => {
     dir.changes.mockResolvedValue({ rows: [{ id: "c1", set_id: "s1", lender_id: "a", company: "Big Sky Bank", kind: "update_lender", product: null,
       before: { website: "old.test" }, after: { website: "bigsky.test" }, source_url: "https://src.test", status: "pending", created_at: "2026-12-02T00:00:00Z",
