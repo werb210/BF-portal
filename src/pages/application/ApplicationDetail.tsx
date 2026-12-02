@@ -27,6 +27,7 @@ import IdVerificationTab from "@/kyc/IdVerificationTab";
 import CardHeader from "./CardHeader";
 import OfferTab from "./OfferTab";
 import CloseTab from "./CloseTab"; // BF_PORTAL_v942_CLOSE_TAB
+import DirectoryMatchesTab from "@/features/lenderDirectory/DirectoryMatchesTab"; // BF_PORTAL_LENDER_DIRECTORY_v1
 
 type SubTab = { key: string; label: string };
 type MainTab = { key: string; label: string; subs: SubTab[] };
@@ -46,7 +47,8 @@ export const CARD_TABS: MainTab[] = [
   { key: "request-items-group", label: "Request Items", subs: [{ key: "request-items", label: "Request Items" }] },
   { key: "notes-group", label: "Notes", subs: [{ key: "notes", label: "Notes" }] },
   // BF_PORTAL_v943_OFFER_OWN_TAB - Todd: "Offer (should be it's own tab)"; Close follows once a term sheet is signed.
-  { key: "lenders-group", label: "Lenders", subs: [{ key: "lenders", label: "Lenders" }] },
+  // BF_PORTAL_LENDER_DIRECTORY_v1 - every US and Canadian lender that could fund this file, beside our own lender list.
+  { key: "lenders-group", label: "Lenders", subs: [{ key: "lenders", label: "Lenders" }, { key: "directory", label: "Lender directory" }] },
   { key: "offer-group", label: "Offer", subs: [{ key: "offer", label: "Offer" }] },
   { key: "close-group", label: "Close", subs: [{ key: "close", label: "Close" }] },
 ];
@@ -175,6 +177,7 @@ export default function ApplicationDetail({ applicationId: propId }: { applicati
     "request-items": <RequestItemsTab applicationId={applicationId} />,
     notes: <NotesTab applicationId={applicationId} />,
     lenders: <LendersTab applicationId={applicationId} hideParkButtons />,
+    directory: applicationId ? <DirectoryMatchesTab applicationId={applicationId} /> : <></>,
     offer: <OfferTab applicationId={applicationId} />,
     close: <CloseTab applicationId={applicationId} />,
   };
