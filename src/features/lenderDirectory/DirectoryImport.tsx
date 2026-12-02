@@ -5,13 +5,12 @@ import { useState } from "react";
 import { dirApi } from "./api";
 import { btn, card } from "./shared";
 
+import { readSheetRows } from "./readXlsx";
+
 type Row = Record<string, unknown>;
 async function readSheet(file: File, sheet: string): Promise<Row[]> {
-  const { default: readXlsxFile } = await import("read-excel-file");
-  const rows = (await readXlsxFile(file, { sheet })) as unknown[][];
-  const head = (rows[0] ?? []).map((h) => String(h ?? "").trim());
-  return rows.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] instanceof Date ? (r[i] as Date).toISOString().slice(0, 10) : r[i] ?? null])))
-    .filter((r) => r.lender_id);
+  const rows = readSheetRows(new Uint8Array(await file.arrayBuffer()), sheet);
+  return rows.filter((r) => r.lender_id);
 }
 const CHUNK = 1500;
 
