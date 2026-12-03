@@ -23,7 +23,7 @@ export type DirRow = {
 export type SearchResult = { total: number; by_type: Record<string, number>; by_broker: Record<string, number>; rows: DirRow[] };
 export type Facets = { total: number; types: Record<string, number>; products: Record<string, number>; countries: Record<string, number>;
   broker: Record<string, number>; occ?: Record<string, number>; last_import: { file_name: string | null; lenders: number; products: number; created_at: string } | null; pending_changes: number };
-export type Change = { id: string; set_id: string; lender_id: string; company: string | null; kind: "new_lender" | "update_lender" | "new_product" | "update_product";
+export type Change = { id: string; set_id: string; lender_id: string; company: string | null; kind: "new_lender" | "update_lender" | "new_product" | "update_product" | "remove_product";
   product: string | null; before: Record<string, unknown>; after: Record<string, unknown>; source_url: string | null; status: string; created_at: string;
   source: string; title: string | null; submitted_name: string | null; submitted_email: string | null };
 export type ChangeSet = { set_id: string; source: string; title: string | null; submitted_name: string | null; submitted_email: string | null;
