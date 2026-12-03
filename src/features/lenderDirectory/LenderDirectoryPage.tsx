@@ -92,6 +92,11 @@ export default function LenderDirectoryPage() {
                 <option value="">Yes, referrals or unknown</option><option value="yes">Takes broker deals only</option>
                 <option value="yes,referral_only">Takes broker deals or referrals</option><option value="all">Everyone</option>
               </select></div>
+            <div><label style={label} htmlFor="dir-occ">PGI (OCC 1194)</label>
+              <select id="dir-occ" style={input} value={draft.occ ?? ""} onChange={set("occ")}>
+                <option value="">Any</option><option value="yes">Eligible ({facets.data?.occ?.yes ?? 0})</option>
+                <option value="yes,maybe">Eligible or maybe</option><option value="state_licence">State licence only</option>
+              </select></div>
             <div><label style={label} htmlFor="dir-amount">Amount</label><input id="dir-amount" inputMode="numeric" style={input} placeholder="250000" value={draft.amount ?? ""} onChange={set("amount")} /></div>
             <div><label style={label} htmlFor="dir-credit">Credit score</label><input id="dir-credit" inputMode="numeric" style={input} placeholder="680" value={draft.credit ?? ""} onChange={set("credit")} /></div>
             <div><label style={label} htmlFor="dir-tib">Months in business</label><input id="dir-tib" inputMode="numeric" style={input} placeholder="24" value={draft.tib ?? ""} onChange={set("tib")} /></div>

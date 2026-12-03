@@ -1,6 +1,6 @@
 // BF_PORTAL_LENDER_DIRECTORY_v1 - pieces shared by the directory page and the application card tab.
 import { useState } from "react";
-import { BROKER_LABELS, TYPE_LABELS, dirApi, money, productLabel, type DirRow } from "./api";
+import { BROKER_LABELS, OCC_LABELS, TYPE_LABELS, dirApi, money, productLabel, type DirRow } from "./api";
 
 export const REGIONS: Array<{ code: string; name: string; country: "US" | "CA" }> = [
   ...[["AB", "Alberta"], ["BC", "British Columbia"], ["MB", "Manitoba"], ["NB", "New Brunswick"], ["NL", "Newfoundland and Labrador"], ["NS", "Nova Scotia"],
@@ -59,7 +59,8 @@ export function LenderResult({ row, isNew, onOutcome }: { row: DirRow; isNew?: b
         <button type="button" onClick={() => setOpen(!open)} style={{ background: "none", border: 0, padding: 0, fontWeight: 600, fontSize: 15, color: "var(--ui-text)", cursor: "pointer", textAlign: "left" }}>{row.company}</button>
         {isNew ? <span style={{ fontSize: 11, fontWeight: 700, color: "#fff", background: "#2563eb", borderRadius: 999, padding: "1px 8px" }}>New</span> : null}
         <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>{[TYPE_LABELS[row.type ?? ""] ?? row.type, row.hq_state, row.country].filter(Boolean).join(" · ")}</span>
-        <span style={{ fontSize: 12, marginLeft: "auto" }}>{BROKER_LABELS[row.accepts_broker_deals ?? "unknown"] ?? row.accepts_broker_deals}</span>
+        {row.occ_1194_eligible ? <span style={{ fontSize: 11, border: "1px solid var(--ui-border)", borderRadius: 999, padding: "1px 8px", marginLeft: "auto" }}>{OCC_LABELS[row.occ_1194_eligible] ?? row.occ_1194_eligible}</span> : null}
+        <span style={{ fontSize: 12, marginLeft: row.occ_1194_eligible ? 8 : "auto" }}>{BROKER_LABELS[row.accepts_broker_deals ?? "unknown"] ?? row.accepts_broker_deals}</span>
       </div>
       <div style={{ fontSize: 13, marginTop: 4 }}>{products.map(productLabel).join(", ") || "Products not known"} · {amountRange(row)}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", marginTop: 6 }}>
