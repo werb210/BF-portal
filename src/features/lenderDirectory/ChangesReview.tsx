@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { dirApi, productLabel, type Change, type ChangeSet } from "./api";
 import { btn, card } from "./shared";
 
-const KIND: Record<Change["kind"], string> = { new_lender: "New lender", update_lender: "Lender details", new_product: "New product", update_product: "Product limits" };
+const KIND: Record<Change["kind"], string> = { new_lender: "New lender", update_lender: "Lender details", new_product: "New product", update_product: "Product limits", remove_product: "Remove product" };
 const SOURCE: Record<string, string> = { research: "Research", import: "Workbook", lender: "From the lender", staff: "Staff" };
 const show = (v: unknown) => v === null || v === undefined || v === "" ? "—" : Array.isArray(v) ? v.join(", ") : typeof v === "number" ? v.toLocaleString("en-US") : String(v);
 const field = (k: string) => k.replace(/_/g, " ").replace(/\bmusd\b/, "($M)");
@@ -35,7 +35,7 @@ function BatchChanges({ set, isAdmin, busy, onAct }: { set: ChangeSet; isAdmin: 
               <td style={{ padding: "6px 4px", width: "28%" }}><div style={{ fontWeight: 600 }}>{c.company ?? c.lender_id}</div>
                 <div style={{ color: "var(--ui-text-muted)", fontSize: 12 }}>{KIND[c.kind]}{c.product ? `: ${productLabel(c.product)}` : ""}</div></td>
               <td style={{ padding: "6px 4px" }}>
-                {Object.keys(c.after).map((k) => (
+                {c.kind === "remove_product" ? <div><strong>Remove this product</strong>{c.before.min_amount != null || c.before.max_amount != null ? <span style={{ color: "var(--ui-text-muted)" }}> (was {show(c.before.min_amount)} – {show(c.before.max_amount)})</span> : null}</div> : Object.keys(c.after).map((k) => (
                   <div key={k}><span style={{ color: "var(--ui-text-muted)" }}>{field(k)}:</span>{" "}
                     {c.kind.startsWith("update") ? <><s style={{ color: "var(--ui-text-muted)" }}>{show(c.before[k])}</s> → </> : null}<strong>{show(c.after[k])}</strong></div>
                 ))}
