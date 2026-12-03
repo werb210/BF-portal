@@ -68,6 +68,9 @@ export function CrmCleanupPage({ backend }: { backend: CrmBackend }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [batches, setBatches] = useState<CleanupBatch[]>([]);
+  // BF_PORTAL_CLEANUP_BY_FIELD_v1 (Todd, 2026-12-03: "can we not see the proposed fixes by field? So I can see all the
+  // phone issues, then all the email issues?") - one chip per field; ticks, Fix and Ignore act on the field shown.
+  const [field, setField] = useState<string>("all");
   const api = useMemo(() => crmUnified(backend), [backend]);
 
   const loadBatches = useCallback(async () => {
@@ -95,7 +98,7 @@ export function CrmCleanupPage({ backend }: { backend: CrmBackend }) {
     try {
       const r = await api.cleanupApply(list);
       const skipped = Array.isArray(r?.skipped) ? r.skipped.length : 0;
-      setMsg(`Fixed ${r?.applied ?? 0} value(s).${skipped ? ` ${skipped} skipped because the record changed or clashes with another record.` : ""}`);
+      setMsg(`Fixed ${r?.applied ?? 0} value(s). The list below now shows what is left.${skipped ? ` ${skipped} skipped because the record changed or clashes with another record.` : ""}`);
       await loadBatches();
       await scan();
     } catch (e) {
@@ -148,9 +151,14 @@ export function CrmCleanupPage({ backend }: { backend: CrmBackend }) {
     }
   }
 
-  const all = changes ?? [];
+  const everything = changes ?? [];
+  const allRows = rowsOf(everything);
+  const fieldCounts = new Map<string, number>();
+  for (const r of allRows) fieldCounts.set(r.label, (fieldCounts.get(r.label) ?? 0) + 1);
+  const shownField = field !== "all" && fieldCounts.has(field) ? field : "all";
+  const rows = shownField === "all" ? allRows : allRows.filter((r) => r.label === shownField);
+  const all = rows.flatMap((r) => r.parts);
   const selected = all.filter((c) => ticked.has(keyOf(c)));
-  const rows = rowsOf(all);
   const rowTicked = (r: Row) => r.parts.every((p) => ticked.has(keyOf(p)));
   const selectedRows = rows.filter(rowTicked).length;
   const linkPath = entity === "contact" ? "contacts" : "companies";
@@ -178,13 +186,27 @@ export function CrmCleanupPage({ backend }: { backend: CrmBackend }) {
       {changes && changes.length === 0 && <div style={{ color: "var(--ui-text-muted)" }}>Nothing to clean up.</div>}
       {changes && changes.length > 0 && (
         <>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }} data-testid="cleanup-field-chips">
+            <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>Show:</span>
+            {[["all", allRows.length] as const, ...[...fieldCounts.entries()].sort((a, b) => b[1] - a[1])].map(([f, n]) => (
+              <button key={f} type="button" onClick={() => setField(f)} aria-pressed={shownField === f}
+                style={{ ...plainBtn, ...(shownField === f ? { background: "#1d4ed8", color: "#ffffff", borderColor: "#1d4ed8" } : {}) }}>
+                {f === "all" ? "All" : f} ({n})
+              </button>
+            ))}
+          </div>
+          {everything.length >= 2000 && (
+            <div style={{ fontSize: 12, color: "var(--ui-text-muted)", marginBottom: 8 }}>
+              A scan shows up to 2,000 fixes at a time. After you fix them, the next 2,000 load by themselves.
+            </div>
+          )}
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
             <span style={{ fontSize: 13 }}>{selectedRows} of {rows.length} selected</span>
-            <button type="button" onClick={() => setTicked(new Set(all.map(keyOf)))} style={plainBtn}>Select all</button>
-            <button type="button" onClick={() => setTicked(new Set())} style={plainBtn}>Select none</button>
+            <button type="button" onClick={() => setTicked((p) => new Set([...p, ...all.map(keyOf)]))} style={plainBtn}>Select all</button>
+            <button type="button" onClick={() => setTicked((p) => { const n = new Set(p); for (const c of all) n.delete(keyOf(c)); return n; })} style={plainBtn}>Select none</button>
             <span style={{ flex: 1 }} />
             <button type="button" onClick={() => void apply(selected)} disabled={busy !== null || !selected.length} style={primaryBtn}>{busy === "apply" ? "Fixing..." : "Fix selected"}</button>
-            <button type="button" onClick={() => void apply(all)} disabled={busy !== null} style={plainBtn}>Fix all</button>
+            <button type="button" onClick={() => void apply(all)} disabled={busy !== null} style={plainBtn}>{shownField === "all" ? "Fix all" : `Fix all ${shownField.toLowerCase()}`}</button>
             <button type="button" onClick={() => void ignore(selected)} disabled={busy !== null || !selected.length} style={plainBtn} data-testid="cleanup-ignore-selected">Ignore selected</button>
           </div>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
