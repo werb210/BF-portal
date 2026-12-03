@@ -113,7 +113,7 @@ function guess(header: string): Field | "" {
   if (h.includes("phone") || h.includes("mobile") || h.includes("tel")) return "phone";
   if (h.includes("leadstatus") || h.includes("status") || h.includes("stage")) return "lead_status";
   if (h.includes("fullname") || h === "name" || h === "contact" || h === "contactname") return "name";
-  if (h === "tags" || h === "tag") return "tags";
+  if (h === "tags" || h === "tag" || h.includes("trade")) return "tags";
   if (h === "city" || h === "town") return "address_city";
   if (h === "state" || h === "province" || h === "stateprovince") return "address_state";
   return "";
@@ -383,7 +383,8 @@ export default function ImportContactsModal({ onClose, onDone }: { onClose: () =
             </div>
 
             {err && <div style={{ color: "#b91c1c", marginBottom: 12, fontSize: 13 }}>{err}</div>}
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
+            {/* BF_PORTAL_IMPORT_LAYOUT_v1 (Todd 2026-12-03: "that layout is a mess") - options stacked full width, then the buttons. */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, borderTop: "1px solid var(--ui-border)", paddingTop: 10 }}>
               {/* BF_PORTAL_IMPORT_CONSENT_v1 - stamp express SMS/email consent on import */}
               <label style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 6 }}>
                 <input type="checkbox" checked={smsConsent} onChange={(e) => setSmsConsent(e.target.checked)} />
@@ -412,6 +413,8 @@ export default function ImportContactsModal({ onClose, onDone }: { onClose: () =
                 </label>
               ) : null}
               {progress ? <div role="status" style={{ flexBasis: "100%", fontSize: 13, marginBottom: 6 }}>{progress}</div> : null}
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 10 }}>
               <button
                 style={btnGhost}
                 onClick={() => {
