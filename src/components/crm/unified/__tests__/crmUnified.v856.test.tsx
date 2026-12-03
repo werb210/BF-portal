@@ -118,6 +118,29 @@ describe("clean up data", () => {
   });
 });
 
+describe("clean up data by field (BF_PORTAL_CLEANUP_BY_FIELD_v1)", () => {
+  it("a chip per field shows only that field, and Fix all fixes only what is shown", async () => {
+    h.get.mockImplementation(async (path: string) => {
+      if (path === "/api/crm/unified/cleanup/scan?entity=contact") {
+        return { entity: "contact", changes: [
+          { entity: "contact", entityId: "c1", record: "Ann", field: "phone", before: "403-555-0123", after: "+14035550123", reason: "Phone format" },
+          { entity: "contact", entityId: "c2", record: "Bob", field: "email", before: "BOB@X.COM", after: "bob@x.com", reason: "Capitals" },
+        ] };
+      }
+      return [];
+    });
+    h.post.mockResolvedValue({ batchId: "b2", applied: 1, skipped: [] });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    wrap(<CrmCleanupPage backend={BF} />);
+    fireEvent.click(screen.getByRole("button", { name: "Scan" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Email (1)" }));
+    expect(screen.queryByText("Ann")).toBeNull();
+    expect(screen.getByText("Bob")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Fix all email" }));
+    await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/crm/unified/cleanup/apply", { changes: [expect.objectContaining({ entityId: "c2", field: "email" })] }));
+  });
+});
+
 describe("company record", () => {
   const people = {
     groups: {
