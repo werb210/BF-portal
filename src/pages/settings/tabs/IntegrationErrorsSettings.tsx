@@ -16,7 +16,8 @@ const KIND_LABEL: Record<string, string> = {
 };
 const when = (iso: string) => new Date(iso).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-const IntegrationErrorsSettings = () => {
+// BF_PORTAL_INTEGRATION_ERRORS_BI_v1 - in the BI silo the same screen reads BI-Server (/api/v1/bi/integration-errors).
+const IntegrationErrorsSettings = ({ base = "/api/integration-errors" }: { base?: string }) => {
   const [service, setService] = useState<Service | "all">("all");
   const [status, setStatus] = useState<"open" | "resolved">("open");
   const [rows, setRows] = useState<IntegrationError[]>([]);
@@ -27,19 +28,19 @@ const IntegrationErrorsSettings = () => {
   const load = useCallback(async () => {
     setBusy(true); setError(null);
     try {
-      const r = await api.get<{ errors: IntegrationError[]; services: Counts }>("/api/integration-errors", { params: { status, service: service === "all" ? undefined : service } });
+      const r = await api.get<{ errors: IntegrationError[]; services: Counts }>(base, { params: { status, service: service === "all" ? undefined : service } });
       setRows(r.errors ?? []); setCounts(r.services ?? null);
     } catch (e) { setError(getErrorMessage(e, "Could not load integration errors.")); }
     finally { setBusy(false); }
-  }, [service, status]);
+  }, [base, service, status]);
   useEffect(() => { void load(); }, [load]);
 
   const resolve = async (id: string) => {
-    try { await api.post(`/api/integration-errors/${id}/resolve`); setRows((r) => r.filter((x) => x.id !== id)); void load(); }
+    try { await api.post(`${base}/${id}/resolve`); setRows((r) => r.filter((x) => x.id !== id)); void load(); }
     catch (e) { setError(getErrorMessage(e, "Could not mark it fixed.")); }
   };
   const resolveAll = async () => {
-    try { await api.post("/api/integration-errors/resolve-all", service === "all" ? {} : { service }); void load(); }
+    try { await api.post(`${base}/resolve-all`, service === "all" ? {} : { service }); void load(); }
     catch (e) { setError(getErrorMessage(e, "Could not mark them fixed.")); }
   };
 

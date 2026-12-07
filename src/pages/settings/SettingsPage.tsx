@@ -95,7 +95,7 @@ const SettingsPage = () => {
       { id: "your-services", label: "Your services", visible: isAdmin && !isBI, content: isAdmin ? <VendorKeysSettings /> : null }, // BF_PORTAL_v898_YOUR_SERVICES
       { id: "profile", label: "My Profile", visible: true, content: <ProfileSettings /> },
       { id: "runtime", label: "Runtime Verification", visible: isAdmin && !isBI, content: <RuntimeSettings /> },
-      { id: "integration-errors", label: "Integration errors", visible: isAdmin && !isBI, content: <IntegrationErrorsSettings /> }, // BF_PORTAL_INTEGRATION_ERRORS_v1
+      { id: "integration-errors", label: "Integration errors", visible: isAdmin, content: <IntegrationErrorsSettings base={isBI ? "/api/v1/bi/integration-errors" : "/api/integration-errors"} /> }, // BF_PORTAL_INTEGRATION_ERRORS_v1
       // BF_PORTAL_v864_CONTENT_TAB - Templates, Snippets, Collateral, the Library and the automations are sections of
       // one Content tab (see tabs/ContentSettings.tsx). Snippets and the Library still show in BI.
       // BF_PORTAL_v892_SETTINGS_YOU - Content is under YOU for every Broker (Staff), Marketing and Admin user. Each screen
