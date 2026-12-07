@@ -134,6 +134,7 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
   const [skipTexted, setSkipTexted] = useState(false); // BF_PORTAL_v923_SKIP_TEXTED
   const [emailTpls, setEmailTpls] = useState<EmailLibraryTemplate[]>([]); // BF_PORTAL_TEMPLATE_ANALYTICS_v1
   const [currentTemplateId, setCurrentTemplateId] = useState<string | null>(null); // BF_PORTAL_TEMPLATE_ANALYTICS_v1
+  const [confirmDelete, setConfirmDelete] = useState(false); // BF_PORTAL_TEMPLATE_DELETE_v1
   const heroRef = useRef<HTMLInputElement>(null);
   const rightImageRef = useRef<HTMLInputElement>(null);
   const previewPaneRef = useRef<HTMLDivElement>(null);
@@ -251,6 +252,27 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
       .then((r) => setEmailTpls(r?.data?.items ?? r?.items ?? []))
       .catch(() => setEmailTpls([]));
   }, [apiBase]); // BF_PORTAL_TEMPLATE_ANALYTICS_v1
+
+  // BF_PORTAL_TEMPLATE_DELETE_v1 - remove the loaded template from the library
+  // (BF-Server already serves DELETE {apiBase}/templates/:id). Flows are untouched.
+  async function deleteLoadedTemplate() {
+    const id = currentTemplateId;
+    if (!id) return;
+    try {
+      await api.delete(`${apiBase}/templates/${id}`);
+      setEmailTpls((prev) => prev.filter((x) => x.id !== id));
+      setCurrentTemplateId(null);
+      setSubject("");
+      setPreview("");
+      setLandingUrl("");
+      setLibName("");
+      setMsg("Template deleted.");
+    } catch {
+      setMsg("Delete failed.");
+    } finally {
+      setConfirmDelete(false);
+    }
+  }
 
   async function cancelSend() {
     if (!jobId) return;
@@ -475,8 +497,10 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
                 // `fields` every time is always correct and costs one request.
                 setPreview("");
                 setCurrentTemplateId(t.id);
+                setConfirmDelete(false); // BF_PORTAL_TEMPLATE_DELETE_v1
               } else {
                 setCurrentTemplateId(null);
+                setConfirmDelete(false); // BF_PORTAL_TEMPLATE_DELETE_v1
                 setLandingUrl("");
               }
             }} className={fieldCls} style={inputStyle}>
@@ -503,6 +527,16 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
         <button type="button" disabled={saving} onClick={() => void save()} className="ui-button ui-button--secondary">{saving ? "Saving..." : "Save draft"}</button>
         <input value={libName} onChange={(e) => setLibName(e.target.value)} placeholder="Template name" className="block border rounded px-2 py-1 text-sm" style={inputStyle} />
         <button type="button" disabled={!libName.trim() || !subject} onClick={() => void saveNamed()} className="ui-button ui-button--secondary">Save to library</button>
+        {currentTemplateId && !confirmDelete && (
+          <button type="button" onClick={() => setConfirmDelete(true)} className="ui-button ui-button--secondary">Delete template</button>
+        )}{/* BF_PORTAL_TEMPLATE_DELETE_v1 */}
+        {currentTemplateId && confirmDelete && (
+          <span className="text-sm" style={labelStyle} role="alert">
+            Delete &ldquo;{emailTpls.find((x) => x.id === currentTemplateId)?.name ?? "this template"}&rdquo; from the library?{" "}
+            <button type="button" onClick={() => void deleteLoadedTemplate()} className="ui-button ui-button--secondary">Yes, delete</button>{" "}
+            <button type="button" onClick={() => setConfirmDelete(false)} className="ui-button ui-button--secondary">Cancel</button>
+          </span>
+        )}
         <label className="text-sm" style={labelStyle}>Test to
           <input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="you@boreal.financial" className="block border rounded px-2 py-1 text-sm mt-1" style={inputStyle} />
         </label>
