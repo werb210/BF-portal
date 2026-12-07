@@ -21,6 +21,7 @@ import MayaTuning from "@/features/ai/MayaTuning";
 import SettingsSectionLayout from "./components/SettingsSectionLayout";
 import ProfileSettings from "./tabs/ProfileSettings";
 import RuntimeSettings from "./tabs/RuntimeSettings";
+import IntegrationErrorsSettings from "./tabs/IntegrationErrorsSettings"; // BF_PORTAL_INTEGRATION_ERRORS_v1
 import BrokerPaySettings from "@/pages/settings/BrokerPaySettings"; // BF_PORTAL_v942_BROKER_PAY
 import UsersAndRoles from "@/roles/UsersAndRoles"; // BF_PORTAL_v870_CRM_DATA_MODEL - people and roles
 import { can, usePermissions } from "@/roles/permissionStore"; // BF_PORTAL_v870_CRM_DATA_MODEL
@@ -94,6 +95,7 @@ const SettingsPage = () => {
       { id: "your-services", label: "Your services", visible: isAdmin && !isBI, content: isAdmin ? <VendorKeysSettings /> : null }, // BF_PORTAL_v898_YOUR_SERVICES
       { id: "profile", label: "My Profile", visible: true, content: <ProfileSettings /> },
       { id: "runtime", label: "Runtime Verification", visible: isAdmin && !isBI, content: <RuntimeSettings /> },
+      { id: "integration-errors", label: "Integration errors", visible: isAdmin && !isBI, content: <IntegrationErrorsSettings /> }, // BF_PORTAL_INTEGRATION_ERRORS_v1
       // BF_PORTAL_v864_CONTENT_TAB - Templates, Snippets, Collateral, the Library and the automations are sections of
       // one Content tab (see tabs/ContentSettings.tsx). Snippets and the Library still show in BI.
       // BF_PORTAL_v892_SETTINGS_YOU - Content is under YOU for every Broker (Staff), Marketing and Admin user. Each screen
@@ -238,7 +240,7 @@ export const SETTINGS_GROUPS: Array<{ id: string; label: string; heading: string
   { id: "screens-group", label: "Screens", heading: "BROKERAGE SET-UP", sectionIds: ["screens"] }, // BF_PORTAL_SETTINGS_SCREENS_v1 - the Apple TV app sends people to Settings > Screens; it was in no group
   { id: "deal-tools", label: "Deal tools", heading: "BROKERAGE SET-UP", sectionIds: ["deal-tools"] },
   { id: "your-documents-group", label: "Term sheet templates", heading: "BROKERAGE SET-UP", sectionIds: ["your-documents"] }, // BF_PORTAL_v938_OUR_TERM_SHEET
-  { id: "system", label: "System check", heading: "BROKERAGE SET-UP", sectionIds: ["runtime"] },
+  { id: "system", label: "System check", heading: "BROKERAGE SET-UP", sectionIds: ["integration-errors", "runtime"] },
 ];
 
 const GROUPED_CSS = `
