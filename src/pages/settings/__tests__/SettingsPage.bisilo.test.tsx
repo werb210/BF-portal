@@ -70,12 +70,12 @@ describe("BF_PORTAL_BI_SILO_NAV_v56 — Settings tabs by silo", () => {
     vi.clearAllMocks();
   });
 
-  it("BI Admin sees only My Profile", () => {
+  it("BI Admin sees My Profile and System check (integration errors) only", () => {
     renderSettings("BI", "Admin");
     expect(screen.getByRole("tab", { name: "My Profile" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Team and roles" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "AI Knowledge" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "System check" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "System check" })).toBeInTheDocument(); // BF_PORTAL_INTEGRATION_ERRORS_BI_v1
   });
 
   // BF_PORTAL_v885_SETTINGS_ROLES - Admins get the grouped list; Staff and Marketing only My Profile and AI Knowledge.
