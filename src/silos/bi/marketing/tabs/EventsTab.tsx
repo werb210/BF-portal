@@ -3,10 +3,12 @@
 // register), and tick each follow-up off. Backend: BI-Server /api/v1/bi/marketing-events.
 import { useEffect, useState } from "react";
 import { api } from "@/api";
+import EventLinkedIn from "./EventLinkedIn"; // BF_PORTAL_BI_EVENTS_LINKEDIN_v1
 
 type EventRow = { id: string; name: string; kind: string; status: string; starts_on: string | null; ends_on: string | null; city: string | null;
   region: string | null; country: string | null; venue: string | null; website: string | null; owner_name: string | null; rep_name?: string | null;
   budget_cents: number | null; spent_cents: number | null; goal: string | null; notes: string | null;
+  linkedin_event_id?: string | null; linkedin_event_url?: string | null;
   tasks_total?: number; tasks_done?: number; contacts_total?: number; follow_ups_open?: number; follow_ups_due?: number };
 type Task = { id: string; title: string; due_on: string | null; done_at: string | null; done_by: string | null };
 type Person = { id: string; contact_id: string; audience: string; met_at: string; notes: string | null; follow_up_on: string | null;
@@ -142,6 +144,7 @@ function EventDetail({ id, onBack }: { id: string; onBack: () => void }) {
     <p className="text-sm text-white/70">{KINDS[e.kind] ?? e.kind} · {dates(e)}{where(e) ? ` · ${where(e)}` : ""}{e.budget_cents != null ? ` · Budget ${money(e.budget_cents)}` : ""}{e.spent_cents != null ? `, spent ${money(e.spent_cents)}` : ""}</p>
     {error ? <p role="alert" className="text-sm text-red-300">{error}</p> : null}
     {notice ? <p role="status" className="text-sm text-emerald-300">{notice}</p> : null}
+    <EventLinkedIn event={e} onPublished={(liId, url) => run("", "PATCH", { linkedin_event_id: liId, linkedin_event_url: url })} />
 
     <section className="space-y-2">
       <h3 className="text-sm font-semibold text-white">Checklist</h3>

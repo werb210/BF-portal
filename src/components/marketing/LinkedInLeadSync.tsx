@@ -14,8 +14,9 @@ export type LinkedInStatus = {
   connected_at: string | null; refresh_expires_at: string | null; redirect_uri: string;
   lead_sync: { last_at: string | null; last_error: string | null; total: number; last_30_days: number };
   audiences: Audience[]; conversions_configured: boolean;
+  organizations?: Array<{ id: string; name: string | null }>;
 };
-type Lead = { id: string; form_name: string | null; submitted_at: string; silo: string; name: string | null; email: string | null; phone: string | null; company: string | null; job_title: string | null; contact_id: string | null; contact_name: string | null; note: string | null };
+type Lead = { id: string; lead_type?: string | null; form_name: string | null; submitted_at: string; silo: string; name: string | null; email: string | null; phone: string | null; company: string | null; job_title: string | null; contact_id: string | null; contact_name: string | null; note: string | null };
 type Form = { form_id: string; name: string | null; silo: string; leads: number };
 
 const muted = { color: "var(--ui-text-muted)" } as const;
@@ -77,6 +78,8 @@ export function LinkedInConnectPanel() {
             Connected{status.connected_at ? ` ${dateOnly(status.connected_at)}` : ""}. Ad account: <strong>{status.account_id ?? "not set"}</strong>.
             {status.refresh_expires_at && <> Sign-in lasts until {dateOnly(status.refresh_expires_at)}.</>}
           </p>
+          {/* BF_PORTAL_LINKEDIN_EVENTS_v1 - company pages: their event registrations and page lead forms sync too. */}
+          <p style={muted}>Company pages: {status.organizations?.length ? status.organizations.map((o) => o.name ?? o.id).join(", ") : "none found (connect again with a page admin account)"}.</p>
           {!status.account_id && <p style={{ color: "#b45309" }}>Set the ad account number in Settings &gt; Your services (LinkedIn ad account number). LinkedIn did not share it with this app.</p>}
           {expiresSoon && <p style={{ color: "#b45309" }}>The LinkedIn sign-in runs out within 30 days. Connect again to renew it.</p>}
           {!status.conversions_configured && <p style={muted}>Funded-deal reporting starts once the conversion rule ID is set in Settings &gt; Your services.</p>}
@@ -119,7 +122,7 @@ export function LinkedInLeadsPanel() {
   return (
     <section className="drawer-section" data-testid="linkedin-leads">
       <div className="drawer-section__title mb-2">LinkedIn lead-form leads</div>
-      <p style={muted}>Leads from LinkedIn lead forms arrive every 15 minutes as CRM contacts tagged &quot;linkedin_lead&quot;, each with a follow-up task due today.{status?.lead_sync ? ` Last check: ${when(status.lead_sync.last_at)}. ${status.lead_sync.last_30_days} in the last 30 days.` : ""}</p>
+      <p style={muted}>Leads from LinkedIn ad forms, event registrations and company-page forms arrive every 15 minutes as CRM contacts tagged &quot;linkedin_lead&quot;, each with a follow-up task due today.{status?.lead_sync ? ` Last check: ${when(status.lead_sync.last_at)}. ${status.lead_sync.last_30_days} in the last 30 days.` : ""}</p>
       {status?.lead_sync.last_error && <p style={{ color: "#b91c1c" }}>Last check failed: {status.lead_sync.last_error}</p>}
       <button type="button" className="ui-button ui-button--secondary mt-2" disabled={busy || !ready} onClick={() => void syncNow()}>{busy ? "Checking..." : "Sync now"}</button>
       {!ready && <span style={{ ...muted, marginLeft: 8 }}>Connect LinkedIn Ads first.</span>}
@@ -149,7 +152,7 @@ export function LinkedInLeadsPanel() {
                   <td className="py-1 pr-3 whitespace-nowrap">{dateOnly(l.submitted_at)}</td>
                   <td className="py-1 pr-3">{l.name ?? l.email ?? "-"}{l.job_title ? <span style={muted}> · {l.job_title}</span> : null}</td>
                   <td className="py-1 pr-3">{l.company ?? "-"}</td>
-                  <td className="py-1 pr-3">{l.form_name ?? "-"}</td>
+                  <td className="py-1 pr-3">{l.form_name ?? "-"}<span style={muted}> · {l.lead_type === "EVENT" ? "Event" : l.lead_type === "COMPANY" ? "Page form" : "Ad"}</span></td>
                   <td className="py-1 pr-3">{l.silo}</td>
                   <td className="py-1">{l.contact_id ? <a href={`/crm/contacts/${l.contact_id}`} className="underline">{l.contact_name ?? "Open"}</a> : <span style={muted}>{l.note ?? "pending"}</span>}</td>
                 </tr>
