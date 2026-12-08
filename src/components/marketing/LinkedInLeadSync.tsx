@@ -64,7 +64,7 @@ export function LinkedInConnectPanel() {
       <div className="drawer-section__title mb-2">LinkedIn Ads connection</div>
       {failed && <p style={muted}>Could not read the LinkedIn connection.</p>}
       {status && !status.app_configured && (
-        <p style={muted}>Add the LinkedIn Ads app&apos;s Client ID and Client Secret in Settings &gt; Your services first. In the LinkedIn app&apos;s Auth tab, add this redirect URL: <code>{status.redirect_uri}</code></p>
+        <p style={muted}>Add the LinkedIn Ads app&apos;s Client ID and Client Secret in Settings &gt; Risk and ID checks &gt; Your services first. In the LinkedIn app&apos;s Auth tab, add this redirect URL: <code>{status.redirect_uri}</code></p>
       )}
       {status?.app_configured && !status.connected && (
         <>
@@ -80,9 +80,9 @@ export function LinkedInConnectPanel() {
           </p>
           {/* BF_PORTAL_LINKEDIN_EVENTS_v1 - company pages: their event registrations and page lead forms sync too. */}
           <p style={muted}>Company pages: {status.organizations?.length ? status.organizations.map((o) => o.name ?? o.id).join(", ") : "none found (connect again with a page admin account)"}.</p>
-          {!status.account_id && <p style={{ color: "#b45309" }}>Set the ad account number in Settings &gt; Your services (LinkedIn ad account number). LinkedIn did not share it with this app.</p>}
+          {!status.account_id && <p style={{ color: "#b45309" }}>Set the ad account number in Settings &gt; Risk and ID checks &gt; Your services (LinkedIn ad account number). LinkedIn did not share it with this app.</p>}
           {expiresSoon && <p style={{ color: "#b45309" }}>The LinkedIn sign-in runs out within 30 days. Connect again to renew it.</p>}
-          {!status.conversions_configured && <p style={muted}>Funded-deal reporting starts once the conversion rule ID is set in Settings &gt; Your services.</p>}
+          {!status.conversions_configured && <p style={muted}>Funded-deal reporting starts once the conversion rule ID is set in Settings &gt; Risk and ID checks &gt; Your services.</p>}
           <div className="flex gap-2 mt-2">
             <button type="button" className="ui-button ui-button--secondary" disabled={busy} onClick={() => void connect()}>Connect again</button>
             <button type="button" className="ui-button ui-button--secondary" disabled={busy} onClick={() => void disconnect()}>Disconnect</button>

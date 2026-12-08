@@ -19,7 +19,7 @@ describe("LinkedIn Ads in the portal", () => {
   it("asks for the app keys and shows the redirect URL until they are set", async () => {
     get.mockResolvedValue({ ok: true, ...base, app_configured: false });
     render(<LinkedInConnectPanel />);
-    expect(await screen.findByText(/Settings > Your services/)).toBeInTheDocument();
+    expect(await screen.findByText(/Settings > Risk and ID checks > Your services/)).toBeInTheDocument();
     expect(screen.getByText(base.redirect_uri)).toBeInTheDocument();
   });
 
