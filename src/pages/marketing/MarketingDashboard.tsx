@@ -22,6 +22,7 @@ import CustomerMatchPanel from "@/components/marketing/CustomerMatchPanel"; // B
 import SharedContactsPanel from "./SharedContactsPanel"; // BF_PORTAL_SHARED_CONTACTS_v1
 import GoogleHealthPanel from "@/pages/settings/tabs/GoogleHealthPanel"; // BF_PORTAL_GOOGLE_ADS_ANALYTICS_v707
 import CrmFlowsPanel from "./CrmFlowsPanel"; // BF_PORTAL_CRM_FLOWS_v1
+import { LinkedInConnectPanel, LinkedInLeadsPanel, LinkedInAudiencePushButtons } from "@/components/marketing/LinkedInLeadSync"; // BF_PORTAL_LINKEDIN_CONNECT_v1
 import MobileAppsPanel from "./MobileAppsPanel"; // BF_PORTAL_v811_MOBILE_APPS
 import SiloContext from "@/context/SiloContext"; // BF_PORTAL_v811_MOBILE_APPS
 // BF_PORTAL_v874_MARKETING_TOOLS - the campaign and funded-deal report, the website kit and lead scoring (per silo).
@@ -232,6 +233,7 @@ function IcpBuilderPanel() {
         <button type="button" onClick={() => void download("seed")} className="ui-button ui-button--primary">Download ideal-client seed (hashed)</button>
         <button type="button" onClick={() => void download("exclusion")} className="ui-button ui-button--secondary">Download exclusion list (hashed)</button>
       </div>
+      <LinkedInAudiencePushButtons filters={filters} />
       {msg && <p style={{ color: "var(--ui-text-muted)", marginTop: 6 }}>{msg}</p>}
       <p style={{ color: "var(--ui-text-muted)", marginTop: 8, fontSize: "0.8rem" }}>Compliance: uploading client data to ad platforms is a sensitive-data action - the compliant standard is express opt-in. This list includes funded clients and excludes anyone marked opted-out.</p>
     </section>
@@ -1488,7 +1490,7 @@ const MarketingDashboard = () => {
   // BF_PORTAL_PARTNERS_TABS_v720 - ?tab=referrers (old Broker Files links land on Referrers > Brokers).
   const [tab, setTab] = useState<MarketingTab>(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    if (t === "report" || t === "social") return t; // BF_PORTAL_v937_SOCIAL_POSTING - ?tab=social (back from a network sign-in) // BF_PORTAL_v874_MARKETING_TOOLS - ?tab=report|kit|scoring
+    if (t === "report" || t === "social" || t === "ads") return t; // BF_PORTAL_LINKEDIN_CONNECT_v1 - ?tab=ads (back from the LinkedIn Ads sign-in) // BF_PORTAL_v937_SOCIAL_POSTING - ?tab=social (back from a network sign-in) // BF_PORTAL_v874_MARKETING_TOOLS - ?tab=report|kit|scoring
     if (t === "contacts") return "contacts"; // BF_PORTAL_SHARED_CONTACTS_v1
     if (t === "email") return "email"; // BF_PORTAL_EMAIL_TAB_BACK_v1
     if (t === "flows" || t === "sequences") return "flows"; // BF_PORTAL_CRM_FLOWS_v1 - old Sequences links
@@ -1500,7 +1502,7 @@ const MarketingDashboard = () => {
   const marketingSilo = siloName === "BF" || siloName === "BI" || siloName === "SLF"; // BF_PORTAL_v874_MARKETING_TOOLS
   const tabs = MARKETING_TABS.filter((t) => (t.id !== "apps" || isBf) && (!SILO_TOOL_TABS.has(t.id) || marketingSilo));
   const [adsTab, setAdsTab] = useState<AdsTab>("story");
-  const [adsService, setAdsService] = useState<AdsService>("google"); // BF_PORTAL_ADS_SERVICES_v709
+  const [adsService, setAdsService] = useState<AdsService>(() => (new URLSearchParams(window.location.search).get("ads") === "linkedin" ? "linkedin" : "google")); // BF_PORTAL_ADS_SERVICES_v709 // BF_PORTAL_LINKEDIN_CONNECT_v1
 
   if (toContent) return <Navigate to="/settings/content?section=automations" replace />;
   // BF_PORTAL_v947_BROKERAGE_SETUP - website kit, lead scoring rules and connecting social accounts are brokerage
@@ -1548,7 +1550,7 @@ const MarketingDashboard = () => {
           {adsTab === "health" && (<div className="space-y-4"><GoogleHealthPanel /><AdsConversionStatus /><AdsConversionsPanel /><DiagnosticsPanel only={["queue", "funnel", "failures"]} /></div>)}
           </div>
           )}
-          {adsService === "linkedin" && (<div className="space-y-4"><LinkedInAdsPanel /><LinkedInSuggestionsPanel /><LinkedInConversionsPanel /><LinkedInAudiencePanel /></div>)}
+          {adsService === "linkedin" && (<div className="space-y-4"><LinkedInConnectPanel /><LinkedInLeadsPanel /><LinkedInAdsPanel /><LinkedInSuggestionsPanel /><LinkedInConversionsPanel /><LinkedInAudiencePanel /></div>)}
           {adsService === "microsoft" && <div style={{ padding: 16, color: "var(--ui-text-muted)" }}>Microsoft Ads - coming soon.</div>}
           {adsService === "meta" && <MetaAdsPanel />}{/* BF_PORTAL_v909_META_ADS */}
           {adsService === "chatgpt" && <ChatgptAdsPanel />}{/* BF_PORTAL_v913_CHATGPT_ADS */}
