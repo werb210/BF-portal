@@ -1,8 +1,8 @@
 // BF_PORTAL_BI_EVENTS_LINKEDIN_v1 (Todd 2026-12-08) - publish a BI marketing event on LinkedIn (Events Management API,
-// through BF-Server /api/linkedin-ads/events). LinkedIn adds a registration form; everyone who registers is added to
+// through BF-Server, see src/api/sharedShell.ts). LinkedIn adds a registration form; everyone who registers is added to
 // this event as a person (audience "Other" until you mark them lender, bank or broker).
 import { useEffect, useState } from "react";
-import { api } from "@/api";
+import { createLinkedInEvent, getLinkedInAdsStatus, refreshLinkedInOrganizations } from "@/api/sharedShell";
 
 type Org = { id: string; name: string | null };
 export type LinkedInEventFields = { id: string; name: string; starts_on: string | null; ends_on: string | null; venue: string | null; city: string | null;
@@ -24,7 +24,7 @@ export default function EventLinkedIn({ event, onPublished }: { event: LinkedInE
     format: event.city || event.venue ? "in_person" : "online", url: event.website ?? "", description: event.goal ?? "",
     line1: event.venue ?? "", city: event.city ?? "", region: event.region ?? "", country: event.country ?? "",
   }));
-  const load = () => api<any>("/api/linkedin-ads/status").then((r) => {
+  const load = () => getLinkedInAdsStatus<any>().then((r) => {
     const s = unwrap(r);
     const orgs: Org[] = Array.isArray(s?.organizations) ? s.organizations : [];
     setStatus({ connected: !!s?.connected, organizations: orgs });
@@ -37,17 +37,17 @@ export default function EventLinkedIn({ event, onPublished }: { event: LinkedInE
   }
   const set = (k: keyof typeof f, v: string) => setF((cur) => ({ ...cur, [k]: v }));
   const refresh = async () => {
-    try { await api<any>("/api/linkedin-ads/organizations/refresh", { method: "POST", body: JSON.stringify({}) }); await load(); }
+    try { await refreshLinkedInOrganizations<any>(); await load(); }
     catch (e) { setMsg(message(e, "Could not read your company pages.")); }
   };
   const publish = async () => {
     setBusy(true); setMsg(null);
     try {
-      const r = unwrap(await api<any>("/api/linkedin-ads/events", { method: "POST", body: JSON.stringify({
+      const r = unwrap(await createLinkedInEvent<any>({
         silo: "BI", bi_event_id: event.id, organization_id: f.organization_id, name: event.name, description: f.description,
         starts_at: new Date(f.starts_at).toISOString(), ends_at: new Date(f.ends_at).toISOString(), format: f.format, url: f.url,
         address: f.format === "in_person" ? { line1: f.line1, city: f.city, region: f.region, country: f.country } : null,
-      }) }));
+      }));
       await onPublished(String(r.event_id), String(r.url));
       setMsg(r.posted ? "Published on LinkedIn and posted on the page." : `Created on LinkedIn, but posting it on the page failed: ${r.post_error ?? "try posting it from LinkedIn"}.`);
       setOpen(false);
