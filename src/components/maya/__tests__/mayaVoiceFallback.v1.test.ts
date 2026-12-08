@@ -9,7 +9,7 @@ describe("speakInBrowser", () => {
     (globalThis as any).SpeechSynthesisUtterance = class { constructor(public text: string) {} };
     speakInBrowser("Hello Todd");
     expect(cancel).toHaveBeenCalled();
-    expect(speak.mock.calls[0][0].text).toBe("Hello Todd");
+    expect((speak.mock.calls[0] as any[])[0].text).toBe("Hello Todd");
   });
   it("does nothing without a browser voice", () => {
     delete (window as any).speechSynthesis;
