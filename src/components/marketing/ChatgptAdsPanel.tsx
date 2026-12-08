@@ -65,7 +65,7 @@ export default function ChatgptAdsPanel() {
       {error && <p role="alert" style={{ color: "#dc2626" }}>{error}</p>}
       {!loading && data && data.configured === false && (
         <p style={{ color: "var(--ui-text-muted)" }}>
-          Not connected yet. Create an account at <a href="https://ads.openai.com" target="_blank" rel="noreferrer">ads.openai.com</a>, make an API key in its Settings, then an Admin pastes it in Settings &gt; Your services under ChatGPT Ads.
+          Not connected yet. Create an account at <a href="https://ads.openai.com" target="_blank" rel="noreferrer">ads.openai.com</a>, make an API key in its Settings, then an Admin pastes it in Settings &gt; Risk and ID checks &gt; Your services under ChatGPT Ads.
         </p>
       )}
       {!loading && data?.configured && (
