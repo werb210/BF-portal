@@ -32,3 +32,17 @@ export function importBiCompaniesToBfLenders(companyIds: string[]) {
 export function getCommsTimelineByPhone<T>(phone: string) {
   return api<T>(`/api/communications/timeline?phone=${encodeURIComponent(phone)}`);
 }
+
+// BF_PORTAL_BI_EVENTS_LINKEDIN_v1 - LinkedIn Ads is connected once on BF-Server; BI events publish through it.
+/** LinkedIn Ads connection and the company pages it can publish for. */
+export function getLinkedInAdsStatus<T>() {
+  return api<T>("/api/linkedin-ads/status");
+}
+/** Read again which company pages the connected LinkedIn member runs. */
+export function refreshLinkedInOrganizations<T>() {
+  return api<T>("/api/linkedin-ads/organizations/refresh", { method: "POST", body: JSON.stringify({}) });
+}
+/** Create a LinkedIn event (with LinkedIn's registration form) and post it on the company page. */
+export function createLinkedInEvent<T>(body: Record<string, unknown>) {
+  return api<T>("/api/linkedin-ads/events", { method: "POST", body: JSON.stringify(body) });
+}
