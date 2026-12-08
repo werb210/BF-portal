@@ -88,7 +88,7 @@ export default function MayaTuning() {
         body: JSON.stringify({ text }),
       });
       if (!resp.ok) {
-        setErr("Nova playback unavailable (check OPENAI_API_KEY on the server).");
+        setErr("Nova voice unavailable on the server (set up Azure Speech, or OpenAI before Jan 6, 2027). Use the browser voice instead.");
         return;
       }
       const blob = await resp.blob();

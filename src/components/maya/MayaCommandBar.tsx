@@ -53,6 +53,19 @@ function actionToPath(a: MayaAction): string | null {
   }
 }
 
+
+/** MAYA_VOICE_FALLBACK_v1 - the browser's built-in voice; does nothing where the browser has none. */
+export function speakInBrowser(text: string): void {
+  try {
+    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+    if (!synth || typeof SpeechSynthesisUtterance === "undefined" || !text.trim()) return;
+    synth.cancel();
+    synth.speak(new SpeechSynthesisUtterance(text.slice(0, 1000)));
+  } catch {
+    /* voice is best-effort */
+  }
+}
+
 export default function MayaCommandBar() {
   const navigate = useNavigate();
   const [text, setText] = useState("");
@@ -78,14 +91,16 @@ export default function MayaCommandBar() {
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ text: textToSpeak.slice(0, 1000) }),
       });
-      if (!resp.ok) return;
+      // MAYA_VOICE_FALLBACK_v1 (Todd 2026-12-08) - when the server can't speak (OpenAI retires its speech models
+      // on Jan 6 2027 and Azure Speech isn't set up), say it in the browser's own voice instead of staying silent.
+      if (!resp.ok) { speakInBrowser(textToSpeak); return; }
       const blob = await resp.blob();
       try { audioRef.current?.pause(); } catch { /* noop */ }
       const audio = new Audio(URL.createObjectURL(blob));
       audioRef.current = audio;
       void audio.play();
     } catch {
-      /* voice is best-effort */
+      speakInBrowser(textToSpeak); // MAYA_VOICE_FALLBACK_v1
     }
   }, [muted]);
 
