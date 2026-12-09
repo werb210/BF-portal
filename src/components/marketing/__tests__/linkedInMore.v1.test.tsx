@@ -45,3 +45,15 @@ describe("LinkedIn more", () => {
     expect(screen.getByText(/4 day-before/)).toBeTruthy();
   });
 });
+
+import { LinkedInCompanyAudiencePanel } from "../LinkedInMore";
+describe("PGI banks and lenders audience", () => {
+  it("sends the company list and reports the counts", async () => {
+    get.mockResolvedValue({ ok: true, data: null });
+    post.mockResolvedValue({ ok: true, result: { total: 412, with_domain: 380, added: 412, removed: 0 } });
+    render(<LinkedInCompanyAudiencePanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send to LinkedIn" }));
+    expect(await screen.findByText(/Sent 412 banks and lenders/)).toBeTruthy();
+    expect(post).toHaveBeenCalledWith("/api/linkedin-ads/audiences/companies", {});
+  });
+});

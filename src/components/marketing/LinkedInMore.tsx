@@ -210,3 +210,34 @@ export function LinkedInEventsPanel() {
     </section>
   );
 }
+
+// BF_PORTAL_LINKEDIN_PGI_LIST_v1 - "PGI banks and lenders": every lender and bank organization in the CRMs sent to a
+// LinkedIn company audience (by company name and website, no one's email), ready for ads aimed at people at those
+// companies by job title. Free to build; LinkedIn charges only when an ad runs.
+type CompanyAudience = { segment_id: string; name: string; last_pushed_at: string | null; last_count: number | null; last_error: string | null } | null;
+export function LinkedInCompanyAudiencePanel() {
+  const [info, setInfo] = useState<CompanyAudience>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = useCallback(() => { api.get("/api/linkedin-ads/audiences/companies").then((r) => setInfo(unwrap<CompanyAudience>(r) ?? null)).catch(() => setInfo(null)); }, []);
+  useEffect(() => { load(); }, [load]);
+  const send = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api.post("/api/linkedin-ads/audiences/companies", {});
+      const x = (r as { result?: { total: number; with_domain: number; added: number; removed: number } })?.result;
+      setMsg(x ? `Sent ${x.total} banks and lenders (${x.with_domain} with a website): ${x.added} added, ${x.removed} removed. LinkedIn needs at least 300 matched companies before ads can use it.` : "Sent.");
+      load();
+    } catch (e) { setMsg(errText(e, "LinkedIn did not take the list.")); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section style={card} data-testid="linkedin-company-audience">
+      <h3 style={{ margin: 0, fontSize: 15 }}>PGI banks and lenders audience</h3>
+      <p style={{ ...muted, fontSize: 13 }}>Sends every lender and bank in your CRMs to LinkedIn as a company list (names and websites only, no one&apos;s email). Ads can then reach people at those companies by job title, such as commercial lending or credit. Free to send; LinkedIn charges only when an ad runs.</p>
+      {info && <p style={{ fontSize: 13 }}>Last sent {info.last_pushed_at ? new Date(info.last_pushed_at).toLocaleString() : "never"}{info.last_count !== null ? `: ${info.last_count} companies` : ""}.{info.last_error ? ` Last error: ${info.last_error}` : ""}</p>}
+      <button type="button" style={{ ...ctl, fontWeight: 600 }} disabled={busy} onClick={() => void send()}>{busy ? "Sending..." : info ? "Send the list again" : "Send to LinkedIn"}</button>
+      {msg && <p role="status" style={{ fontSize: 13 }}>{msg}</p>}
+    </section>
+  );
+}
