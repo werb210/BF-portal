@@ -16,7 +16,7 @@ type Task = {
   queue_id: string | null; queue_name: string | null;
   assignee_user_id: string | null; assignee_name: string | null;
   contact_id: string | null; contact_name: string | null;
-  contact_phone?: string | null; contact_email?: string | null; // BF_PORTAL_TASK_OPEN_v1
+  contact_phone?: string | null; contact_email?: string | null; action_url?: string | null; // BF_PORTAL_TASK_OPEN_v1
   company_id: string | null; company_name: string | null; completed_at: string | null;
 };
 
@@ -58,7 +58,7 @@ export default function CalendarTasksPanel({ currentUserId }: { currentUserId: s
   const [opened, setOpened] = useState<{ tasks: RunTask[]; index: number } | null>(null);
   const openTask = (i: number) => setOpened({ index: i, tasks: tasks.map((x) => ({
     id: x.id, title: x.title, body: x.body, type: x.type, priority: x.priority, due_at: x.due_at, queue_name: x.queue_name,
-    contact_id: x.contact_id, contact_name: x.contact_name, contact_phone: x.contact_phone ?? null, contact_email: x.contact_email ?? null,
+    contact_id: x.contact_id, contact_name: x.contact_name, contact_phone: x.contact_phone ?? null, contact_email: x.contact_email ?? null, action_url: x.action_url ?? null,
     company_name: x.company_name,
   })) });
   const [loading, setLoading] = useState(false);

@@ -18,8 +18,15 @@ describe("LinkedIn connect", () => {
   });
 
   it("records the invite after the person is opened", async () => {
+    // BF_PORTAL_LINKEDIN_MORE_v1 - the note is copied when LinkedIn is opened
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    get.mockResolvedValue({ ok: true, data: { note: "Hi Jane, I'm with Boreal Financial." } });
     render(<LinkedInConnectButton contactId="c1" name="Jane Doe" companyName="Acme" />);
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
     fireEvent.click(screen.getByText("Connect on LinkedIn"));
+    expect(writeText).toHaveBeenCalledWith("Hi Jane, I'm with Boreal Financial.");
     fireEvent.click(screen.getByText("I sent the invite"));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/linkedin-connect/contacts/c1/status", { status: "invited" }));
     expect(await screen.findByText("LinkedIn: Invite sent")).toBeTruthy();

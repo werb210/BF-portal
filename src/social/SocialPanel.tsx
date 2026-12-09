@@ -5,7 +5,7 @@ import { api, rawApiFetch } from "@/api";
 
 type NetworkInfo = { key: string; label: string; provider: string; configured: boolean; settings: string[] };
 type Account = { id: string; network: string; name: string; status: string; last_error: string | null };
-type Result = { ok: boolean; network?: string; name?: string; url?: string | null; error?: string; note?: string };
+type Result = { ok: boolean; network?: string; name?: string; url?: string | null; error?: string; note?: string; external_id?: string };
 type Post = { id: string; body: string; link_url: string | null; image_url: string | null; account_ids: string[]; scheduled_at: string | null; status: string; results: Record<string, Result>; created_at: string; published_at: string | null };
 
 const STATUS: Record<string, string> = { scheduled: "Scheduled", publishing: "Posting…", published: "Posted", partial: "Posted to some", failed: "Not posted", cancelled: "Cancelled" };
@@ -117,6 +117,28 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
     } catch (e) { setNote({ ok: false, text: errText(e, "The post did not go out.") }); }
     finally { setBusy(false); }
   };
+  // BF_PORTAL_LINKEDIN_MORE_v1 (5) - Maya drafts posts to review and change before posting.
+  const [maya, setMaya] = useState<{ kind: string; notes: string; link: string; busy: boolean; drafts: string[]; error: string | null }>({ kind: "funded", notes: "", link: "", busy: false, drafts: [], error: null });
+  const draft = async () => {
+    setMaya((m) => ({ ...m, busy: true, error: null, drafts: [] }));
+    try {
+      const r = await api.post<{ drafts: string[] }>("/api/social/drafts", { kind: maya.kind, notes: maya.notes, link: maya.link });
+      setMaya((m) => ({ ...m, busy: false, drafts: r?.drafts ?? [] }));
+    } catch (e) { setMaya((m) => ({ ...m, busy: false, error: errText(e, "Maya could not write drafts right now.") })); }
+  };
+  // BF_PORTAL_LINKEDIN_MORE_v1 (4) - share a company post on staff members' own LinkedIn profiles.
+  const profiles = accounts.filter((a) => a.network === "linkedin" && !/\(page\)\s*$/.test(a.name));
+  const [share, setShare] = useState<{ postId: string; picked: Set<string>; text: string; busy: boolean } | null>(null);
+  const canShare = (p: Post) => Object.entries(p.results ?? {}).some(([id, r]) => r?.ok && r.network === "linkedin" && /^urn:li:(share|ugcPost):/.test(String(r.external_id ?? "")) && /\(page\)\s*$/.test(accounts.find((a) => a.id === id)?.name ?? ""));
+  const doShare = async () => {
+    if (!share) return;
+    setShare({ ...share, busy: true });
+    try {
+      const r = await api.post<{ post: Post }>(`/api/social/posts/${share.postId}/reshare`, { account_ids: [...share.picked], body: share.text });
+      setNote(r?.post?.status === "published" ? { ok: true, text: "Shared on the chosen profiles." } : { ok: false, text: "Some profiles did not take the share. See the list below." });
+      setShare(null); await load();
+    } catch (e) { setNote({ ok: false, text: errText(e, "The share did not go out.") }); setShare((s) => (s ? { ...s, busy: false } : s)); }
+  };
   const cancel = async (p: Post) => { try { await api.delete(`/api/social/posts/${p.id}`); await load(); } catch (e) { setNote({ ok: false, text: errText(e, "Could not cancel.") }); } };
 
   return (
@@ -147,6 +169,7 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
             </button>
           ))}
         </div> : null}
+        {setup && providers.some(([p]) => p === "linkedin") ? <p style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: "8px 0 0" }}>Each staff member can sign in here with their own LinkedIn (Connect LinkedIn) so company posts can be shared to their profile from Marketing &gt; Social.</p> : null}{/* BF_PORTAL_LINKEDIN_MORE_v1 */}
         {bsky.open ? (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10, alignItems: "flex-end" }}>
             <label style={{ display: "flex", flexDirection: "column", fontSize: 13 }}>Bluesky handle<input value={bsky.handle} onChange={(e) => setBsky((b) => ({ ...b, handle: e.target.value }))} placeholder="yourname.bsky.social" /></label>
@@ -160,6 +183,29 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
       {setup ? null : <>
       <section className="ui-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
         <h3 style={{ margin: 0 }}>New post</h3>
+        <div data-testid="maya-drafts" style={{ border: "1px dashed var(--ui-border)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <label style={{ display: "flex", flexDirection: "column", fontSize: 13 }}>Draft with Maya
+              <select value={maya.kind} onChange={(e) => setMaya((m) => ({ ...m, kind: e.target.value, drafts: [] }))} aria-label="What the post is about">
+                <option value="funded">A deal we funded (no client names)</option>
+                <option value="rates">News, e.g. a Bank of Canada rate change</option>
+                <option value="pgi">Personal guarantee insurance explained</option>
+                <option value="custom">Something else (write notes)</option>
+              </select>
+            </label>
+            {maya.kind === "rates" ? <label style={{ display: "flex", flexDirection: "column", fontSize: 13, flex: 1, minWidth: 220 }}>Article link<input value={maya.link} onChange={(e) => setMaya((m) => ({ ...m, link: e.target.value }))} placeholder="https://" /></label> : null}
+            <label style={{ display: "flex", flexDirection: "column", fontSize: 13, flex: 2, minWidth: 220 }}>Notes (optional)<input value={maya.notes} onChange={(e) => setMaya((m) => ({ ...m, notes: e.target.value }))} placeholder="Anything Maya should say or avoid" /></label>
+            <button type="button" className="ui-button ui-button--secondary" disabled={maya.busy} onClick={() => void draft()}>{maya.busy ? "Writing..." : "Write drafts"}</button>
+          </div>
+          {maya.error ? <span role="alert" style={{ color: "#b91c1c", fontSize: 13 }}>{maya.error}</span> : null}
+          {maya.drafts.map((d, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, alignItems: "flex-start", borderTop: "1px solid var(--ui-border)", paddingTop: 6 }}>
+              <div style={{ whiteSpace: "pre-wrap", fontSize: 13, flex: 1 }}>{d}</div>
+              <button type="button" className="ui-button ui-button--secondary" onClick={() => setBody(d)}>Use this</button>
+            </div>
+          ))}
+          {maya.drafts.length ? <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>Check every draft before posting. Maya can get facts wrong.</span> : null}
+        </div>
         <label style={{ display: "flex", flexDirection: "column", fontSize: 13 }}>Post
           <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} data-testid="social-body" />
         </label>
@@ -195,8 +241,25 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
               <strong>{STATUS[p.status] ?? p.status}</strong>
               <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>{new Date(p.scheduled_at ?? p.published_at ?? p.created_at).toLocaleString()}</span>
               {p.status === "scheduled" ? <button type="button" className="ui-button ui-button--secondary" onClick={() => void cancel(p)}>Cancel</button> : null}
+              {canShare(p) && profiles.length ? <button type="button" className="ui-button ui-button--secondary" onClick={() => setShare({ postId: p.id, picked: new Set(), text: "", busy: false })}>Share to profiles</button> : null}
             </div>
             <div style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{p.body}</div>
+            {share?.postId === p.id ? (
+              <div data-testid="share-to-profiles" style={{ border: "1px solid var(--ui-border)", borderRadius: 8, padding: 10, margin: "6px 0", display: "flex", flexDirection: "column", gap: 6 }}>
+                <span style={{ fontSize: 13 }}>Share this LinkedIn post on:</span>
+                {profiles.map((a) => (
+                  <label key={a.id} style={{ fontSize: 13, display: "flex", gap: 6 }}>
+                    <input type="checkbox" checked={share.picked.has(a.id)} onChange={(e) => setShare((s) => { if (!s) return s; const n = new Set(s.picked); if (e.target.checked) n.add(a.id); else n.delete(a.id); return { ...s, picked: n }; })} />
+                    {a.name}
+                  </label>
+                ))}
+                <input value={share.text} onChange={(e) => setShare((s) => (s ? { ...s, text: e.target.value } : s))} placeholder="A few words of your own (optional)" />
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" className="ui-button ui-button--primary" disabled={share.busy || share.picked.size === 0} onClick={() => void doShare()}>{share.busy ? "Sharing..." : `Share to ${share.picked.size}`}</button>
+                  <button type="button" className="ui-button ui-button--secondary" onClick={() => setShare(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : null}
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
               {p.account_ids.map((id) => {
                 const r = p.results?.[id];

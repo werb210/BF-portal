@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api";
 import { serverMessage, unwrap } from "@/components/marketing/marketingTools";
+import { LinkedInFormFollowUp, type FollowUpForm } from "@/components/marketing/LinkedInMore"; // BF_PORTAL_LINKEDIN_MORE_v1
 
 type Audience = { kind: string; name: string; segment_id: string; last_pushed_at: string | null; last_count: number | null; last_error: string | null };
 export type LinkedInStatus = {
@@ -17,7 +18,7 @@ export type LinkedInStatus = {
   organizations?: Array<{ id: string; name: string | null }>;
 };
 type Lead = { id: string; lead_type?: string | null; form_name: string | null; submitted_at: string; silo: string; name: string | null; email: string | null; phone: string | null; company: string | null; job_title: string | null; contact_id: string | null; contact_name: string | null; note: string | null };
-type Form = { form_id: string; name: string | null; silo: string; leads: number };
+type Form = FollowUpForm & { silo: string; leads: number }; // BF_PORTAL_LINKEDIN_MORE_v1
 
 const muted = { color: "var(--ui-text-muted)" } as const;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "never");
@@ -130,13 +131,16 @@ export function LinkedInLeadsPanel() {
 
       {forms.length > 0 && (
         <div className="mt-3">
-          <div className="text-sm font-semibold mb-1" style={{ color: "var(--ui-text)" }}>Where each form&apos;s leads go</div>
+          <div className="text-sm font-semibold mb-1" style={{ color: "var(--ui-text)" }}>Where each form&apos;s leads go, and how they are followed up</div>
           {forms.map((f) => (
-            <div key={f.form_id} className="flex items-center gap-2 text-sm py-1" style={{ color: "var(--ui-text)" }}>
+            <div key={f.form_id}>
+            <div className="flex items-center gap-2 text-sm py-1" style={{ color: "var(--ui-text)" }}>
               <span className="flex-1">{f.name ?? `Form ${f.form_id}`} ({f.leads})</span>
               <select aria-label={`Silo for ${f.name ?? f.form_id}`} value={f.silo} onChange={(e) => void setSilo(f.form_id, e.target.value)} className="border rounded px-2 py-1 text-sm" style={{ color: "var(--ui-text)", background: "var(--ui-surface-strong)", borderColor: "var(--ui-border)" }}>
                 <option value="BF">BF</option><option value="BI">BI</option><option value="SLF">SLF</option>
               </select>
+            </div>
+            <LinkedInFormFollowUp form={f} />
             </div>
           ))}
         </div>

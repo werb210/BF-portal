@@ -26,6 +26,7 @@ export type RunTask = {
   contact_id: string | null; contact_name: string | null;
   contact_phone: string | null; contact_email: string | null;
   company_name: string | null;
+  action_url?: string | null; // BF_PORTAL_LINKEDIN_MORE_v1 - e.g. the person on LinkedIn for a "Send LinkedIn message" task
 };
 
 const box: React.CSSProperties = {
@@ -177,6 +178,14 @@ export default function TaskRunner({ tasks, onExit, startIndex = 0, autoOpenOnSt
                 <button className="border rounded px-3 py-2 text-sm font-semibold" style={t.type === "SMS" ? { ...box, background: "#2563eb", color: "#fff", borderColor: "#2563eb" } : box} onClick={() => setSmsOpen(true)}>
                   Text
                 </button>
+              )}
+              {t.action_url && (
+                <>
+                  <button className="border rounded px-3 py-2 text-sm font-semibold" style={{ ...box, background: "#0a66c2", color: "#fff", borderColor: "#0a66c2" }}
+                    onClick={() => { if (t.body) void navigator.clipboard?.writeText(t.body).catch(() => undefined); window.open(t.action_url!, "_blank", "noopener"); }}>
+                    Copy message and open LinkedIn
+                  </button>
+                </>
               )}
               {t.contact_email && (
                 <button className="border rounded px-3 py-2 text-sm font-semibold" style={t.type === "EMAIL" ? { ...box, background: "#2563eb", color: "#fff", borderColor: "#2563eb" } : box} onClick={() => setEmailOpen(true)}>
