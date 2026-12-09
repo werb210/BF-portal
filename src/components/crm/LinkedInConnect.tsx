@@ -17,9 +17,21 @@ const primary: CSSProperties = { ...btn, background: "#0a66c2", borderColor: "#0
 const STATUS_TEXT: Record<string, string> = { invited: "Invite sent", connected: "Connected", skipped: "Skipped" };
 
 /** The profile link, or a LinkedIn people search for the name and company. */
-export function linkedInOpenUrl(c: { linkedin_url?: string | null; name?: string | null; company_name?: string | null }): string {
+// BF_PORTAL_LINKEDIN_SEARCH_NAME_v1 - a company name made from the email domain ("Drladvisory") finds nobody on
+// LinkedIn, so it is left out of the search; real company names stay.
+export function searchableCompany(company?: string | null, email?: string | null): string | null {
+  const co = String(company ?? "").trim();
+  if (!co) return null;
+  const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const domain = String(email ?? "").split("@")[1]?.split(".")[0] ?? "";
+  if (domain && squash(co) === squash(domain) && !/\s/.test(co)) return null;
+  if (/^[a-z0-9-]+\.[a-z.]{2,}$/i.test(co)) return null;
+  return co;
+}
+
+export function linkedInOpenUrl(c: { linkedin_url?: string | null; name?: string | null; company_name?: string | null; email?: string | null }): string {
   if (c.linkedin_url && /linkedin\.com\/in\//i.test(c.linkedin_url)) return c.linkedin_url;
-  const q = [c.name, c.company_name].map((s) => String(s ?? "").trim()).filter(Boolean).join(" ");
+  const q = [String(c.name ?? "").trim(), searchableCompany(c.company_name, c.email)].filter(Boolean).join(" ");
   return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(q)}`;
 }
 
@@ -28,7 +40,7 @@ async function saveStatus(id: string, status: LinkedInStatusValue, linkedin_url?
 }
 
 export function LinkedInConnectButton(props: {
-  contactId: string; name?: string | null; companyName?: string | null; linkedinUrl?: string | null;
+  contactId: string; name?: string | null; companyName?: string | null; linkedinUrl?: string | null; email?: string | null;
   status?: LinkedInStatusValue; buttonStyle?: CSSProperties; onChanged?: () => void;
 }) {
   const [status, setStatus] = useState<LinkedInStatusValue>(props.status ?? null);
@@ -42,7 +54,7 @@ export function LinkedInConnectButton(props: {
   };
   return (
     <span data-testid="linkedin-connect" style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-      <a href={linkedInOpenUrl({ linkedin_url: props.linkedinUrl, name: props.name, company_name: props.companyName })}
+      <a href={linkedInOpenUrl({ linkedin_url: props.linkedinUrl, name: props.name, company_name: props.companyName, email: props.email })}
         target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}
         style={{ ...(props.buttonStyle ?? btn), textDecoration: "none", display: "inline-block" }}
         title={props.linkedinUrl ? "Opens their LinkedIn profile - click Connect there" : "Searches LinkedIn for them - pick the right person and click Connect"}>
