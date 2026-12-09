@@ -1,0 +1,43 @@
+// BF_PORTAL_LINKEDIN_CONNECT_QUEUE_v1
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+
+const get = vi.fn();
+const post = vi.fn();
+vi.mock("@/api", () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
+
+import { LinkedInConnectButton, LinkedInInviteList, linkedInOpenUrl } from "../LinkedInConnect";
+
+beforeEach(() => { get.mockReset(); post.mockReset(); post.mockResolvedValue({ ok: true }); });
+
+describe("LinkedIn connect", () => {
+  it("opens the profile, or a LinkedIn search for the name and company", () => {
+    expect(linkedInOpenUrl({ linkedin_url: "https://www.linkedin.com/in/jane/" })).toBe("https://www.linkedin.com/in/jane/");
+    expect(linkedInOpenUrl({ name: "Jane Doe", company_name: "Acme" })).toBe("https://www.linkedin.com/search/results/people/?keywords=Jane%20Doe%20Acme");
+  });
+
+  it("records the invite after the person is opened", async () => {
+    render(<LinkedInConnectButton contactId="c1" name="Jane Doe" companyName="Acme" />);
+    fireEvent.click(screen.getByText("Connect on LinkedIn"));
+    fireEvent.click(screen.getByText("I sent the invite"));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/linkedin-connect/contacts/c1/status", { status: "invited" }));
+    expect(await screen.findByText("LinkedIn: Invite sent")).toBeTruthy();
+  });
+
+  it("shows today's list with the weekly count", async () => {
+    get.mockResolvedValue({ ok: true, data: { items: [{ id: "c1", name: "Jane Doe", company_name: "Acme", job_title: null, linkedin_url: null, open_url: "https://www.linkedin.com/search/results/people/?keywords=Jane", reason: "Open deal" }], invitedToday: 2, invitedThisWeek: 30, weeklyLimit: 100, daily: 15, remaining: 400 } });
+    render(<LinkedInInviteList />);
+    expect(await screen.findByText("Jane Doe")).toBeTruthy();
+    expect(screen.getByText(/30 of 100 this week/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("LinkedIn profile link for Jane Doe"), { target: { value: "linkedin.com/in/jane" } });
+    fireEvent.click(screen.getByText("Invite sent"));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/linkedin-connect/contacts/c1/status", { status: "invited", linkedin_url: "linkedin.com/in/jane" }));
+  });
+
+  it("stays hidden when the list can't be read", async () => {
+    get.mockResolvedValue({ data: { tasks: [] } });
+    const { container } = render(<LinkedInInviteList />);
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    expect(container.innerHTML).toBe("");
+  });
+});
