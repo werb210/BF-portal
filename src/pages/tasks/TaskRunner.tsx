@@ -14,6 +14,8 @@ import { api } from "@/api";
 // composer) rather than mocks, resolving channel identity from the active
 // silo like everywhere else.
 import { openDialer } from "@/dialer/store";
+import { Capacitor } from "@capacitor/core";
+import { placeCall } from "@/native/dialerLauncher";
 import O365ComposeModal from "@/components/communications/O365ComposeModal";
 import SMSComposer from "@/components/sms/SMSComposer";
 import type { Contact } from "@/api/crm";
@@ -163,7 +165,11 @@ export default function TaskRunner({ tasks, onExit, startIndex = 0, autoOpenOnSt
             <div className="flex items-center gap-2 mt-5 flex-wrap">
               {t.contact_phone && (
                 <button className="border rounded px-3 py-2 text-sm font-semibold" style={t.type === "CALL" ? { ...box, background: "#16a34a", color: "#fff", borderColor: "#16a34a" } : box}
-                  onClick={() => openDialer({ contactId: t.contact_id, contactName: t.contact_name, phone: t.contact_phone, source: "task_runner" })}>
+                  onClick={() => {
+                    // On the iPad app, calls go through the Boreal Dialer; in the browser, the portal's dialer.
+                    if (Capacitor.isNativePlatform()) void placeCall(t.contact_phone!, t.contact_id ?? undefined);
+                    else openDialer({ contactId: t.contact_id, contactName: t.contact_name, phone: t.contact_phone, source: "task_runner" });
+                  }}>
                   Call
                 </button>
               )}
