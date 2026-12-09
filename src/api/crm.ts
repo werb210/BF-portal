@@ -152,6 +152,8 @@ export type ContactRow = {
   email?: string;
   phone?: string;
   secondary_email?: string; // BF_PORTAL_CONTACT_SECONDARY_v1
+  linkedin_url?: string | null; // BF_PORTAL_LINKEDIN_CONNECT_QUEUE_v1
+  linkedin_status?: string | null;
   secondary_phone?: string;
   phone_extension?: string | null; // BF_PORTAL_v961_PHONE_EXTENSION
   job_title?: string;

@@ -30,6 +30,7 @@ import RetentionLock from "@/retention/RetentionLock"; // BF_PORTAL_v855_RETENTI
 import { ContactLeadScore } from "@/components/marketing/LeadScore"; // BF_PORTAL_v874_MARKETING_TOOLS
 import { refusedDeleteMessage, useRetention } from "@/retention/retention";
 import { confirmAction } from "@/lib/confirmAction";
+import { LinkedInConnectButton } from "@/components/crm/LinkedInConnect"; // BF_PORTAL_LINKEDIN_CONNECT_QUEUE_v1
 
 export default function ContactDetailPage() {
   const { id = "" } = useParams();
@@ -123,6 +124,7 @@ export default function ContactDetailPage() {
           </button>
           )}
           <NotifyContactButton contactId={id} contactName={contact.name} buttonStyle={actionBtn} onSent={() => setRefreshKey(k => k + 1)} />
+          {id && <LinkedInConnectButton contactId={id} name={contact.name} companyName={(contact as any).company_name ?? null} linkedinUrl={contact.linkedin_url ?? null} status={(contact.linkedin_status ?? null) as any} buttonStyle={actionBtn} />}
         </div>
         <ActionBar
           scope={scope}
@@ -139,6 +141,7 @@ export default function ContactDetailPage() {
           {/* BF_PORTAL_CONTACT_SECONDARY_v1 - second email/phone, shown only when present */}
           {contact.secondary_email && <Field label="Secondary email" value={contact.secondary_email} />}
           {contact.secondary_phone && <Field label="Secondary phone" value={contact.secondary_phone} />}
+          {contact.linkedin_url && <Field label="LinkedIn" value={contact.linkedin_url} />}{/* BF_PORTAL_LINKEDIN_CONNECT_QUEUE_v1 */}
           <Field label="Status"  value={contact.lead_status ?? null} />
           <Field label="Stage"   value={contact.lifecycle_stage ?? null} />
           <Field label="Owner"   value={contact.owner_name ?? null} />
@@ -225,6 +228,7 @@ export default function ContactDetailPage() {
           phone_extension: contact.phone_extension ?? "", // BF_PORTAL_v961_PHONE_EXTENSION
           secondary_email: contact.secondary_email ?? "", // BF_PORTAL_CONTACT_SECONDARY_v1
           secondary_phone: contact.secondary_phone ?? "",
+          linkedin_url: contact.linkedin_url ?? "", // BF_PORTAL_LINKEDIN_CONNECT_QUEUE_v1
           lead_status: contact.lead_status ?? "",
           lifecycle_stage: contact.lifecycle_stage ?? "",
           job_title: contact.job_title ?? "",
@@ -237,6 +241,7 @@ export default function ContactDetailPage() {
           { key: "phone_extension", label: "Extension" },
           { key: "secondary_email", label: "Secondary email", type: "email" },
           { key: "secondary_phone", label: "Secondary phone", type: "tel" },
+          { key: "linkedin_url", label: "LinkedIn profile link" },
           { key: "job_title", label: "Job title" },
           { key: "lead_status", label: "Status" },
           { key: "lifecycle_stage", label: "Stage" },
