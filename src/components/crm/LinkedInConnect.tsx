@@ -4,12 +4,13 @@
 //   LinkedInConnectButton  on a contact: open their profile (or a LinkedIn search), then mark Invited / Connected / Skip
 //   LinkedInInviteList     on Tasks: today's list (about 15 a day, never past LinkedIn's ~100 a week)
 // Server: BF-Server /api/linkedin-connect/* (BF_SERVER_LINKEDIN_CONNECT_QUEUE_v1).
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useContext, useEffect, useState, type CSSProperties } from "react";
+import SiloContext from "@/context/SiloContext"; // BF_PORTAL_LINKEDIN_PGI_LIST_v1 - defensive silo read
 import { api } from "@/api";
 
 export type LinkedInStatusValue = "invited" | "connected" | "skipped" | null;
 type QueueItem = { id: string; name: string; company_name: string | null; job_title: string | null; linkedin_url: string | null; open_url: string; reason: string; note?: string };
-type Queue = { items: QueueItem[]; invitedToday: number; invitedThisWeek: number; weeklyLimit: number; daily: number; remaining: number };
+type Queue = { items: QueueItem[]; invitedToday: number; invitedThisWeek: number; weeklyLimit: number; daily: number; remaining: number; noEmail?: boolean };
 
 const unwrap = <T,>(r: unknown): T => ((r as { data?: unknown })?.data ?? r) as T;
 const btn: CSSProperties = { border: "1px solid var(--ui-border)", borderRadius: 6, padding: "4px 10px", fontSize: 13, background: "var(--ui-surface, #fff)", color: "var(--ui-text)", cursor: "pointer" };
@@ -89,7 +90,15 @@ export function LinkedInConnectButton(props: {
   );
 }
 
+// BF_PORTAL_LINKEDIN_PGI_LIST_v1 (Todd 2026-12-09) - in the Insurance silo the list is Boreal Risk Management's PGI
+// contacts (BI-Server, lenders and banks first); "No email only" shows the people email cannot reach. In BI, marking
+// someone Connected shows the first message to copy (BI contacts are not on BF's task list).
 export function LinkedInInviteList() {
+  const siloCtx = useContext(SiloContext);
+  const isBi = String((siloCtx as any)?.silo ?? "").toUpperCase() === "BI";
+  const base = isBi ? "/api/v1/bi/linkedin-connect" : "/api/linkedin-connect";
+  const [noEmail, setNoEmail] = useState(false);
+  const [firstMessage, setFirstMessage] = useState<{ name: string; message: string; open_url: string } | null>(null);
   const [queue, setQueue] = useState<Queue | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(true);
@@ -98,25 +107,31 @@ export function LinkedInInviteList() {
   const [copied, setCopied] = useState<string | null>(null);
   const [wording, setWording] = useState<{ note: string; message: string; open: boolean; saving: boolean; msg: string | null } | null>(null);
   const load = useCallback(() => {
-    api.get("/api/linkedin-connect/queue").then((r) => { const q = unwrap<Queue>(r); if (q && Array.isArray(q.items)) { setQueue(q); setFailed(false); } else setFailed(true); }).catch(() => setFailed(true));
-  }, []);
+    api.get(`${base}/queue${noEmail ? "?no_email=1" : ""}`).then((r) => { const q = unwrap<Queue>(r); if (q && Array.isArray(q.items)) { setQueue(q); setFailed(false); } else setFailed(true); }).catch(() => setFailed(true));
+  }, [base, noEmail]);
   useEffect(() => { load(); }, [load]);
   if (failed || !queue) return null;
-  if (!queue.items.length && queue.remaining === 0) return null;
+  if (!queue.items.length && queue.remaining === 0 && !noEmail) return null;
 
   const openWording = async () => {
-    try { const w = unwrap<{ note: string; message: string }>(await api.get("/api/linkedin-connect/wording")); setWording({ note: w.note, message: w.message, open: true, saving: false, msg: null }); }
+    try { const w = unwrap<{ note: string; message: string }>(await api.get(`${base}/wording`)); setWording({ note: w.note, message: w.message, open: true, saving: false, msg: null }); }
     catch (e) { setErr(e instanceof Error ? e.message : "Could not load the wording."); }
   };
   const saveWording = async () => {
     if (!wording) return;
     setWording({ ...wording, saving: true, msg: null });
-    try { await api.put("/api/linkedin-connect/wording", { note: wording.note, message: wording.message }); setWording({ ...wording, saving: false, msg: "Saved." }); load(); }
+    try { await api.put(`${base}/wording`, { note: wording.note, message: wording.message }); setWording({ ...wording, saving: false, msg: "Saved." }); load(); }
     catch (e) { setWording({ ...wording, saving: false, msg: e instanceof Error ? e.message : "Could not save." }); }
   };
   const mark = async (it: QueueItem, status: LinkedInStatusValue) => {
     setErr(null);
-    try { await saveStatus(it.id, status, urls[it.id]?.trim() || undefined); load(); }
+    try {
+      const url = urls[it.id]?.trim() || undefined;
+      const r = await api.post(`${base}/contacts/${it.id}/status`, url ? { status, linkedin_url: url } : { status });
+      const d = unwrap<{ message?: string | null; open_url?: string }>(r);
+      if (status === "connected" && d?.message) setFirstMessage({ name: it.name, message: d.message, open_url: d.open_url ?? it.open_url });
+      load();
+    }
     catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
   };
   const doneToday = queue.items.length === 0;
@@ -128,14 +143,17 @@ export function LinkedInInviteList() {
           {open ? "▾" : "▸"} LinkedIn invites today
         </button>
         <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>
-          {queue.invitedToday} sent today · {queue.invitedThisWeek} of {queue.weeklyLimit} this week (LinkedIn's limit) · {queue.remaining} contacts not yet invited
+          {queue.invitedToday} sent today · {queue.invitedThisWeek} of {queue.weeklyLimit} this week (LinkedIn's limit) · {queue.remaining} {noEmail ? "contacts with no email" : "contacts"} not yet invited
         </span>
+        <label style={{ fontSize: 12, display: "flex", gap: 4, alignItems: "center" }}>
+          <input type="checkbox" checked={noEmail} onChange={(e) => setNoEmail(e.target.checked)} /> No email only
+        </label>
       </div>
       {open && (
         <div style={{ marginTop: 8 }}>
           {doneToday ? (
             <p style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: 0 }}>
-              {queue.invitedThisWeek >= queue.weeklyLimit ? "You've reached LinkedIn's weekly limit. The list starts again as last week's invites age out." : "Done for today. More tomorrow."}
+              {queue.invitedThisWeek >= queue.weeklyLimit ? "You've reached LinkedIn's weekly limit. The list starts again as last week's invites age out." : queue.remaining === 0 ? "No one left on this list." : "Done for today. More tomorrow."}
             </p>
           ) : (
             <>
@@ -161,6 +179,16 @@ export function LinkedInInviteList() {
                 </div>
               ))}
             </>
+          )}
+          {firstMessage && (
+            <div data-testid="linkedin-first-message" style={{ border: "1px solid var(--ui-border)", borderRadius: 8, padding: 8, marginTop: 8, fontSize: 13 }}>
+              <div style={{ fontWeight: 600 }}>First message for {firstMessage.name}</div>
+              <div style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{firstMessage.message}</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" style={primary} onClick={() => { void copyText(firstMessage.message); window.open(firstMessage.open_url, "_blank", "noopener"); }}>Copy message and open LinkedIn</button>
+                <button type="button" style={btn} onClick={() => setFirstMessage(null)}>Done</button>
+              </div>
+            </div>
           )}
           {err && <div role="alert" style={{ color: "#b91c1c", fontSize: 12, marginTop: 6 }}>{err}</div>}
           {/* BF_PORTAL_LINKEDIN_MORE_v1 (1) - the note and first-message wording */}

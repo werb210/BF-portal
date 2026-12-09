@@ -23,7 +23,7 @@ import SharedContactsPanel from "./SharedContactsPanel"; // BF_PORTAL_SHARED_CON
 import GoogleHealthPanel from "@/pages/settings/tabs/GoogleHealthPanel"; // BF_PORTAL_GOOGLE_ADS_ANALYTICS_v707
 import CrmFlowsPanel from "./CrmFlowsPanel"; // BF_PORTAL_CRM_FLOWS_v1
 import { LinkedInConnectPanel, LinkedInLeadsPanel, LinkedInAudiencePushButtons } from "@/components/marketing/LinkedInLeadSync"; // BF_PORTAL_LINKEDIN_CONNECT_v1
-import { LinkedInCommentsPanel, LinkedInEventsPanel, LinkedInPagesPanel } from "@/components/marketing/LinkedInMore"; // BF_PORTAL_LINKEDIN_MORE_v1
+import { LinkedInCommentsPanel, LinkedInCompanyAudiencePanel, LinkedInEventsPanel, LinkedInPagesPanel } from "@/components/marketing/LinkedInMore"; // BF_PORTAL_LINKEDIN_MORE_v1
 import MobileAppsPanel from "./MobileAppsPanel"; // BF_PORTAL_v811_MOBILE_APPS
 import SiloContext from "@/context/SiloContext"; // BF_PORTAL_v811_MOBILE_APPS
 // BF_PORTAL_v874_MARKETING_TOOLS - the campaign and funded-deal report, the website kit and lead scoring (per silo).
@@ -491,7 +491,7 @@ function LinkedInConversionsPanel() {
       <div className="drawer-section__title mb-2">Closed-loop conversions</div>
       {loading && <p style={{ color: "var(--ui-text-muted)" }}>Loading...</p>}
       {!loading && data && !data.configured && (
-        <p style={{ color: "var(--ui-text-muted)" }}>Set LINKEDIN_CONVERSION_URN (your &quot;Funded Deal&quot; conversion rule) to send funded deals with a LinkedIn click back to LinkedIn with their value.</p>
+        <p style={{ color: "var(--ui-text-muted)" }}>{/* BF_PORTAL_LINKEDIN_PGI_LIST_v1 - plain steps */}Off. When a deal funds, this tells LinkedIn which ad click it came from and the deal&apos;s value, so LinkedIn reports which ads bring funded deals. Only useful once you run LinkedIn ads. To turn it on: in Campaign Manager go to Analyze &gt; Conversion tracking &gt; Create a conversion, name it &quot;Funded Deal&quot;, choose the Conversions API, then paste its ID into Settings &gt; Risk and ID checks &gt; Your services &gt; &quot;LinkedIn conversion rule ID (funded deal)&quot;.</p>
       )}
       {!loading && data?.configured && (
         <>
@@ -1551,7 +1551,7 @@ const MarketingDashboard = () => {
           {adsTab === "health" && (<div className="space-y-4"><GoogleHealthPanel /><AdsConversionStatus /><AdsConversionsPanel /><DiagnosticsPanel only={["queue", "funnel", "failures"]} /></div>)}
           </div>
           )}
-          {adsService === "linkedin" && (<div className="space-y-4"><LinkedInConnectPanel /><LinkedInLeadsPanel /><LinkedInPagesPanel /><LinkedInCommentsPanel /><LinkedInEventsPanel /><LinkedInAdsPanel /><LinkedInSuggestionsPanel /><LinkedInConversionsPanel /><LinkedInAudiencePanel /></div>)}
+          {adsService === "linkedin" && (<div className="space-y-4"><LinkedInConnectPanel /><LinkedInLeadsPanel /><LinkedInPagesPanel /><LinkedInCommentsPanel /><LinkedInEventsPanel /><LinkedInCompanyAudiencePanel /><LinkedInAdsPanel /><LinkedInSuggestionsPanel /><LinkedInConversionsPanel /><LinkedInAudiencePanel /></div>)}
           {adsService === "microsoft" && <div style={{ padding: 16, color: "var(--ui-text-muted)" }}>Microsoft Ads - coming soon.</div>}
           {adsService === "meta" && <MetaAdsPanel />}{/* BF_PORTAL_v909_META_ADS */}
           {adsService === "chatgpt" && <ChatgptAdsPanel />}{/* BF_PORTAL_v913_CHATGPT_ADS */}

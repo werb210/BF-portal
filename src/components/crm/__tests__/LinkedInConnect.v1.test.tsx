@@ -49,3 +49,20 @@ describe("LinkedIn connect", () => {
     expect(container.innerHTML).toBe("");
   });
 });
+
+// BF_PORTAL_LINKEDIN_PGI_LIST_v1
+import SiloContext from "@/context/SiloContext";
+describe("PGI invite list", () => {
+  it("uses Boreal Risk Management's contacts in the Insurance silo, filters to no email, and shows the first message", async () => {
+    get.mockResolvedValue({ ok: true, data: { items: [{ id: "b1", name: "Jane Doe", company_name: "First Bank", job_title: "VP Lending", linkedin_url: null, open_url: "https://www.linkedin.com/search/results/people/?keywords=Jane", reason: "Lender or bank", note: "Hi Jane" }], invitedToday: 0, invitedThisWeek: 0, weeklyLimit: 100, daily: 15, remaining: 40 } });
+    post.mockResolvedValue({ ok: true, data: { message: "Thanks for connecting, Jane.", open_url: "https://www.linkedin.com/in/jane/" } });
+    render(<SiloContext.Provider value={{ silo: "BI" } as any}><LinkedInInviteList /></SiloContext.Provider>);
+    expect(await screen.findByText("Jane Doe")).toBeTruthy();
+    expect(get).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/queue");
+    fireEvent.click(screen.getByLabelText("No email only"));
+    await waitFor(() => expect(get).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/queue?no_email=1"));
+    fireEvent.click(await screen.findByText("Already connected"));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/contacts/b1/status", { status: "connected" }));
+    expect(await screen.findByText("Thanks for connecting, Jane.")).toBeTruthy();
+  });
+});
