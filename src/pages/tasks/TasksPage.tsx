@@ -18,7 +18,14 @@ type Task = {
   priority: string; due_at: string | null; queue_id: string | null; queue_name: string | null;
   assignee_name: string | null; contact_id: string | null; contact_name: string | null;
   company_name: string | null; completed_at: string | null;
+  contact_phone?: string | null; contact_email?: string | null; // BF_PORTAL_TASK_OPEN_v1
 };
+// BF_PORTAL_TASK_OPEN_v1 - a listed task in the shape the task view takes.
+const toRunTask = (x: Task): RunTask => ({
+  id: x.id, title: x.title, body: x.body, type: x.type, priority: x.priority, due_at: x.due_at, queue_name: x.queue_name,
+  contact_id: x.contact_id, contact_name: x.contact_name, contact_phone: x.contact_phone ?? null, contact_email: x.contact_email ?? null,
+  company_name: x.company_name,
+});
 
 const VIEWS = [
   { key: "due_today", label: "Due today" },
@@ -60,6 +67,7 @@ export default function TasksPage() {
   const [showCreate, setShowCreate] = useState(false);
   // BF_PORTAL_TASKS_M2_M3_v1 - runner + manage-queues state.
   const [runTasks, setRunTasks] = useState<RunTask[] | null>(null);
+  const [opened, setOpened] = useState<{ tasks: RunTask[]; index: number } | null>(null); // BF_PORTAL_TASK_OPEN_v1
   const [showQueues, setShowQueues] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -210,7 +218,7 @@ export default function TasksPage() {
                     ? <span title={t.completed_at ?? ""}>[done]</span>
                     : <input type="checkbox" checked={!!selected[t.id]} onChange={(e) => setSelected((p) => ({ ...p, [t.id]: e.target.checked }))} aria-label={`Select ${t.title}`} />}
                 </td>
-                <td className="p-2 font-medium">{t.title}</td>
+                <td className="p-2 font-medium"><button type="button" data-testid="task-open" onClick={() => setOpened({ index: tasks.indexOf(t), tasks: tasks.map(toRunTask) })} style={{ background: "none", border: "none", padding: 0, textAlign: "left", color: "var(--ui-accent-blue, #2563eb)", cursor: "pointer", fontWeight: 500 }}>{t.title}</button></td>
                 <td className="p-2">{t.type}</td>
                 <td className="p-2">{t.priority === "NONE" ? "-" : t.priority}</td>
                 <td className="p-2">{t.due_at ? new Date(t.due_at).toLocaleString() : "-"}</td>
@@ -225,6 +233,7 @@ export default function TasksPage() {
 
       {showCreate && <TaskModal onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); load(); }} />}
       {runTasks && <TaskRunner tasks={runTasks} onExit={() => { setRunTasks(null); load(); }} />}
+      {opened && <TaskRunner tasks={opened.tasks} startIndex={opened.index} autoOpenOnStart={false} onExit={() => { setOpened(null); load(); }} />}
       {showQueues && <ManageQueuesModal onClose={() => { setShowQueues(false); load(); }} />}
     </div>
   );
