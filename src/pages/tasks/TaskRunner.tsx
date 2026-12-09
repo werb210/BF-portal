@@ -14,10 +14,11 @@ import { api } from "@/api";
 // composer) rather than mocks, resolving channel identity from the active
 // silo like everywhere else.
 import { openDialer } from "@/dialer/store";
+import { Capacitor } from "@capacitor/core";
+import { placeCall } from "@/native/dialerLauncher";
 import O365ComposeModal from "@/components/communications/O365ComposeModal";
 import SMSComposer from "@/components/sms/SMSComposer";
 import type { Contact } from "@/api/crm";
-import { placeCall } from "@/native/dialerLauncher";
 
 export type RunTask = {
   id: string; title: string; body: string | null; type: string; priority: string;
@@ -31,9 +32,13 @@ const box: React.CSSProperties = {
   background: "var(--ui-surface, #fff)", color: "var(--ui-text)", borderColor: "var(--ui-border)",
 };
 
-export default function TaskRunner({ tasks, onExit }: { tasks: RunTask[]; onExit: () => void }) {
+// BF_PORTAL_TASK_OPEN_v1 (Todd 2026-12-09) - clicking a task in a list opens it here (startIndex), HubSpot-style:
+// the contact with Call / Text / Email, Complete moves to the next task. Opening a task never completes it, and the
+// dialer is not popped just for opening one (autoOpenOnStart false).
+export default function TaskRunner({ tasks, onExit, startIndex = 0, autoOpenOnStart = true }: { tasks: RunTask[]; onExit: () => void; startIndex?: number; autoOpenOnStart?: boolean }) {
   const crmBase = useCrmBase(); // BF_PORTAL_v850_KS_CRM
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(Math.max(0, Math.min(startIndex, Math.max(0, tasks.length - 1))));
+  const [firstShown] = useState(Math.max(0, Math.min(startIndex, Math.max(0, tasks.length - 1))));
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [resched, setResched] = useState("");
   const [showList, setShowList] = useState(false);
@@ -63,6 +68,7 @@ export default function TaskRunner({ tasks, onExit }: { tasks: RunTask[]; onExit
   // Twilio composer. Only for the current open task, only when enabled.
   useEffect(() => {
     if (!autoOpen || !t || done[t.id]) return;
+    if (!autoOpenOnStart && idx === firstShown) return; // BF_PORTAL_TASK_OPEN_v1 - opening one task does not dial
     if (t.type === "CALL" && t.contact_phone) {
       openDialer({ contactId: t.contact_id, contactName: t.contact_name, phone: t.contact_phone, source: "task_runner" });
     } else if (t.type === "EMAIL" && t.contact_email) {
@@ -136,14 +142,20 @@ export default function TaskRunner({ tasks, onExit }: { tasks: RunTask[]; onExit
             </div>
             {t.body && <p className="mt-3 text-sm whitespace-pre-wrap">{t.body}</p>}
 
-            {(t.contact_name || t.company_name) && (
+            {/* BF_PORTAL_TASK_OPEN_v1 - the contact, with every way to reach them (not only the task's own type) */}
+            {(t.contact_id || t.contact_name || t.company_name) ? (
               <div className="border rounded-lg p-3 mt-4 text-sm" style={{ borderColor: "var(--ui-border)" }}>
                 <div className="font-semibold">{t.contact_name ?? "-"}{t.company_name ? ` - ${t.company_name}` : ""}</div>
-                <div className="flex gap-4 mt-1" style={{ color: "var(--ui-text-muted)" }}>
-                  {t.contact_phone && <a href="#" onClick={(e) => { e.preventDefault(); void placeCall(t.contact_phone!, t.contact_id ?? undefined); }} className="underline">{t.contact_phone}</a>}
-                  {t.contact_email && <a href={`mailto:${t.contact_email}`} className="underline">{t.contact_email}</a>}
-                  {t.contact_id && <Link to={`${crmBase}/contacts/${t.contact_id}`} className="underline">Open contact -&gt;</Link>}
+                <div className="flex gap-4 mt-1 flex-wrap" style={{ color: "var(--ui-text-muted)" }}>
+                  {t.contact_phone && <span>{t.contact_phone}</span>}
+                  {t.contact_email && <span>{t.contact_email}</span>}
+                  {t.contact_id && <Link to={`${crmBase}/contacts/${t.contact_id}`} className="underline" onClick={onExit}>Open contact -&gt;</Link>}
                 </div>
+                {!t.contact_phone && !t.contact_email && <div className="mt-1" style={{ color: "#b45309" }}>This contact has no phone number or email.</div>}
+              </div>
+            ) : (
+              <div className="border rounded-lg p-3 mt-4 text-sm" style={{ borderColor: "#f59e0b", color: "#b45309" }}>
+                This task is not linked to a contact (the contact may have been deleted), so there is no one to call or text.
               </div>
             )}
 
@@ -151,20 +163,24 @@ export default function TaskRunner({ tasks, onExit }: { tasks: RunTask[]; onExit
 
             {/* BF_PORTAL_TASKS_M4_v1 - type-specific action buttons */}
             <div className="flex items-center gap-2 mt-5 flex-wrap">
-              {t.type === "CALL" && t.contact_phone && (
-                <button className="border rounded px-3 py-2 text-sm font-semibold" style={box}
-                  onClick={() => openDialer({ contactId: t.contact_id, contactName: t.contact_name, phone: t.contact_phone, source: "task_runner" })}>
-                  Open dialer
+              {t.contact_phone && (
+                <button className="border rounded px-3 py-2 text-sm font-semibold" style={t.type === "CALL" ? { ...box, background: "#16a34a", color: "#fff", borderColor: "#16a34a" } : box}
+                  onClick={() => {
+                    // On the iPad app, calls go through the Boreal Dialer; in the browser, the portal's dialer.
+                    if (Capacitor.isNativePlatform()) void placeCall(t.contact_phone!, t.contact_id ?? undefined);
+                    else openDialer({ contactId: t.contact_id, contactName: t.contact_name, phone: t.contact_phone, source: "task_runner" });
+                  }}>
+                  Call
                 </button>
               )}
-              {t.type === "EMAIL" && t.contact_email && (
-                <button className="border rounded px-3 py-2 text-sm font-semibold" style={box} onClick={() => setEmailOpen(true)}>
-                  Write email
+              {t.contact_phone && t.contact_id && (
+                <button className="border rounded px-3 py-2 text-sm font-semibold" style={t.type === "SMS" ? { ...box, background: "#2563eb", color: "#fff", borderColor: "#2563eb" } : box} onClick={() => setSmsOpen(true)}>
+                  Text
                 </button>
               )}
-              {t.type === "SMS" && t.contact_phone && (
-                <button className="border rounded px-3 py-2 text-sm font-semibold" style={box} onClick={() => setSmsOpen(true)}>
-                  Send SMS
+              {t.contact_email && (
+                <button className="border rounded px-3 py-2 text-sm font-semibold" style={t.type === "EMAIL" ? { ...box, background: "#2563eb", color: "#fff", borderColor: "#2563eb" } : box} onClick={() => setEmailOpen(true)}>
+                  Email
                 </button>
               )}
               {t.type === "EMAIL" && (

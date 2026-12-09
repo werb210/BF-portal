@@ -16,6 +16,7 @@ type Task = {
   queue_id: string | null; queue_name: string | null;
   assignee_user_id: string | null; assignee_name: string | null;
   contact_id: string | null; contact_name: string | null;
+  contact_phone?: string | null; contact_email?: string | null; // BF_PORTAL_TASK_OPEN_v1
   company_id: string | null; company_name: string | null; completed_at: string | null;
 };
 
@@ -53,6 +54,13 @@ export default function CalendarTasksPanel({ currentUserId }: { currentUserId: s
   const [showCreate, setShowCreate] = useState(false);
   const [showQueues, setShowQueues] = useState(false);
   const [runTasks, setRunTasks] = useState<RunTask[] | null>(null);
+  // BF_PORTAL_TASK_OPEN_v1 - clicking a task opens it (with the rest of the list for Next), never completes it.
+  const [opened, setOpened] = useState<{ tasks: RunTask[]; index: number } | null>(null);
+  const openTask = (i: number) => setOpened({ index: i, tasks: tasks.map((x) => ({
+    id: x.id, title: x.title, body: x.body, type: x.type, priority: x.priority, due_at: x.due_at, queue_name: x.queue_name,
+    contact_id: x.contact_id, contact_name: x.contact_name, contact_phone: x.contact_phone ?? null, contact_email: x.contact_email ?? null,
+    company_name: x.company_name,
+  })) });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -154,9 +162,9 @@ export default function CalendarTasksPanel({ currentUserId }: { currentUserId: s
             {tasks.map((t) => (
               <tr key={t.id} style={{ borderTop: "1px solid var(--ui-border)", color: "var(--ui-text)" }}>
                 <td style={{ padding: "6px 4px" }}><input type="checkbox" checked={view === "completed" ? true : !!selected[t.id]} disabled={view === "completed"} onChange={(e) => { if (view !== "completed") setSelected((p) => ({ ...p, [t.id]: e.target.checked })); }} aria-label={`Select ${t.title}`} /></td>
-                <td style={{ padding: "6px 4px" }}><button onClick={() => complete([t.id])} disabled={view === "completed"} title="Complete task" style={{ background: "none", border: "none", color: "var(--ui-text)", cursor: view === "completed" ? "default" : "pointer", padding: 0, textAlign: "left", fontWeight: 500 }}>{t.title}</button>{t.queue_name && <span style={{ marginLeft: 6, color: "var(--ui-text-muted)" }}> &middot; {t.queue_name}</span>}</td>
+                <td style={{ padding: "6px 4px" }}><button onClick={() => openTask(tasks.indexOf(t))} title="Open task" data-testid="task-open" style={{ background: "none", border: "none", color: "var(--ui-accent-blue)", cursor: "pointer", padding: 0, textAlign: "left", fontWeight: 500 }}>{t.title}</button>{t.queue_name && <span style={{ marginLeft: 6, color: "var(--ui-text-muted)" }}> &middot; {t.queue_name}</span>}</td>
                 <td style={{ padding: "6px 4px", whiteSpace: "nowrap" }}><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 999, background: PRIORITY_DOT[t.priority] ?? "transparent", marginRight: 5 }} />{TYPE_LABEL[t.type] ?? t.type}</td>
-                <td style={{ padding: "6px 4px" }}>{t.contact_name ?? "--"}</td>
+                <td style={{ padding: "6px 4px" }}>{t.contact_name ?? "--"}{t.contact_phone && <div style={{ color: "var(--ui-text-muted)", fontSize: 12 }}>{t.contact_phone}</div>}</td>
                 <td style={{ padding: "6px 4px", whiteSpace: "nowrap" }}>{t.due_at ? new Date(t.due_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "--"}</td>
               </tr>
             ))}
@@ -167,6 +175,7 @@ export default function CalendarTasksPanel({ currentUserId }: { currentUserId: s
       {showCreate && <TaskModal onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); load(); }} />}
       {showQueues && <ManageQueuesModal onClose={() => { setShowQueues(false); load(); }} />}
       {runTasks && <TaskRunner tasks={runTasks} onExit={() => { setRunTasks(null); load(); }} />}
+      {opened && <TaskRunner tasks={opened.tasks} startIndex={opened.index} autoOpenOnStart={false} onExit={() => { setOpened(null); load(); }} />}
     </aside>
   );
 }
