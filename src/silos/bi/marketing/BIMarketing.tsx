@@ -6,13 +6,14 @@ import BrandedEmailComposer from "@/components/marketing/BrandedEmailComposer"; 
 import OutreachPanel, { PGI_OUTREACH } from "@/components/marketing/OutreachPanel"; // BF_PORTAL_OUTREACH_TRACKING_v1
 import RegisterTab from "./tabs/RegisterTab"; // BF_PORTAL_PGI_REGISTER_v1
 import EventsTab from "./tabs/EventsTab"; // BF_PORTAL_BI_MARKETING_EVENTS_v1
+import { LinkedInInviteList } from "@/components/crm/LinkedInConnect"; // BF_PORTAL_BI_LINKEDIN_TAB_v1
 
 // BF_PORTAL_CRM_FLOWS_v1 - Flows are the one way to email a list. The old one-off Email blast and the Sequences
 // builder are retired (they could email the same people twice alongside a flow). Flows open first.
 // BF_PORTAL_EMAIL_TAB_BACK_v1 - the one-off email creator is back beside Flows.
 // BF_PORTAL_OUTREACH_TRACKING_v1 - Outreach: who replied, booked or clicked and is waiting for a follow-up.
-type Channel = "outreach" | "flows" | "email" | "links" | "contacts" | "events" | "register";
-const LABEL: Record<Channel, string> = { outreach: "Outreach", flows: "Flows", email: "Email", links: "Links", contacts: "Contacts", events: "Events", register: "PGI register" };
+type Channel = "outreach" | "flows" | "email" | "links" | "contacts" | "events" | "register" | "linkedin";
+const LABEL: Record<Channel, string> = { outreach: "Outreach", flows: "Flows", email: "Email", links: "Links", contacts: "Contacts", events: "Events", register: "PGI register", linkedin: "LinkedIn" }; // BF_PORTAL_BI_LINKEDIN_TAB_v1 - the PGI invite list (the BI silo has no Tasks page)
 // BF_PORTAL_BI_MARKETING_OUTREACH_FIRST_v1 - Todd: Marketing opens on Outreach; ?tab= picks another channel.
 const initialChannel = (): Channel => {
   const t = new URLSearchParams(window.location.search).get("tab") as Channel | null;
@@ -28,7 +29,7 @@ export default function BIMarketing() {
       </div>
     </div>
     <div className="max-w-7xl mx-auto px-6">
-      {channel === "outreach" ? <OutreachPanel backend={PGI_OUTREACH} /> : channel === "flows" ? <FlowsTab /> : channel === "email" ? <BrandedEmailComposer apiBase="/api/v1/bi/marketing" /> : channel === "links" ? <LinkClicksPanel apiBase="/api/v1/bi/marketing" /> : channel === "register" ? <RegisterTab /> : channel === "events" ? <EventsTab /> : <SharedContactsPanel />}
+      {channel === "outreach" ? <OutreachPanel backend={PGI_OUTREACH} /> : channel === "flows" ? <FlowsTab /> : channel === "email" ? <BrandedEmailComposer apiBase="/api/v1/bi/marketing" /> : channel === "links" ? <LinkClicksPanel apiBase="/api/v1/bi/marketing" /> : channel === "register" ? <RegisterTab /> : channel === "events" ? <EventsTab /> : channel === "linkedin" ? <LinkedInInviteList silo="BI" alwaysShow /> : <SharedContactsPanel />}
     </div>
   </div>;
 }

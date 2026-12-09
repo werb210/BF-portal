@@ -93,9 +93,9 @@ export function LinkedInConnectButton(props: {
 // BF_PORTAL_LINKEDIN_PGI_LIST_v1 (Todd 2026-12-09) - in the Insurance silo the list is Boreal Risk Management's PGI
 // contacts (BI-Server, lenders and banks first); "No email only" shows the people email cannot reach. In BI, marking
 // someone Connected shows the first message to copy (BI contacts are not on BF's task list).
-export function LinkedInInviteList() {
+export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; alwaysShow?: boolean } = {}) {
   const siloCtx = useContext(SiloContext);
-  const isBi = String((siloCtx as any)?.silo ?? "").toUpperCase() === "BI";
+  const isBi = silo === "BI" || String((siloCtx as any)?.silo ?? "").toUpperCase() === "BI";
   const base = isBi ? "/api/v1/bi/linkedin-connect" : "/api/linkedin-connect";
   const [noEmail, setNoEmail] = useState(false);
   const [firstMessage, setFirstMessage] = useState<{ name: string; message: string; open_url: string } | null>(null);
@@ -110,8 +110,8 @@ export function LinkedInInviteList() {
     api.get(`${base}/queue${noEmail ? "?no_email=1" : ""}`).then((r) => { const q = unwrap<Queue>(r); if (q && Array.isArray(q.items)) { setQueue(q); setFailed(false); } else setFailed(true); }).catch(() => setFailed(true));
   }, [base, noEmail]);
   useEffect(() => { load(); }, [load]);
-  if (failed || !queue) return null;
-  if (!queue.items.length && queue.remaining === 0 && !noEmail) return null;
+  if (failed || !queue) return alwaysShow ? <p style={{ color: "var(--ui-text-muted)" }}>{failed ? "The LinkedIn invite list could not be loaded." : "Loading..."}</p> : null;
+  if (!queue.items.length && queue.remaining === 0 && !noEmail && !alwaysShow) return null;
 
   const openWording = async () => {
     try { const w = unwrap<{ note: string; message: string }>(await api.get(`${base}/wording`)); setWording({ note: w.note, message: w.message, open: true, saving: false, msg: null }); }
