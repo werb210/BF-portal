@@ -5,7 +5,7 @@ import { api, rawApiFetch } from "@/api";
 
 type NetworkInfo = { key: string; label: string; provider: string; configured: boolean; settings: string[] };
 type Account = { id: string; network: string; name: string; status: string; last_error: string | null };
-type Result = { ok: boolean; network?: string; name?: string; url?: string | null; error?: string };
+type Result = { ok: boolean; network?: string; name?: string; url?: string | null; error?: string; note?: string };
 type Post = { id: string; body: string; link_url: string | null; image_url: string | null; account_ids: string[]; scheduled_at: string | null; status: string; results: Record<string, Result>; created_at: string; published_at: string | null };
 
 const STATUS: Record<string, string> = { scheduled: "Scheduled", publishing: "Posting…", published: "Posted", partial: "Posted to some", failed: "Not posted", cancelled: "Cancelled" };
@@ -202,7 +202,7 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
                 const r = p.results?.[id];
                 return (
                   <li key={id}>
-                    {nameOf(id)}: {!r ? (p.status === "scheduled" ? "waiting" : "…") : r.ok ? (r.url ? <a href={r.url} target="_blank" rel="noreferrer">posted</a> : "posted") : <span style={{ color: "#b91c1c" }}>{r.error}</span>}
+                    {nameOf(id)}: {!r ? (p.status === "scheduled" ? "waiting" : "…") : r.ok ? (r.url ? <a href={r.url} target="_blank" rel="noreferrer">posted</a> : "posted") : <span style={{ color: "#b91c1c" }}>{r.error}</span>}{r?.ok && r.note ? <span style={{ color: "var(--ui-text-muted)" }}> ({r.note})</span> : null}{/* BF_PORTAL_SOCIAL_PICTURE_NOTE_v1 */}
                   </li>
                 );
               })}
