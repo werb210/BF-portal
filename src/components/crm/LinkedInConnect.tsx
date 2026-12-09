@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { api } from "@/api";
 
 export type LinkedInStatusValue = "invited" | "connected" | "skipped" | null;
-type QueueItem = { id: string; name: string; company_name: string | null; job_title: string | null; linkedin_url: string | null; open_url: string; reason: string };
+type QueueItem = { id: string; name: string; company_name: string | null; job_title: string | null; linkedin_url: string | null; open_url: string; reason: string; note?: string };
 type Queue = { items: QueueItem[]; invitedToday: number; invitedThisWeek: number; weeklyLimit: number; daily: number; remaining: number };
 
 const unwrap = <T,>(r: unknown): T => ((r as { data?: unknown })?.data ?? r) as T;
@@ -35,6 +35,11 @@ export function linkedInOpenUrl(c: { linkedin_url?: string | null; name?: string
   return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(q)}`;
 }
 
+// BF_PORTAL_LINKEDIN_MORE_v1 (1) - copying the note happens in the click itself (browsers only allow it then).
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
 async function saveStatus(id: string, status: LinkedInStatusValue, linkedin_url?: string) {
   return api.post(`/api/linkedin-connect/contacts/${id}/status`, linkedin_url ? { status, linkedin_url } : { status });
 }
@@ -46,16 +51,26 @@ export function LinkedInConnectButton(props: {
   const [status, setStatus] = useState<LinkedInStatusValue>(props.status ?? null);
   const [opened, setOpened] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   useEffect(() => { setStatus(props.status ?? null); }, [props.status]);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve(api.get(`/api/linkedin-connect/contacts/${props.contactId}/note`)).then((r) => { const d = unwrap<{ note?: string }>(r); if (live && d?.note) setNote(d.note); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [props.contactId]);
   const set = async (next: LinkedInStatusValue) => {
     setErr(null);
-    try { await saveStatus(props.contactId, next); setStatus(next); setOpened(false); props.onChanged?.(); }
+    try {
+      await saveStatus(props.contactId, next); setStatus(next); setOpened(false); props.onChanged?.();
+      setInfo(next === "connected" ? "A task to send your first message is on your Tasks, with the message written." : null);
+    }
     catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
   };
   return (
     <span data-testid="linkedin-connect" style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
       <a href={linkedInOpenUrl({ linkedin_url: props.linkedinUrl, name: props.name, company_name: props.companyName, email: props.email })}
-        target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}
+        target="_blank" rel="noopener noreferrer" onClick={() => { setOpened(true); if (note) void copyText(note).then((ok) => setInfo(ok ? "Note copied. On LinkedIn click Connect, then Add a note, and paste." : null)); }}
         style={{ ...(props.buttonStyle ?? btn), textDecoration: "none", display: "inline-block" }}
         title={props.linkedinUrl ? "Opens their LinkedIn profile - click Connect there" : "Searches LinkedIn for them - pick the right person and click Connect"}>
         {status ? `LinkedIn: ${STATUS_TEXT[status]}` : "Connect on LinkedIn"}
@@ -69,6 +84,7 @@ export function LinkedInConnectButton(props: {
       )}
       {status && status !== "invited" && <button type="button" style={{ ...btn, fontSize: 12 }} onClick={() => set(null)}>Undo</button>}
       {err && <span role="alert" style={{ color: "#b91c1c", fontSize: 12 }}>{err}</span>}
+      {info && <span role="status" style={{ color: "var(--ui-text-muted)", fontSize: 12 }}>{info}</span>}
     </span>
   );
 }
@@ -79,6 +95,8 @@ export function LinkedInInviteList() {
   const [open, setOpen] = useState(true);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [wording, setWording] = useState<{ note: string; message: string; open: boolean; saving: boolean; msg: string | null } | null>(null);
   const load = useCallback(() => {
     api.get("/api/linkedin-connect/queue").then((r) => { const q = unwrap<Queue>(r); if (q && Array.isArray(q.items)) { setQueue(q); setFailed(false); } else setFailed(true); }).catch(() => setFailed(true));
   }, []);
@@ -86,6 +104,16 @@ export function LinkedInInviteList() {
   if (failed || !queue) return null;
   if (!queue.items.length && queue.remaining === 0) return null;
 
+  const openWording = async () => {
+    try { const w = unwrap<{ note: string; message: string }>(await api.get("/api/linkedin-connect/wording")); setWording({ note: w.note, message: w.message, open: true, saving: false, msg: null }); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not load the wording."); }
+  };
+  const saveWording = async () => {
+    if (!wording) return;
+    setWording({ ...wording, saving: true, msg: null });
+    try { await api.put("/api/linkedin-connect/wording", { note: wording.note, message: wording.message }); setWording({ ...wording, saving: false, msg: "Saved." }); load(); }
+    catch (e) { setWording({ ...wording, saving: false, msg: e instanceof Error ? e.message : "Could not save." }); }
+  };
   const mark = async (it: QueueItem, status: LinkedInStatusValue) => {
     setErr(null);
     try { await saveStatus(it.id, status, urls[it.id]?.trim() || undefined); load(); }
@@ -112,7 +140,7 @@ export function LinkedInInviteList() {
           ) : (
             <>
               <p style={{ fontSize: 12, color: "var(--ui-text-muted)", margin: "0 0 8px" }}>
-                Open each person, click Connect on LinkedIn, then mark it here. Paste their profile link if LinkedIn search found them, so it's saved on the contact.
+                Open each person (your note is copied for you), click Connect on LinkedIn, choose Add a note and paste, then mark it here. Paste their profile link if LinkedIn search found them, so it's saved on the contact. Marking someone "Already connected" adds a task with your first message written.
               </p>
               {queue.items.map((it) => (
                 <div key={it.id} data-testid="linkedin-invite-row" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "6px 0", borderTop: "1px solid var(--ui-border)" }}>
@@ -120,7 +148,8 @@ export function LinkedInInviteList() {
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{it.name}</div>
                     <div style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>{[it.job_title, it.company_name].filter(Boolean).join(" · ") || " "} <span style={{ marginLeft: 6, fontSize: 11, border: "1px solid var(--ui-border)", borderRadius: 10, padding: "0 6px" }}>{it.reason}</span></div>
                   </div>
-                  <a href={it.open_url} target="_blank" rel="noopener noreferrer" style={{ ...primary, textDecoration: "none" }}>{it.linkedin_url ? "Open profile" : "Find on LinkedIn"}</a>
+                  <a href={it.open_url} target="_blank" rel="noopener noreferrer" style={{ ...primary, textDecoration: "none" }} onClick={() => { if (it.note) void copyText(it.note).then((ok) => setCopied(ok ? it.id : null)); }}>{it.linkedin_url ? "Open profile" : "Find on LinkedIn"}</a>
+                  {copied === it.id && <span role="status" style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>Note copied: Connect, Add a note, paste.</span>}
                   {!it.linkedin_url && (
                     <input aria-label={`LinkedIn profile link for ${it.name}`} placeholder="Profile link (optional)" value={urls[it.id] ?? ""}
                       onChange={(e) => setUrls((u) => ({ ...u, [it.id]: e.target.value }))}
@@ -134,6 +163,22 @@ export function LinkedInInviteList() {
             </>
           )}
           {err && <div role="alert" style={{ color: "#b91c1c", fontSize: 12, marginTop: 6 }}>{err}</div>}
+          {/* BF_PORTAL_LINKEDIN_MORE_v1 (1) - the note and first-message wording */}
+          {!wording?.open ? <button type="button" style={{ ...btn, marginTop: 8 }} onClick={() => void openWording()}>Edit note and message</button> : (
+            <div data-testid="linkedin-wording" style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+              <label style={{ fontSize: 12 }}>Connection note ({wording.note.length}/300) - {"{first_name}"}, {"{company}"} and {"{my_name}"} are filled in
+                <textarea rows={3} maxLength={300} value={wording.note} onChange={(e) => setWording({ ...wording, note: e.target.value })} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 12 }}>First message after they accept
+                <textarea rows={5} value={wording.message} onChange={(e) => setWording({ ...wording, message: e.target.value })} style={{ width: "100%" }} />
+              </label>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <button type="button" style={primary} disabled={wording.saving} onClick={() => void saveWording()}>{wording.saving ? "Saving..." : "Save"}</button>
+                <button type="button" style={btn} onClick={() => setWording(null)}>Close</button>
+                {wording.msg && <span role="status" style={{ fontSize: 12 }}>{wording.msg}</span>}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>

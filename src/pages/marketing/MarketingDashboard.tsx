@@ -23,6 +23,7 @@ import SharedContactsPanel from "./SharedContactsPanel"; // BF_PORTAL_SHARED_CON
 import GoogleHealthPanel from "@/pages/settings/tabs/GoogleHealthPanel"; // BF_PORTAL_GOOGLE_ADS_ANALYTICS_v707
 import CrmFlowsPanel from "./CrmFlowsPanel"; // BF_PORTAL_CRM_FLOWS_v1
 import { LinkedInConnectPanel, LinkedInLeadsPanel, LinkedInAudiencePushButtons } from "@/components/marketing/LinkedInLeadSync"; // BF_PORTAL_LINKEDIN_CONNECT_v1
+import { LinkedInCommentsPanel, LinkedInEventsPanel, LinkedInPagesPanel } from "@/components/marketing/LinkedInMore"; // BF_PORTAL_LINKEDIN_MORE_v1
 import MobileAppsPanel from "./MobileAppsPanel"; // BF_PORTAL_v811_MOBILE_APPS
 import SiloContext from "@/context/SiloContext"; // BF_PORTAL_v811_MOBILE_APPS
 // BF_PORTAL_v874_MARKETING_TOOLS - the campaign and funded-deal report, the website kit and lead scoring (per silo).
@@ -1550,7 +1551,7 @@ const MarketingDashboard = () => {
           {adsTab === "health" && (<div className="space-y-4"><GoogleHealthPanel /><AdsConversionStatus /><AdsConversionsPanel /><DiagnosticsPanel only={["queue", "funnel", "failures"]} /></div>)}
           </div>
           )}
-          {adsService === "linkedin" && (<div className="space-y-4"><LinkedInConnectPanel /><LinkedInLeadsPanel /><LinkedInAdsPanel /><LinkedInSuggestionsPanel /><LinkedInConversionsPanel /><LinkedInAudiencePanel /></div>)}
+          {adsService === "linkedin" && (<div className="space-y-4"><LinkedInConnectPanel /><LinkedInLeadsPanel /><LinkedInPagesPanel /><LinkedInCommentsPanel /><LinkedInEventsPanel /><LinkedInAdsPanel /><LinkedInSuggestionsPanel /><LinkedInConversionsPanel /><LinkedInAudiencePanel /></div>)}
           {adsService === "microsoft" && <div style={{ padding: 16, color: "var(--ui-text-muted)" }}>Microsoft Ads - coming soon.</div>}
           {adsService === "meta" && <MetaAdsPanel />}{/* BF_PORTAL_v909_META_ADS */}
           {adsService === "chatgpt" && <ChatgptAdsPanel />}{/* BF_PORTAL_v913_CHATGPT_ADS */}
