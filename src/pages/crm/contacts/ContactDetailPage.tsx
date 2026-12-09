@@ -124,7 +124,7 @@ export default function ContactDetailPage() {
           </button>
           )}
           <NotifyContactButton contactId={id} contactName={contact.name} buttonStyle={actionBtn} onSent={() => setRefreshKey(k => k + 1)} />
-          {id && <LinkedInConnectButton contactId={id} name={contact.name} companyName={(contact as any).company_name ?? null} linkedinUrl={contact.linkedin_url ?? null} status={(contact.linkedin_status ?? null) as any} buttonStyle={actionBtn} />}
+          {id && <LinkedInConnectButton contactId={id} name={contact.name} companyName={(contact as any).company_name ?? null} linkedinUrl={contact.linkedin_url ?? null} email={contact.email ?? null} status={(contact.linkedin_status ?? null) as any} buttonStyle={actionBtn} />}
         </div>
         <ActionBar
           scope={scope}

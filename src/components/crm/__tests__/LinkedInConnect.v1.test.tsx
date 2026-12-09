@@ -14,6 +14,7 @@ describe("LinkedIn connect", () => {
   it("opens the profile, or a LinkedIn search for the name and company", () => {
     expect(linkedInOpenUrl({ linkedin_url: "https://www.linkedin.com/in/jane/" })).toBe("https://www.linkedin.com/in/jane/");
     expect(linkedInOpenUrl({ name: "Jane Doe", company_name: "Acme" })).toBe("https://www.linkedin.com/search/results/people/?keywords=Jane%20Doe%20Acme");
+    expect(linkedInOpenUrl({ name: "Dan Lanchoney", company_name: "Drladvisory", email: "dlanchoney@drladvisory.com" })).toBe("https://www.linkedin.com/search/results/people/?keywords=Dan%20Lanchoney");
   });
 
   it("records the invite after the person is opened", async () => {
