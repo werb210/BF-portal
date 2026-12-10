@@ -17,8 +17,7 @@ import { openDialer } from "@/dialer/store";
 import { Capacitor } from "@capacitor/core";
 import { placeCall } from "@/native/dialerLauncher";
 import O365ComposeModal from "@/components/communications/O365ComposeModal";
-import SMSComposer from "@/components/sms/SMSComposer";
-import type { Contact } from "@/api/crm";
+import { SmsPopup } from "@/components/crm/popups/SmsPopup"; // BF_PORTAL_TASK_TEXT_POPUP_v1 - the old SMSComposer crashed ("a.map is not a function")
 
 export type RunTask = {
   id: string; title: string; body: string | null; type: string; priority: string;
@@ -224,10 +223,11 @@ export default function TaskRunner({ tasks, onExit, startIndex = 0, autoOpenOnSt
         />
       )}
       {t && smsOpen && t.contact_id && (
-        <SMSComposer
-          visible={smsOpen}
-          contact={{ id: t.contact_id, name: t.contact_name ?? "", phone: t.contact_phone ?? "", email: t.contact_email ?? "" } as Contact}
+        <SmsPopup
+          contactId={t.contact_id}
+          defaultPhone={t.contact_phone ?? ""}
           onClose={() => setSmsOpen(false)}
+          onSent={() => { setSmsOpen(false); if (completeAfterSend) complete(); }}
         />
       )}
     </div>
