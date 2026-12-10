@@ -4,7 +4,8 @@
 //   LinkedInConnectButton  on a contact: open their profile (or a LinkedIn search), then mark Invited / Connected / Skip
 //   LinkedInInviteList     on Tasks: today's list (about 15 a day, never past LinkedIn's ~100 a week)
 // Server: BF-Server /api/linkedin-connect/* (BF_SERVER_LINKEDIN_CONNECT_QUEUE_v1).
-import { useCallback, useContext, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
+import { bookmarkletHref } from "@/pages/linkedin/bookmarklet"; // BF_PORTAL_LINKEDIN_CAPTURE_v1
 import SiloContext from "@/context/SiloContext"; // BF_PORTAL_LINKEDIN_PGI_LIST_v1 - defensive silo read
 import { api } from "@/api";
 
@@ -107,6 +108,19 @@ export function LinkedInConnectButton(props: {
 // BF_PORTAL_LINKEDIN_PGI_LIST_v1 (Todd 2026-12-09) - in the Insurance silo the list is Boreal Risk Management's PGI
 // contacts (BI-Server, lenders and banks first); "No email only" shows the people email cannot reach. In BI, marking
 // someone Connected shows the first message to copy (BI contacts are not on BF's task list).
+// BF_PORTAL_LINKEDIN_CAPTURE_v1 - the "Save to Boreal CRM" bookmark to drag to the bookmarks bar. React does not
+// render javascript: links, so the href is set after mount.
+export function SaveToCrmBookmark(): JSX.Element {
+  const ref = useRef<HTMLAnchorElement | null>(null);
+  useEffect(() => { ref.current?.setAttribute("href", bookmarkletHref(window.location.origin)); }, []);
+  return (
+    <div data-testid="save-to-crm-bookmark" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12, margin: "4px 0 8px" }}>
+      <a ref={ref} draggable onClick={(e) => e.preventDefault()} style={{ padding: "4px 10px", borderRadius: 6, background: "#0a66c2", color: "#fff", fontWeight: 600, textDecoration: "none", cursor: "grab" }}>Save to Boreal CRM</a>
+      <span style={{ color: "var(--ui-text-muted)" }}>Drag this button up to your bookmarks bar once. Then, on a LinkedIn profile you have open, click it to add or update that person and their company here.</span>
+    </div>
+  );
+}
+
 export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; alwaysShow?: boolean } = {}) {
   const siloCtx = useContext(SiloContext);
   const isBi = silo === "BI" || String((siloCtx as any)?.silo ?? "").toUpperCase() === "BI";
@@ -165,6 +179,7 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
       </div>
       {open && (
         <div style={{ marginTop: 8 }}>
+          {isBi && <SaveToCrmBookmark />}
           {doneToday ? (
             <p style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: 0 }}>
               {queue.invitedThisWeek >= queue.weeklyLimit ? "You've reached LinkedIn's weekly limit. The list starts again as last week's invites age out." : queue.remaining === 0 ? "No one left on this list." : "Done for today. More tomorrow."}
