@@ -63,6 +63,11 @@ describe("PGI invite list", () => {
     render(<SiloContext.Provider value={{ silo: "BI" } as any}><LinkedInInviteList /></SiloContext.Provider>);
     expect(await screen.findByText("Jane Doe")).toBeTruthy();
     expect(get).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/queue");
+    // LINKEDIN_COPY_NOTE_v1 - the note can be copied again
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    fireEvent.click(screen.getByText("Copy note"));
+    expect(writeText).toHaveBeenCalledWith("Hi Jane");
     fireEvent.click(screen.getByLabelText("No email only"));
     await waitFor(() => expect(get).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/queue?no_email=1"));
     fireEvent.click(await screen.findByText("Already connected"));
