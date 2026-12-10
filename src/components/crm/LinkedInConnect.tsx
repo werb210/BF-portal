@@ -181,6 +181,8 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
                     <div style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>{[it.job_title, it.company_name].filter(Boolean).join(" · ") || " "} <span style={{ marginLeft: 6, fontSize: 11, border: "1px solid var(--ui-border)", borderRadius: 10, padding: "0 6px" }}>{it.reason}</span></div>
                   </div>
                   <a href={it.open_url} target="_blank" rel="noopener noreferrer" style={{ ...primary, textDecoration: "none" }} onClick={() => { if (it.note) void copyText(it.note).then((ok) => setCopied(ok ? it.id : null)); }}>{it.linkedin_url ? "Open profile" : "Find on LinkedIn"}</a>
+                  {/* LINKEDIN_COPY_NOTE_v1 - copying a name on LinkedIn replaces the note, so it can be copied again here. */}
+                  {it.note && <button type="button" style={btn} title={it.note} onClick={() => { void copyText(it.note!).then((ok) => setCopied(ok ? it.id : null)); }}>Copy note</button>}
                   {copied === it.id && <span role="status" style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>Note copied: Connect, Add a note, paste.</span>}
                   {!it.linkedin_url && (
                     <input aria-label={`LinkedIn profile link for ${it.name}`} placeholder="Profile link (optional)" value={urls[it.id] ?? ""}
@@ -208,8 +210,8 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
           {/* BF_PORTAL_LINKEDIN_MORE_v1 (1) - the note and first-message wording */}
           {!wording?.open ? <button type="button" style={{ ...btn, marginTop: 8 }} onClick={() => void openWording()}>Edit note and message</button> : (
             <div data-testid="linkedin-wording" style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: 12 }}>Connection note ({wording.note.length}/300) - {"{first_name}"}, {"{company}"} and {"{my_name}"} are filled in
-                <textarea rows={3} maxLength={300} value={wording.note} onChange={(e) => setWording({ ...wording, note: e.target.value })} style={{ width: "100%" }} />
+              <label style={{ fontSize: 12 }}>Connection note ({wording.note.length}/200) - {"{first_name}"}, {"{company}"} and {"{my_name}"} are filled in
+                <textarea rows={3} maxLength={200} value={wording.note} onChange={(e) => setWording({ ...wording, note: e.target.value })} style={{ width: "100%" }} />
               </label>
               <label style={{ fontSize: 12 }}>First message after they accept
                 <textarea rows={5} value={wording.message} onChange={(e) => setWording({ ...wording, message: e.target.value })} style={{ width: "100%" }} />
