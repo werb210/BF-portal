@@ -54,7 +54,7 @@ describe("tasks milestone 4 (portal)", () => {
     expect(runner).toContain("if (completeAfterSend) complete();");
   });
   it("SMS uses the Twilio composer; auto-open is a user setting", () => {
-    expect(runner).toContain("<SMSComposer");
+    expect(runner).toContain("<SmsPopup"); // BF_PORTAL_TASK_TEXT_POPUP_v1 - the Twilio text popup used on contacts
     expect(runner).toContain('localStorage.getItem("boreal.tasks.autoOpen")');
   });
 });

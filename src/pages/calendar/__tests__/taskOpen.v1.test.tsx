@@ -9,7 +9,6 @@ const openDialer = vi.fn();
 vi.mock("@/api", () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: vi.fn() } }));
 vi.mock("@/dialer/store", () => ({ openDialer: (...a: unknown[]) => openDialer(...a) }));
 vi.mock("@/components/communications/O365ComposeModal", () => ({ default: () => null }));
-vi.mock("@/components/sms/SMSComposer", () => ({ default: (p: { visible: boolean }) => (p.visible ? <div>sms composer</div> : null) }));
 vi.mock("@/pages/tasks/ManageQueuesModal", () => ({ default: () => null }));
 vi.mock("@/components/tasks/TaskModal", () => ({ default: () => null }));
 vi.mock("@/offline/outbox", () => ({ postOrQueue: vi.fn(() => Promise.resolve()) }));
@@ -36,7 +35,9 @@ describe("opening a task", () => {
     fireEvent.click(screen.getByRole("button", { name: "Call" }));
     expect(openDialer).toHaveBeenCalledWith(expect.objectContaining({ phone: "+14035550101", contactId: "c1" }));
     fireEvent.click(screen.getByRole("button", { name: "Text" }));
-    expect(await screen.findByText("sms composer")).toBeTruthy();
+    // BF_PORTAL_TASK_TEXT_POPUP_v1 - the real text popup opens with the contact's number (the old composer crashed)
+    expect(await screen.findByDisplayValue("+14035550101")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Message…")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Email" })).toBeTruthy();
   });
 
