@@ -15,6 +15,10 @@ describe("LinkedIn connect", () => {
     expect(linkedInOpenUrl({ linkedin_url: "https://www.linkedin.com/in/jane/" })).toBe("https://www.linkedin.com/in/jane/");
     expect(linkedInOpenUrl({ name: "Jane Doe", company_name: "Acme" })).toBe("https://www.linkedin.com/search/results/people/?keywords=Jane%20Doe%20Acme");
     expect(linkedInOpenUrl({ name: "Dan Lanchoney", company_name: "Drladvisory", email: "dlanchoney@drladvisory.com" })).toBe("https://www.linkedin.com/search/results/people/?keywords=Dan%20Lanchoney");
+    // LINKEDIN_SEARCH_SHORT_COMPANY_v1 - legal endings dropped, first two words only
+    expect(linkedInOpenUrl({ name: "Samantha McDavid", company_name: "Kentucky Farmers Bank Corporation" })).toBe("https://www.linkedin.com/search/results/people/?keywords=Samantha%20McDavid%20Kentucky%20Farmers");
+    expect(linkedInOpenUrl({ name: "Rob Evans", company_name: "The Business Development Corporation of South Carolina" })).toBe("https://www.linkedin.com/search/results/people/?keywords=Rob%20Evans%20Business%20Development");
+    expect(linkedInOpenUrl({ name: "OC Isaac", company_name: "TruFund Financial Services, Inc." })).toBe("https://www.linkedin.com/search/results/people/?keywords=OC%20Isaac%20TruFund%20Financial");
   });
 
   it("records the invite after the person is opened", async () => {

@@ -30,9 +30,23 @@ export function searchableCompany(company?: string | null, email?: string | null
   return co;
 }
 
+
+/** LINKEDIN_SEARCH_SHORT_COMPANY_v1 - LinkedIn matches every search word, so a full legal name
+ *  ("Kentucky Farmers Bank Corporation") finds nobody when the profile says "Kentucky Farmers Bank".
+ *  The search uses the first two words of the company with legal endings dropped. */
+export function searchCompanyWords(company: string | null): string | null {
+  if (!company) return null;
+  const words = company.replace(/[(),.]/g, " ").split(/\s+/).filter(Boolean);
+  const drop = /^(inc|incorporated|corp|corporation|co|company|llc|llp|lp|ltd|limited|plc|na|n\.a|bancorp|bancshares|holdings?|group|the|of|and|&)$/i;
+  while (words.length && drop.test(words[words.length - 1]!)) words.pop();
+  while (words.length && /^the$/i.test(words[0]!)) words.shift();
+  const out = words.slice(0, 2).join(" ");
+  return out || null;
+}
+
 export function linkedInOpenUrl(c: { linkedin_url?: string | null; name?: string | null; company_name?: string | null; email?: string | null }): string {
   if (c.linkedin_url && /linkedin\.com\/in\//i.test(c.linkedin_url)) return c.linkedin_url;
-  const q = [String(c.name ?? "").trim(), searchableCompany(c.company_name, c.email)].filter(Boolean).join(" ");
+  const q = [String(c.name ?? "").trim(), searchCompanyWords(searchableCompany(c.company_name, c.email))].filter(Boolean).join(" ");
   return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(q)}`;
 }
 
