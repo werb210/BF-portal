@@ -1,9 +1,12 @@
-// BF_PORTAL_LINKEDIN_SEQUENCES_v1 (Todd 2026-12-13) - LinkedFusion-style sequences for the PGI LinkedIn work: an
-// invitation then message steps, 30-40 a day, Monday to Friday 9 am to 4 pm, statistics, and a fast session screen that
-// shows one person at a time, opens their profile, copies the wording and moves on when the step is marked.
+// BF_PORTAL_LINKEDIN_SEQUENCES_v1 (Todd 2026-12-13) - LinkedFusion-style sequences for the PGI LinkedIn work, with a fast
+// session screen that shows one person at a time, opens the page to act on, copies the wording and moves on.
+// BF_PORTAL_LI_IF_THEN_v1 (Todd 2026-12-13) - an if/then builder: "Send invite, if accepted, wait 2 hours then send
+// message 2, if not then wait 4 days and send message 3". Steps on the left, the flow with Yes/No paths in the middle,
+// the selected step's settings on the right. Each sequence keeps its Sales Navigator search and a team (Todd and
+// Andrew): each person in it is worked by one of them only. 40 actions and 20 invitations a day each.
 // The person clicks Connect / Send on LinkedIn; the portal never acts on LinkedIn by itself.
-// Server: BI-Server /api/v1/bi/linkedin-connect/sequences, /session, /pending-accepts (BI_SERVER_LINKEDIN_SEQUENCES_v1).
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+// Server: BI-Server /api/v1/bi/linkedin-connect/... (BI_SERVER_LI_IF_THEN_v1).
+import { useCallback, useEffect, useState, type CSSProperties, type DragEvent } from "react";
 import { api } from "@/api";
 
 const BASE = "/api/v1/bi/linkedin-connect";
@@ -16,149 +19,269 @@ const muted: CSSProperties = { fontSize: 12, color: "var(--ui-text-muted)" };
 const errMsg = (e: unknown, f: string) => { const d = e as { data?: { message?: string }; message?: string }; return d?.data?.message || d?.message || f; };
 async function copyText(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
 
-type Step = { kind: "visit" | "follow" | "invite" | "message"; after_days: number; text: string };
-type Sequence = { id: string; name: string; status: string; daily_limit: number; steps: Step[]; enrolled: number; active: number; replied: number; finished: number; accepted: number; invites_sent: number; messages_sent: number; today: number; acceptance_rate: number };
-type Item = { enrollment_id: string; contact_id: string; sequence: string; step: number; steps: number; kind: "visit" | "follow" | "invite" | "message"; name: string; company_name: string | null; job_title: string | null; linkedin_url: string | null; open_url: string; text: string };
-type Session = { open: boolean; hours: string; done_today: number; daily_limit: number; invites_this_week: number; weekly_invite_limit: number; sequences: number; items: Item[] };
-type Pending = { enrollment_id: string; name: string; company: string | null; linkedin_url: string | null; invited_at: string | null; sequence: string };
+export type NodeKind = "visit" | "follow" | "invite" | "message" | "inmail" | "email" | "task" | "wait" | "if_accepted" | "if_replied" | "if_has_email" | "end";
+type Unit = "minutes" | "hours" | "days";
+export type GNode = { kind: NodeKind; text?: string; subject?: string; value?: number; unit?: Unit; timeout_days?: number; next?: string | null; yes?: string | null; no?: string | null };
+export type Graph = { start: string; nodes: Record<string, GNode> };
+type Member = { id: string; name: string | null };
+type Sequence = { id: string; name: string; status: string; graph: Graph; team: Member[]; search_url: string | null; enrolled: number; active: number; replied: number; finished: number; from_search: number; accepted: number; invites_sent: number; messages_sent: number; today: number; acceptance_rate: number };
+type Item = { enrollment_id: string; contact_id: string; sequence: string; kind: NodeKind; name: string; company_name: string | null; job_title: string | null; email: string | null; linkedin_url: string | null; open_url: string; subject: string | null; text: string };
+type Session = { open: boolean; hours: string; done_today: number; daily_limit: number; invites_today: number; invites_daily_limit: number; invites_this_week: number; weekly_invite_limit: number; sequences: number; items: Item[] };
+type Pending = { enrollment_id: string; name: string; company: string | null; linkedin_url: string | null; sequence: string; waiting_for: "accept" | "reply" };
 
-// BF_PORTAL_LI_SEQUENCE_BUILDER_v1 (Todd 2026-12-13) - a drag-and-drop builder like the Boreal Financial sequence canvas:
-// palette on the left, the flow in the middle (drag to reorder), the step settings on the right.
-type NodeKind = "visit" | "follow" | "invite" | "wait" | "message";
-type Node = { id: string; kind: NodeKind; days?: number; text?: string };
-const LABEL: Record<NodeKind, string> = { visit: "View profile", follow: "Follow", invite: "Connection invitation", wait: "Wait", message: "Message" };
-const HELP: Record<NodeKind, string> = {
-  visit: "Opens their profile so LinkedIn shows them you looked. Before the invitation.",
-  follow: "You click Follow on their profile. Before the invitation.",
-  invite: "Connect, Add a note, paste. One per sequence. 200 characters at most.",
-  wait: "Days to wait before the next step. After the invitation, messages wait until they accept.",
-  message: "Sent once they have accepted. Message, paste, Send.",
+export const LABEL: Record<NodeKind, string> = {
+  visit: "View profile", follow: "Follow", invite: "Connection invitation", message: "Message (connections)", inmail: "InMail (Sales Navigator)",
+  email: "Email (if we have it)", task: "Task for me", wait: "Wait", if_accepted: "If accepted invitation", if_replied: "If they replied", if_has_email: "If has email", end: "End",
 };
-let seq = 0;
-const node = (kind: NodeKind, extra: Partial<Node> = {}): Node => ({ id: `${kind}-${Date.now()}-${seq++}`, kind, ...(kind === "wait" ? { days: 1 } : {}), ...extra });
-export const DEFAULT_NODES = (): Node[] => [
-  node("visit"),
-  node("wait", { days: 1 }),
-  node("invite", { text: "Hi {first_name}, I work with lenders on Personal Guarantee Insurance for their business borrowers. Happy to connect. {my_name}, Boreal Risk Management" }),
-  node("wait", { days: 1 }),
-  node("message", { text: "Thanks for connecting, {first_name}. Personal Guarantee Insurance lets a business owner cap what they could lose if a guarantee is called, which can help a guaranteed loan close. Would a short call be useful for {company}?" }),
-  node("wait", { days: 5 }),
-  node("message", { text: "Hi {first_name}, following up in case this is useful for {company}'s borrowers. Happy to send PGicover's one-page summary." }),
+const GROUPS: Array<[string, NodeKind[]]> = [
+  ["Actions", ["visit", "follow", "invite", "message", "inmail", "email", "task"]],
+  ["Timing", ["wait"]],
+  ["If / then", ["if_accepted", "if_replied", "if_has_email"]],
+  ["Finish", ["end"]],
 ];
-/** The flow -> the server's steps: a Wait adds its days to the next step. */
-export function toSteps(nodes: Node[]): Step[] {
-  const out: Step[] = []; let days = 0;
-  for (const n of nodes) {
-    if (n.kind === "wait") { days += Math.max(0, Number(n.days) || 0); continue; }
-    out.push({ kind: n.kind as Step["kind"], after_days: days, text: n.text ?? "" }); days = 0;
+const HELP: Partial<Record<NodeKind, string>> = {
+  visit: "Opens their profile so LinkedIn shows them you looked.", follow: "You click Follow on their profile.",
+  invite: "Connect, Add a note, paste. One per sequence, 200 characters at most.", message: "Only reaches connections: put it after If accepted -> Yes.",
+  inmail: "Opens them in Sales Navigator; uses an InMail credit. Reaches people who haven't accepted.", email: "Opens your email with the wording filled in.",
+  task: "A reminder for you, e.g. phone them.", wait: "How long before the next step.",
+  if_accepted: "Yes as soon as you tick Accepted; No if they haven't after the days set.", if_replied: "Yes when you tick They replied; No after the days set.",
+  if_has_email: "Yes if we have their email address.",
+};
+const isCheck = (k: NodeKind) => k === "if_accepted" || k === "if_replied" || k === "if_has_email";
+const hasText = (k: NodeKind) => ["invite", "message", "inmail", "email", "task"].includes(k);
+const COLOR: Partial<Record<NodeKind, string>> = { wait: "#64748b", if_accepted: "#b45309", if_replied: "#b45309", if_has_email: "#b45309", end: "#334155" };
+let uid = 0;
+const newId = (k: NodeKind) => `${k}-${Date.now().toString(36)}-${uid++}`;
+function fresh(kind: NodeKind): GNode {
+  if (kind === "wait") return { kind, value: 1, unit: "days", next: null };
+  if (kind === "if_accepted") return { kind, timeout_days: 4, yes: null, no: null };
+  if (kind === "if_replied") return { kind, timeout_days: 5, yes: null, no: null };
+  if (kind === "if_has_email") return { kind, yes: null, no: null };
+  if (kind === "end") return { kind };
+  return { kind, text: "", ...(kind === "email" || kind === "inmail" ? { subject: "" } : {}), next: null };
+}
+
+/** Todd's example, ready to change. */
+export function defaultGraph(): Graph {
+  return { start: "visit", nodes: {
+    visit: { kind: "visit", next: "w1" },
+    w1: { kind: "wait", value: 1, unit: "days", next: "invite" },
+    invite: { kind: "invite", text: "Hi {first_name}, I'm with Boreal Risk Management. We help lenders close more guaranteed loans with personal guarantee insurance. I'd be glad to connect.", next: "acc" },
+    acc: { kind: "if_accepted", timeout_days: 4, yes: "w2", no: "inmail" },
+    w2: { kind: "wait", value: 2, unit: "hours", next: "m2" },
+    m2: { kind: "message", text: "Thanks for connecting, {first_name}. Personal guarantee insurance helps hesitant business owners say yes to the guarantee, so {company} can close more loans. Happy to send the one-page summary if it's useful.\n\n{my_name}", next: "rep" },
+    rep: { kind: "if_replied", timeout_days: 5, yes: "end1", no: "m4" },
+    end1: { kind: "end" },
+    m4: { kind: "message", text: "{first_name}, following up in case this is useful: it's optional for the borrower and never a condition of credit. Would a 15-minute call next week work?\n\n{my_name}", next: "end2" },
+    end2: { kind: "end" },
+    inmail: { kind: "inmail", subject: "Personal guarantee insurance for {company}'s borrowers", text: "Hi {first_name}, I sent a connection request a few days ago. We work with US lenders on personal guarantee insurance, which helps owners who hesitate at the guarantee say yes. Worth a short call?\n\n{my_name}", next: "hasEmail" },
+    hasEmail: { kind: "if_has_email", yes: "email", no: "task" },
+    email: { kind: "email", subject: "Personal guarantee insurance for {company}", text: "Hi {first_name},\n\nI tried to reach you on LinkedIn. We work with US lenders on personal guarantee insurance, which helps business owners who hesitate at the guarantee say yes. Would a short call be useful?\n\n{my_name}", next: "end3" },
+    end3: { kind: "end" },
+    task: { kind: "task", text: "Find another way to reach {first_name} at {company} (phone or a colleague).", next: "end4" },
+    end4: { kind: "end" },
+  } };
+}
+
+/** LinkedIn's rules on every path, per step (the server checks the same). */
+export function problemsOf(g: Graph): Record<string, string> {
+  const out: Record<string, string> = {};
+  const invites = Object.entries(g.nodes).filter(([, n]) => n.kind === "invite");
+  if (invites.length > 1) for (const [id] of invites.slice(1)) out[id] = "Only one invitation per sequence";
+  for (const [id, n] of Object.entries(g.nodes)) {
+    if (n.kind === "invite" && (n.text ?? "").length > 200) out[id] = "LinkedIn allows 200 characters";
+    else if (hasText(n.kind) && !(n.text ?? "").trim()) out[id] = n.kind === "task" ? "Say what the task is" : "Needs its wording";
   }
+  const walk = (id: string | null | undefined, invited: boolean, connected: boolean, seen: Set<string>) => {
+    if (!id || seen.has(id)) return; const n = g.nodes[id]; if (!n) return; const s2 = new Set(seen).add(id);
+    if (n.kind === "message" && !connected) out[id] = "Messages only reach connections: put it under If accepted -> Yes";
+    if (n.kind === "invite" && connected) out[id] ??= "They're already connected on this path";
+    if (n.kind === "if_accepted" && !invited) out[id] ??= "Needs the invitation before it";
+    if (n.kind === "invite") return walk(n.next, true, false, s2);
+    if (n.kind === "if_accepted") { walk(n.yes, true, true, s2); walk(n.no, invited, connected, s2); return; }
+    if (isCheck(n.kind)) { walk(n.yes, invited, connected, s2); walk(n.no, invited, connected, s2); return; }
+    walk(n.next, invited, connected, s2);
+  };
+  walk(g.start, false, false, new Set());
   return out;
 }
-export function fromSteps(steps: Step[]): Node[] {
-  const out: Node[] = [];
-  steps.forEach((s, i) => { if (s.after_days > 0) out.push(node("wait", { days: s.after_days })); out.push(node((s.kind as NodeKind) ?? (i === 0 ? "invite" : "message"), { text: s.text })); });
-  return out;
+const summary = (n: GNode) => n.kind === "wait" ? `Wait ${n.value} ${n.value === 1 ? String(n.unit).replace(/s$/, "") : n.unit}`
+  : n.kind === "if_accepted" || n.kind === "if_replied" ? `${LABEL[n.kind]} (within ${n.timeout_days} day${n.timeout_days === 1 ? "" : "s"})` : LABEL[n.kind];
+
+type Slot = { parent: string | null; port: "next" | "yes" | "no" };
+/** Puts a new step into a slot: it takes over what the slot pointed at. */
+export function insertAt(g: Graph, slot: Slot, kind: NodeKind): { graph: Graph; id: string } {
+  const id = newId(kind); const n = fresh(kind);
+  const target = slot.parent === null ? g.start : (g.nodes[slot.parent]?.[slot.port] ?? null);
+  if (kind !== "end") { if (isCheck(kind)) n.yes = target; else n.next = target; }
+  const nodes = { ...g.nodes, [id]: n };
+  if (slot.parent === null) return { graph: { start: id, nodes }, id };
+  nodes[slot.parent] = { ...nodes[slot.parent]!, [slot.port]: id };
+  return { graph: { ...g, nodes }, id };
 }
-export function problemsOf(nodes: Array<{ id: string; kind: NodeKind; days?: number; text?: string }>): Array<string | null> {
-  const inv = nodes.findIndex((n) => n.kind === "invite");
-  return nodes.map((n, i) => {
-    if (n.kind === "invite" && nodes.filter((x) => x.kind === "invite").length > 1) return "Only one invitation per sequence";
-    if (n.kind === "invite" && (n.text ?? "").length > 200) return "Over 200 characters";
-    if (n.kind === "message" && (inv < 0 || i < inv)) return "Messages go after the invitation";
-    if (n.kind === "message" && !(n.text ?? "").trim()) return "Write the message";
-    if ((n.kind === "visit" || n.kind === "follow") && inv >= 0 && i > inv) return "Goes before the invitation";
-    if (n.kind === "wait" && !(Number(n.days) > 0)) return "Set the days";
-    return null;
-  });
+/** Removes a step: what came after it moves up (for an if/then, the Yes path; the No path goes with it). */
+export function removeNode(g: Graph, id: string): Graph {
+  const n = g.nodes[id]; if (!n) return g;
+  const keep = isCheck(n.kind) ? n.yes ?? null : n.next ?? null;
+  const drop = new Set<string>([id]);
+  if (isCheck(n.kind)) { const q: Array<string | null | undefined> = [n.no]; while (q.length) { const x = q.pop(); if (!x || drop.has(x) || reachable(g, keep, x)) continue; drop.add(x); const m = g.nodes[x]; if (m) q.push(m.next, m.yes, m.no); } }
+  const nodes: Record<string, GNode> = {};
+  for (const [k, m] of Object.entries(g.nodes)) {
+    if (drop.has(k)) continue;
+    const fix = (v?: string | null) => (v === id ? keep : v && drop.has(v) ? null : v);
+    nodes[k] = { ...m, ...("next" in m ? { next: fix(m.next) } : {}), ...("yes" in m ? { yes: fix(m.yes), no: fix(m.no) } : {}) };
+  }
+  return { start: g.start === id ? keep ?? "" : g.start, nodes };
+}
+function reachable(g: Graph, from: string | null, to: string): boolean {
+  const q: Array<string | null | undefined> = [from], seen = new Set<string>();
+  while (q.length) { const x = q.pop(); if (!x || seen.has(x)) continue; if (x === to) return true; seen.add(x); const m = g.nodes[x]; if (m) q.push(m.next, m.yes, m.no); }
+  return false;
+}
+
+function Drop({ slot, onDrop, onPick, label }: { slot: Slot; onDrop: (s: Slot, k: NodeKind) => void; onPick: (s: Slot) => void; label?: string }) {
+  const [over, setOver] = useState(false);
+  return (
+    <div data-testid="li-drop" onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+      onDrop={(e: DragEvent) => { e.preventDefault(); setOver(false); const k = e.dataTransfer.getData("text/li-kind") as NodeKind; if (k) onDrop(slot, k); }}
+      onClick={() => onPick(slot)} title="Drop a step here, or click to add the step selected on the left"
+      style={{ margin: "2px auto", width: 26, height: 22, borderRadius: 11, border: `1px dashed ${over ? "#0a66c2" : "var(--ui-border)"}`, background: over ? "#e8f1fb" : "transparent",
+        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: "var(--ui-text-muted)", cursor: "pointer" }}>{label ?? "+"}</div>
+  );
+}
+
+function FlowFrom({ g, id, sel, setSel, problems, onDrop, onPick, depth }: { g: Graph; id: string | null | undefined; sel: string | null; setSel: (s: string) => void; problems: Record<string, string>; onDrop: (s: Slot, k: NodeKind) => void; onPick: (s: Slot) => void; depth: number }) {
+  if (!id || depth > 40) return <div style={{ ...muted, textAlign: "center", padding: 4 }}>(ends)</div>;
+  const n = g.nodes[id]; if (!n) return null;
+  const bad = problems[id];
+  const card = (
+    <button type="button" data-testid="li-flow-step" onClick={() => setSel(id)}
+      style={{ ...btn, display: "block", width: 230, margin: "0 auto", textAlign: "left", padding: "6px 10px", borderLeft: `4px solid ${COLOR[n.kind] ?? "#0a66c2"}`,
+        borderColor: bad ? "#dc2626" : sel === id ? "#0a66c2" : "var(--ui-border)", boxShadow: sel === id ? "0 0 0 2px #0a66c233" : "none" }}>
+      <div style={{ fontWeight: 600, fontSize: 13 }}>{summary(n)}</div>
+      {n.subject ? <div style={{ ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n.subject}</div> : null}
+      {n.text ? <div style={{ ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n.text}</div> : null}
+      {bad && <div style={{ fontSize: 12, color: "#dc2626" }}>{bad}</div>}
+    </button>
+  );
+  if (n.kind === "end") return card;
+  if (isCheck(n.kind)) {
+    return (
+      <div>
+        {card}
+        <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 4 }}>
+          {(["yes", "no"] as const).map((port) => (
+            <div key={port} style={{ flex: "1 1 0", minWidth: 240, borderTop: `2px solid ${port === "yes" ? "#15803d" : "#b91c1c"}`, paddingTop: 4 }}>
+              <div style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: port === "yes" ? "#15803d" : "#b91c1c" }}>{port === "yes" ? "Yes" : "No"}</div>
+              <Drop slot={{ parent: id, port }} onDrop={onDrop} onPick={onPick} />
+              <FlowFrom g={g} id={n[port]} sel={sel} setSel={setSel} problems={problems} onDrop={onDrop} onPick={onPick} depth={depth + 1} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      {card}
+      <Drop slot={{ parent: id, port: "next" }} onDrop={onDrop} onPick={onPick} />
+      <FlowFrom g={g} id={n.next} sel={sel} setSel={setSel} problems={problems} onDrop={onDrop} onPick={onPick} depth={depth + 1} />
+    </div>
+  );
 }
 
 function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (saved: boolean) => void }) {
   const [name, setName] = useState(existing?.name ?? "PGI lenders and banks");
-  const [daily, setDaily] = useState(existing?.daily_limit ?? 35);
-  const [nodes, setNodes] = useState<Node[]>(() => (existing?.steps?.length ? fromSteps(existing.steps) : DEFAULT_NODES()));
+  const [search, setSearch] = useState(existing?.search_url ?? "");
+  const [g, setG] = useState<Graph>(() => existing?.graph?.nodes ? existing.graph : defaultGraph());
   const [sel, setSel] = useState<string | null>(null);
-  const [drag, setDrag] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const problems = problemsOf(nodes);
-  const hasInvite = nodes.some((n) => n.kind === "invite");
-  const selected = nodes.find((n) => n.id === sel) ?? null;
-  const patch = (id: string, p: Partial<Node>) => setNodes((all) => all.map((n) => (n.id === id ? { ...n, ...p } : n)));
-  const add = (kind: NodeKind) => { const n = node(kind, kind === "message" ? { text: "" } : kind === "invite" ? { text: "" } : {}); setNodes((all) => [...all, n]); setSel(n.id); };
-  const dropOn = (target: string | null) => {
-    if (!drag) return;
-    setNodes((all) => {
-      const moving = all.find((n) => n.id === drag); if (!moving) return all;
-      const rest = all.filter((n) => n.id !== drag);
-      const at = target ? rest.findIndex((n) => n.id === target) : rest.length;
-      const next = [...rest]; next.splice(at < 0 ? next.length : at, 0, moving); return next;
-    });
-    setDrag(null);
+  const [armed, setArmed] = useState<NodeKind | null>(null);
+  const [err, setErr] = useState<{ message: string; node?: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const problems = problemsOf(g);
+  if (err?.node && !problems[err.node]) problems[err.node] = err.message;
+  const add = (slot: Slot, kind: NodeKind) => {
+    if (kind === "invite" && Object.values(g.nodes).some((n) => n.kind === "invite")) { setErr({ message: "A sequence has one invitation." }); return; }
+    const r = insertAt(g, slot, kind); setG(r.graph); setSel(r.id); setErr(null);
   };
-  async function save() {
-    setSaving(true); setErr(null);
-    try {
-      const body = { name, daily_limit: daily, steps: toSteps(nodes) };
-      if (existing) await api.patch(`${BASE}/sequences/${existing.id}`, body); else await api.post(`${BASE}/sequences`, body);
-      onDone(true);
-    } catch (e) { setErr(errMsg(e, "Could not save the sequence.")); } finally { setSaving(false); }
-  }
-  const palette: NodeKind[] = ["visit", "follow", "invite", "wait", "message"];
+  const pick = (slot: Slot) => { if (armed) { add(slot, armed); setArmed(null); } };
+  const node = sel ? g.nodes[sel] : null;
+  const set = (patch: Partial<GNode>) => sel && setG((x) => ({ ...x, nodes: { ...x.nodes, [sel]: { ...x.nodes[sel]!, ...patch } } }));
+  const save = async () => {
+    if (Object.keys(problems).length) { setErr({ message: "Fix the steps outlined in red first." }); return; }
+    setBusy(true); setErr(null);
+    const body = { name, graph: g, search_url: search.trim() || null };
+    try { if (existing) await api.patch(`${BASE}/sequences/${existing.id}`, body); else await api.post(`${BASE}/sequences`, body); onDone(true); }
+    catch (e) { const d = (e as { data?: { message?: string; node?: string } })?.data; setErr({ message: d?.message || errMsg(e, "Could not save."), node: d?.node ?? null }); }
+    finally { setBusy(false); }
+  };
+  const hasInvite = Object.values(g.nodes).some((n) => n.kind === "invite");
   return (
-    <div style={{ ...box, background: "var(--ui-surface-2, #f8fafc)" }} data-testid="li-seq-editor">
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end", marginBottom: 12 }}>
-        <label style={{ ...muted, flex: "1 1 260px" }}>Name<input aria-label="Sequence name" style={input} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label style={muted}>People a day (up to 40)<input aria-label="People a day" type="number" min={1} max={40} style={{ ...input, width: 90, display: "block" }} value={daily} onChange={(e) => setDaily(Math.max(1, Math.min(40, Number(e.target.value) || 35)))} /></label>
+    <div style={box} data-testid="li-builder">
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+        <input aria-label="Sequence name" style={{ ...input, maxWidth: 320, fontWeight: 600 }} value={name} onChange={(e) => setName(e.target.value)} />
+        <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+          <button type="button" style={btn} onClick={() => onDone(false)}>Cancel</button>
+          <button type="button" style={primary} disabled={busy} onClick={() => void save()}>Save sequence</button>
+        </span>
       </div>
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(150px, 180px) minmax(260px, 1fr) minmax(260px, 340px)" }}>
-        <aside>
-          <strong style={{ fontSize: 13 }}>Add a step</strong>
-          <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
-            {palette.map((k) => (
-              <button key={k} type="button" draggable onDragStart={() => { const n = node(k, k === "message" || k === "invite" ? { text: "" } : {}); setNodes((all) => [...all, n]); setDrag(n.id); setSel(n.id); }}
-                disabled={k === "invite" && hasInvite} style={{ ...btn, textAlign: "left" }} onClick={() => add(k)}>+ {LABEL[k]}</button>
-            ))}
-          </div>
-          <p style={{ ...muted, marginTop: 8 }}>Click or drag a step into the flow. Drag steps in the flow to reorder.</p>
+      <div style={{ ...box, background: "#f8fafc" }} data-testid="li-who">
+        <strong style={{ fontSize: 13 }}>Who to engage</strong>
+        <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+          <input aria-label="Sales Navigator search URL" placeholder="Paste your Sales Navigator search link (linkedin.com/sales/search/...)" style={{ ...input, flex: "1 1 360px" }} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <button type="button" style={btn} disabled={!search.trim()} onClick={() => window.open(search.trim(), "_blank", "noopener")}>Open search</button>
+        </div>
+        <p style={{ ...muted, margin: "6px 0 0" }}>Open the search, then click <strong>Save to Boreal CRM</strong> in your bookmarks bar on each results page: the 25 people on it go straight into this sequence. You can also add lenders and banks from the CRM from the list of sequences.</p>
+      </div>
+      {err && <p role="alert" style={{ color: "#dc2626", fontSize: 13, margin: "0 0 8px" }}>{err.message}</p>}
+      <div style={{ display: "grid", gridTemplateColumns: "190px 1fr 260px", gap: 12, alignItems: "start" }}>
+        <aside aria-label="Steps you can add">
+          {GROUPS.map(([title, kinds]) => (
+            <div key={title} style={{ marginBottom: 8 }}>
+              <div style={{ ...muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{title}</div>
+              {kinds.map((k) => (
+                <button key={k} type="button" draggable={!(k === "invite" && hasInvite)} disabled={k === "invite" && hasInvite}
+                  onDragStart={(e) => e.dataTransfer.setData("text/li-kind", k)} onClick={() => setArmed(armed === k ? null : k)}
+                  style={{ ...btn, display: "block", width: "100%", textAlign: "left", marginTop: 4, borderLeft: `4px solid ${COLOR[k] ?? "#0a66c2"}`, background: armed === k ? "#e8f1fb" : btn.background }}>
+                  + {LABEL[k]}
+                </button>
+              ))}
+            </div>
+          ))}
+          <p style={muted}>{armed ? `Now click a + in the flow to put "${LABEL[armed]}" there.` : "Drag a step onto a + in the flow, or click it and then a +."}</p>
         </aside>
-        <section onDragOver={(e) => e.preventDefault()} onDrop={() => dropOn(null)} style={{ minHeight: 200 }}>
-          <strong style={{ fontSize: 13 }}>Sequence flow</strong>
-          {!nodes.length && <p style={muted}>Add a step to begin.</p>}
-          <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
-            {nodes.map((n, i) => (
-              <button key={n.id} type="button" draggable data-testid="li-flow-step"
-                onDragStart={() => setDrag(n.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); dropOn(n.id); }}
-                onClick={() => setSel(n.id)}
-                style={{ ...btn, textAlign: "left", padding: "8px 10px", borderColor: sel === n.id ? "#0a66c2" : problems[i] ? "#b91c1c" : "var(--ui-border)", background: n.kind === "wait" ? "transparent" : "var(--ui-surface, #fff)" }}>
-                <span style={{ fontWeight: 600 }}>⋮⋮ {LABEL[n.kind]}</span>
-                {n.kind === "wait" && <span style={muted}> {n.days} day{n.days === 1 ? "" : "s"}</span>}
-                {(n.kind === "invite" || n.kind === "message") && n.text ? <div style={{ ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n.text}</div> : null}
-                {problems[i] && <div style={{ fontSize: 12, color: "#b91c1c" }}>{problems[i]}</div>}
-              </button>
-            ))}
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-            <button type="button" style={primary} disabled={saving || !hasInvite || problems.some(Boolean)} onClick={() => void save()}>{saving ? "Saving..." : "Save sequence"}</button>
-            <button type="button" style={btn} onClick={() => onDone(false)}>Cancel</button>
-          </div>
-          {!hasInvite && <p style={{ ...muted, color: "#b91c1c" }}>Add a Connection invitation step.</p>}
-          {err && <p role="alert" style={{ color: "#b91c1c", fontSize: 12 }}>{err}</p>}
-        </section>
-        <aside>
-          <strong style={{ fontSize: 13 }}>Step settings</strong>
-          {!selected ? <p style={muted}>Select a step.</p> : (
-            <div style={{ display: "grid", gap: 8, marginTop: 6 }}>
-              <div style={{ fontWeight: 600 }}>{LABEL[selected.kind]}</div>
-              <p style={{ ...muted, margin: 0 }}>{HELP[selected.kind]}</p>
-              {selected.kind === "wait" && <label style={muted}>Days<input aria-label="Days" type="number" min={1} max={60} style={input} value={selected.days ?? 1} onChange={(e) => patch(selected.id, { days: Math.max(1, Math.min(60, Number(e.target.value) || 1)) })} /></label>}
-              {(selected.kind === "invite" || selected.kind === "message") && (
+        <div style={{ overflowX: "auto", padding: 4, border: "1px solid var(--ui-border)", borderRadius: 8, minHeight: 300 }} aria-label="The flow">
+          <div style={{ textAlign: "center", ...muted }}>Start</div>
+          <Drop slot={{ parent: null, port: "next" }} onDrop={add} onPick={pick} />
+          <FlowFrom g={g} id={g.start} sel={sel} setSel={setSel} problems={problems} onDrop={add} onPick={pick} depth={0} />
+        </div>
+        <aside aria-label="Step settings" style={{ ...box, marginBottom: 0 }}>
+          {!node ? <p style={muted}>Click a step to change it.</p> : (
+            <div style={{ display: "grid", gap: 8 }}>
+              <strong>{LABEL[node.kind]}</strong>
+              {HELP[node.kind] && <span style={muted}>{HELP[node.kind]}</span>}
+              {node.kind === "wait" && (
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input aria-label="Wait for" type="number" min={1} style={{ ...input, width: 80 }} value={node.value ?? 1} onChange={(e) => set({ value: Math.max(1, Number(e.target.value) || 1) })} />
+                  <select aria-label="Wait unit" style={input} value={node.unit ?? "days"} onChange={(e) => set({ unit: e.target.value as Unit })}>
+                    <option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option>
+                  </select>
+                </div>
+              )}
+              {(node.kind === "if_accepted" || node.kind === "if_replied") && (
+                <label style={{ fontSize: 13 }}>{node.kind === "if_accepted" ? "Go to No if not accepted within" : "Go to No if no reply within"}{" "}
+                  <input aria-label="Days to wait" type="number" min={0} max={60} style={{ ...input, width: 70, display: "inline-block" }} value={node.timeout_days ?? 4} onChange={(e) => set({ timeout_days: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })} /> days
+                </label>
+              )}
+              {(node.kind === "email" || node.kind === "inmail") && <input aria-label="Subject" placeholder="Subject" style={input} value={node.subject ?? ""} onChange={(e) => set({ subject: e.target.value })} />}
+              {hasText(node.kind) && (
                 <>
-                  <textarea aria-label={selected.kind === "invite" ? "Invitation note" : "Message"} rows={selected.kind === "invite" ? 4 : 7} style={{ ...input, fontFamily: "inherit" }} value={selected.text ?? ""} onChange={(e) => patch(selected.id, { text: e.target.value })} />
-                  {selected.kind === "invite" && <div style={{ ...muted, color: (selected.text ?? "").length > 200 ? "#b91c1c" : undefined }}>{(selected.text ?? "").length} / 200 characters</div>}
-                  <div style={muted}>Fills in: {"{first_name}"} {"{company}"} {"{my_name}"}</div>
+                  <textarea aria-label={node.kind === "invite" ? "Invitation note" : node.kind === "task" ? "Task" : "Wording"} rows={node.kind === "invite" ? 4 : 7} style={{ ...input, fontFamily: "inherit" }}
+                    value={node.text ?? ""} onChange={(e) => set({ text: e.target.value })} />
+                  <span style={muted}>{node.kind === "invite" ? `${(node.text ?? "").length} / 200 · ` : ""}{"{first_name} {company} {my_name} fill in by themselves."}</span>
                 </>
               )}
-              <button type="button" style={btn} onClick={() => { setNodes((all) => all.filter((n) => n.id !== selected.id)); setSel(null); }}>Remove step</button>
+              <button type="button" style={btn} onClick={() => { setG((x) => removeNode(x, sel!)); setSel(null); }}>Remove step</button>
             </div>
           )}
         </aside>
@@ -167,6 +290,12 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
   );
 }
 
+const DONE: Record<string, string> = { visit: "Viewed", follow: "Followed", invite: "Invitation sent", message: "Message sent", inmail: "InMail sent", email: "Email sent", task: "Done" };
+const HOWTO: Record<string, string> = {
+  visit: "Opened. Have a look at their profile, then press Enter.", follow: "Opened. Click Follow (under More if you don't see it), then press Enter.",
+  invite: "Copied. On LinkedIn: Connect, Add a note, paste, Send.", message: "Copied. On LinkedIn: Message, paste, Send.",
+  inmail: "Copied. In Sales Navigator: Message, paste the subject and text, Send.", email: "Your email opened with the wording. Check it and Send.", task: "Opened their profile. Do the task, then press Enter.",
+};
 function Runner({ onClose }: { onClose: () => void }) {
   const [s, setS] = useState<Session | null>(null);
   const [i, setI] = useState(0);
@@ -180,10 +309,9 @@ function Runner({ onClose }: { onClose: () => void }) {
   const cur = s?.items[i] ?? null;
   const open = async () => {
     if (!cur) return;
-    const ok = cur.text ? await copyText(cur.text) : true;
+    const ok = cur.text && cur.kind !== "email" ? await copyText(cur.kind === "inmail" && cur.subject ? `${cur.subject}\n\n${cur.text}` : cur.text) : true;
     window.open(cur.open_url, "_blank", "noopener");
-    setNote(cur.kind === "visit" ? "Opened. Have a look at their profile, then press Enter." : cur.kind === "follow" ? "Opened. Click Follow (under More if you don't see it), then press Enter."
-      : ok ? (cur.kind === "invite" ? "Copied. On LinkedIn: Connect, Add a note, paste, Send." : "Copied. On LinkedIn: Message, paste, Send.") : "Opened. Copy the wording below.");
+    setNote(ok ? HOWTO[cur.kind] ?? "Opened." : "Opened. Copy the wording below.");
   };
   const mark = useCallback(async (outcome: "sent" | "skipped" | "not_found" | "replied") => {
     if (!cur || busy) return;
@@ -191,35 +319,37 @@ function Runner({ onClose }: { onClose: () => void }) {
     try {
       await api.post(`${BASE}/session/${cur.enrollment_id}`, url.trim() ? { outcome, linkedin_url: url.trim() } : { outcome });
       setUrl(""); setNote(null);
-      if (i + 1 < (s?.items.length ?? 0)) { setI(i + 1); setS((x) => (x ? { ...x, done_today: x.done_today + (outcome === "sent" ? 1 : 0) } : x)); } else await load();
+      if (i + 1 < (s?.items.length ?? 0)) { setI(i + 1); setS((x) => (x ? { ...x, done_today: x.done_today + (outcome === "sent" ? 1 : 0), invites_today: x.invites_today + (outcome === "sent" && cur.kind === "invite" ? 1 : 0) } : x)); } else await load();
     } catch (e) { setNote(errMsg(e, "Not saved. Try again.")); } finally { setBusy(false); }
   }, [cur, busy, url, i, s, load]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Enter" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); void mark("sent"); } };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [mark]);
+  const openLabel = !cur ? "" : cur.kind === "email" ? "Open email" : cur.kind === "inmail" ? "Open in Sales Navigator and copy" : cur.linkedin_url ? (cur.text && cur.kind !== "task" ? "Open profile and copy" : "Open profile") : (cur.text && cur.kind !== "task" ? "Find on LinkedIn and copy" : "Find on LinkedIn");
   return (
     <div style={{ ...box, borderColor: "#0a66c2" }} data-testid="li-session">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <strong>LinkedIn session</strong>
-        {s && <span style={muted}>{s.done_today} of {s.daily_limit} today · {s.invites_this_week} of {s.weekly_invite_limit} invitations this week</span>}
+        {s && <span style={muted}>{s.done_today} of {s.daily_limit} today · {s.invites_today} of {s.invites_daily_limit} invitations today · {s.invites_this_week} of {s.weekly_invite_limit} this week</span>}
         <button type="button" style={btn} onClick={onClose}>Close</button>
       </div>
       {!s ? <p style={muted}>Loading...</p> : !s.open ? <p style={{ fontSize: 13 }}>Sessions run {s.hours}. Come back then.</p>
-        : !s.sequences ? <p style={{ fontSize: 13 }}>Start a sequence first.</p>
-        : !cur ? <p style={{ fontSize: 13 }}>{s.done_today >= s.daily_limit ? "That's today's limit. Well done." : "Nobody is due right now. Mark accepted invitations below to unlock their messages."}</p> : (
+        : !s.sequences ? <p style={{ fontSize: 13 }}>Start a sequence and join its team first.</p>
+        : !cur ? <p style={{ fontSize: 13 }}>{s.done_today >= s.daily_limit ? "That's today's limit. Well done." : "Nobody is due right now. Tick accepted invitations and replies below to move people on."}</p> : (
         <div style={{ marginTop: 8 }}>
-          <div style={muted}>{cur.sequence} · step {cur.step + 1} of {cur.steps} · {{ visit: "View profile", follow: "Follow", invite: "Connection invitation", message: "Message" }[cur.kind]} · {i + 1} of {s.items.length} loaded</div>
+          <div style={muted}>{cur.sequence} · {LABEL[cur.kind]} · {i + 1} of {s.items.length} loaded</div>
           <div style={{ fontWeight: 700, fontSize: 18, marginTop: 4 }}>{cur.name}</div>
           <div style={muted}>{[cur.job_title, cur.company_name].filter(Boolean).join(" · ")}</div>
+          {cur.subject ? <input aria-label="Subject" readOnly style={{ ...input, marginTop: 8 }} value={cur.subject} /> : null}
           {cur.text ? <textarea aria-label="Wording" readOnly rows={cur.kind === "invite" ? 3 : 5} style={{ ...input, marginTop: 8, fontFamily: "inherit" }} value={cur.text} /> : null}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
-            <button type="button" style={primary} onClick={() => void open()}>{cur.linkedin_url ? (cur.text ? "Open profile and copy" : "Open profile") : (cur.text ? "Find on LinkedIn and copy" : "Find on LinkedIn")}</button>
-            {!cur.linkedin_url && <input aria-label="Profile link" placeholder="Profile link (linkedin.com/in/...)" style={{ ...input, width: 260 }} value={url} onChange={(e) => setUrl(e.target.value)} />}
+            <button type="button" style={primary} onClick={() => void open()}>{openLabel}</button>
+            {!cur.linkedin_url && cur.kind !== "email" && cur.kind !== "inmail" && <input aria-label="Profile link" placeholder="Profile link (linkedin.com/in/...)" style={{ ...input, width: 260 }} value={url} onChange={(e) => setUrl(e.target.value)} />}
           </div>
           {note && <p role="status" style={{ ...muted, margin: "6px 0" }}>{note}</p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-            <button type="button" style={{ ...primary, background: "#15803d", borderColor: "#15803d" }} disabled={busy} onClick={() => void mark("sent")}>{{ visit: "Viewed", follow: "Followed", invite: "Invitation sent", message: "Message sent" }[cur.kind]} (Enter)</button>
+            <button type="button" style={{ ...primary, background: "#15803d", borderColor: "#15803d" }} disabled={busy} onClick={() => void mark("sent")}>{DONE[cur.kind] ?? "Done"} (Enter)</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("replied")}>They replied</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("not_found")}>Not found</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("skipped")}>Skip</button>
@@ -230,23 +360,30 @@ function Runner({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PendingAccepts({ reload }: { reload: number }) {
+function Waiting({ reload }: { reload: number }) {
   const [rows, setRows] = useState<Pending[] | null>(null);
   const load = useCallback(() => { api.get(`${BASE}/pending-accepts`).then((r) => setRows(unwrap<Pending[]>(r) ?? [])).catch(() => setRows([])); }, []);
   useEffect(() => { load(); }, [load, reload]);
   if (!rows?.length) return null;
-  return (
-    <div style={box} data-testid="li-pending">
-      <strong>Waiting to accept ({rows.length})</strong>
-      <p style={{ ...muted, margin: "4px 0 8px" }}>Check My Network &gt; Manage invitations &gt; Sent on LinkedIn, or their profile, and tick the ones that accepted. Their first message then comes up in the session.</p>
-      {rows.slice(0, 50).map((r) => (
+  const acc = rows.filter((r) => r.waiting_for !== "reply"), rep = rows.filter((r) => r.waiting_for === "reply");
+  const list = (title: string, help: string, items: Pending[], label: string, path: (r: Pending) => string, testid: string) => items.length ? (
+    <div style={box} data-testid={testid}>
+      <strong>{title} ({items.length})</strong>
+      <p style={{ ...muted, margin: "4px 0 8px" }}>{help}</p>
+      {items.slice(0, 50).map((r) => (
         <div key={r.enrollment_id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "4px 0", borderTop: "1px solid var(--ui-border)", flexWrap: "wrap" }}>
-          <span style={{ flex: "1 1 200px", fontSize: 13 }}><strong>{r.name}</strong> <span style={muted}>{r.company ?? ""}</span></span>
+          <span style={{ flex: "1 1 200px", fontSize: 13 }}><strong>{r.name}</strong> <span style={muted}>{r.company ?? ""} · {r.sequence}</span></span>
           {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer" style={btn}>Profile</a>}
-          <button type="button" style={primary} onClick={() => { void api.post(`${BASE}/pending-accepts/${r.enrollment_id}`, {}).then(load); }}>Accepted</button>
+          <button type="button" style={primary} onClick={() => { void api.post(path(r), {}).then(load); }}>{label}</button>
         </div>
       ))}
     </div>
+  ) : null;
+  return (
+    <>
+      {list("Waiting to accept", "Check My Network > Manage invitations > Sent on LinkedIn and tick the ones that accepted. Their Yes path starts straight away.", acc, "Accepted", (r) => `${BASE}/pending-accepts/${r.enrollment_id}`, "li-pending")}
+      {list("Waiting for a reply", "Tick the ones who answered on LinkedIn. Their \"If they replied\" takes Yes.", rep, "They replied", (r) => `${BASE}/enrollments/${r.enrollment_id}/replied`, "li-replies")}
+    </>
   );
 }
 
@@ -263,11 +400,12 @@ export function LinkedInSequences() {
     try { const r = unwrap<{ added: number }>(await api.post(`${BASE}/sequences/${s.id}/enroll`, { audience, limit: 500 })); setMsg(`Added ${r.added} ${audience === "no_email" ? "lenders and banks with no email" : "lenders and banks"} to ${s.name}.`); load(); }
     catch (e) { setMsg(errMsg(e, "Could not add people.")); }
   };
+  const team = async (s: Sequence, join: boolean) => { try { await api.post(`${BASE}/sequences/${s.id}/team`, { join }); load(); } catch (e) { setMsg(errMsg(e, "Could not change the team.")); } };
   return (
     <section data-testid="linkedin-sequences">
       <div style={{ ...box, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <strong style={{ fontSize: 15 }}>LinkedIn sequences</strong>
-        <span style={muted}>Invitation, then messages once accepted · up to 40 people a day · Monday to Friday, 9 am to 4 pm</span>
+        <span style={muted}>Each of you: up to 40 steps and 20 invitations a day · Monday to Friday, 9 am to 4 pm</span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
           <button type="button" style={primary} onClick={() => { setRunning(true); setEdit(null); }}>Start session</button>
           <button type="button" style={btn} onClick={() => setEdit("new")}>New sequence</button>
@@ -280,14 +418,16 @@ export function LinkedInSequences() {
         <div style={{ ...box, overflowX: "auto" }}>
           <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
             <thead><tr style={{ textAlign: "left", ...muted }}>
-              <th>Sequence</th><th>Status</th><th>A day</th><th>People</th><th>Invitations sent</th><th>Accepted</th><th>Messages sent</th><th>Replied</th><th>Today</th><th />
+              <th>Sequence</th><th>Status</th><th>Team</th><th>People</th><th>Invitations sent</th><th>Accepted</th><th>Messages sent</th><th>Replied</th><th>Today</th><th />
             </tr></thead>
             <tbody>{list.map((s) => (
               <tr key={s.id} style={{ borderTop: "1px solid var(--ui-border)" }}>
-                <td style={{ padding: "6px 4px", fontWeight: 600 }}>{s.name}<div style={muted}>{s.steps.length} steps</div></td>
+                <td style={{ padding: "6px 4px", fontWeight: 600 }}>{s.name}
+                  <div style={muted}>{Object.keys(s.graph?.nodes ?? {}).length} steps{s.search_url ? <> · <a href={s.search_url} target="_blank" rel="noopener noreferrer">Sales Navigator search</a></> : null}</div>
+                </td>
                 <td>{s.status === "active" ? "Running" : "Paused"}</td>
-                <td>{s.daily_limit}</td>
-                <td>{s.enrolled}</td>
+                <td>{(s.team ?? []).map((t) => t.name ?? "Staff").join(", ") || "-"}</td>
+                <td>{s.enrolled}{s.from_search ? <div style={muted}>{s.from_search} from search</div> : null}</td>
                 <td>{s.invites_sent}</td>
                 <td>{s.accepted} ({s.acceptance_rate}%)</td>
                 <td>{s.messages_sent}</td>
@@ -296,6 +436,8 @@ export function LinkedInSequences() {
                 <td style={{ whiteSpace: "nowrap" }}>
                   <button type="button" style={btn} onClick={() => void setStatus(s, s.status === "active" ? "paused" : "active")}>{s.status === "active" ? "Pause" : "Start"}</button>{" "}
                   <button type="button" style={btn} onClick={() => setEdit(s)}>Edit</button>{" "}
+                  <button type="button" style={btn} onClick={() => void team(s, true)}>Join team</button>{" "}
+                  <button type="button" style={btn} onClick={() => void team(s, false)}>Leave team</button>{" "}
                   <button type="button" style={btn} onClick={() => void addPeople(s, "lenders")}>Add lenders and banks</button>{" "}
                   <button type="button" style={btn} onClick={() => void addPeople(s, "no_email")}>Add no-email only</button>
                 </td>
@@ -304,8 +446,8 @@ export function LinkedInSequences() {
           </table>
         </div>
       )}
-      {list && list.length === 0 && !edit && <p style={{ ...muted, margin: "0 0 12px" }}>No sequences yet. Click New sequence: the wording is filled in for you to change.</p>}
-      <PendingAccepts reload={tick} />
+      {list && list.length === 0 && !edit && <p style={{ ...muted, margin: "0 0 12px" }}>No sequences yet. Click New sequence: the flow and wording are filled in for you to change.</p>}
+      <Waiting reload={tick} />
     </section>
   );
 }

@@ -21,7 +21,7 @@ const tl=after[0]||'';let title=tl;if(company&&tl.includes(company))title=T(tl.r
 const loc=after.slice(1).find(x=>/,/.test(x)&&x.length<80&&!/year|month|About|mutual|Experience/i.test(x))||'';
 seen.add(u);people.push({sales_url:u,name:nm,title,company,location:loc,headline:tl});}
 if(!people.length){alert('No people were found on this page.');return;}
-window.open('ORIGIN/linkedin-capture#'+encodeURIComponent(JSON.stringify({list:people})),'borealcapture','width=760,height=760');return;}
+window.open('ORIGIN/linkedin-capture#'+encodeURIComponent(JSON.stringify({list:people,page:location.href.slice(0,1500)})),'borealcapture','width=760,height=760');return;}
 if(!/linkedin\\.com\\/in\\//.test(location.href)){alert('Open a LinkedIn profile first, then click Save to Boreal CRM.');return;}
 const name=T(document.title.replace(/^\\(\\d+\\)\\s*/,'').split(' | ')[0]);
 const heads=[...document.querySelectorAll('main h1, main h2')];

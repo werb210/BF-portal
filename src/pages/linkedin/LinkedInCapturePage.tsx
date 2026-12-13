@@ -25,7 +25,11 @@ export function readCaptureList(hash: string): Person[] | null {
     return d.list.slice(0, 100).map((p: any) => ({ sales_url: s(p.sales_url), name: s(p.name), title: s(p.title), company: s(p.company), location: s(p.location), headline: s(p.headline) }));
   } catch { return null; }
 }
-type ListResult = { saved: number; added: number; companies_added: number; moved: number; skipped: number; contact_ids: string[] };
+type ListResult = { saved: number; added: number; companies_added: number; moved: number; skipped: number; contact_ids: string[]; enrolled?: number; sequence_id?: string | null };
+/** BF_PORTAL_LI_IF_THEN_v1 - the Sales Navigator page the people came from, so they go into the sequence with that search. */
+export function readCapturePage(hash: string): string | null {
+  try { const d = JSON.parse(decodeURIComponent(hash.replace(/^#/, ""))); return typeof d?.page === "string" ? d.page.slice(0, 1500) : null; } catch { return null; }
+}
 
 function ListCapture({ people }: { people: Person[] }): JSX.Element {
   const [res, setRes] = useState<ListResult | null>(null);
@@ -33,11 +37,13 @@ function ListCapture({ people }: { people: Person[] }): JSX.Element {
   const [seqs, setSeqs] = useState<Array<{ id: string; name: string }>>([]);
   const [seq, setSeq] = useState("");
   const [enrolled, setEnrolled] = useState<string | null>(null);
+  const [auto, setAuto] = useState<number | null>(null);
   const once = useRef(false);
   useEffect(() => {
     if (once.current) return; once.current = true;
-    api.post<any>("/api/v1/bi/linkedin-connect/capture-list", { people })
-      .then((r: any) => setRes((r?.data?.data ?? r?.data ?? r) as ListResult))
+    const page = readCapturePage(window.location.hash);
+    api.post<any>("/api/v1/bi/linkedin-connect/capture-list", page ? { people, page_url: page } : { people })
+      .then((r: any) => { const d = (r?.data?.data ?? r?.data ?? r) as ListResult; setRes(d); if (d?.sequence_id) setAuto(d.enrolled ?? 0); })
       .catch((e: any) => setErr(e?.details?.message || e?.message || "Could not save."));
     Promise.resolve(api.get<any>("/api/v1/bi/linkedin-connect/sequences")).then((r: any) => { const l = r?.data?.data ?? r?.data ?? r; if (Array.isArray(l)) { setSeqs(l); if (l[0]) setSeq(l[0].id); } }).catch(() => undefined);
   }, [people]);
@@ -57,7 +63,8 @@ function ListCapture({ people }: { people: Person[] }): JSX.Element {
       {res && (
         <div role="status" style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: 8, padding: 10, marginBottom: 12 }}>
           Saved {res.saved}: {res.added} new contacts, {res.companies_added} new companies{res.moved ? `, ${res.moved} job moves noted` : ""}{res.skipped ? `. ${res.skipped} could not be read and were skipped` : ""}.
-          {seqs.length > 0 && res.contact_ids.length > 0 && (
+          {auto !== null && <div style={{ marginTop: 6 }} data-testid="auto-enrolled">Added {auto} to {seqs.find((x) => x.id === res.sequence_id)?.name ?? "the sequence for this search"}{auto < res.contact_ids.length ? " (the rest were already in a sequence or already invited)" : ""}.</div>}
+          {auto === null && seqs.length > 0 && res.contact_ids.length > 0 && (
             <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <select aria-label="Sequence" value={seq} onChange={(e) => setSeq(e.target.value)} style={box as any}>{seqs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <button type="button" onClick={() => void addToSequence()} style={{ padding: "6px 12px", borderRadius: 6, background: "#2563eb", color: "#fff", border: 0, whiteSpace: "nowrap" }}>Add them to this LinkedIn sequence</button>
