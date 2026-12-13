@@ -3,6 +3,7 @@
 // (expandable body + read status) and calls (audio playback + transcript),
 // newest-first. Replaces the old stacked ActivityTimeline + bottom
 // ContactEmailFeed/ContactCallFeed sections.
+import { cancelScheduledEmail } from "./ScheduledEmails"; // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { crmApi, type Scope, type TimelineItem } from "@/api/crm";
 import { api } from "@/api";
@@ -24,6 +25,10 @@ type EmailRow = {
   // BF_PORTAL_EMAIL_OPEN_DETAIL_v1
   open_count?: number | null;
   opens?: Array<{ opened_at: string }> | null;
+  // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1 - a scheduled email still waiting to go out.
+  scheduled_email_id?: string | null;
+  scheduled_for?: string | null;
+  schedule_status?: string | null;
 };
 
 type CallRow = {
@@ -85,6 +90,7 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
   const [err, setErr] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   // BF_PORTAL_v789_HOOK_DEPS - depend on the scope's fields, not the object (callers pass a new one each render).
   const { kind: scopeKind, id: scopeId } = scope;
@@ -105,7 +111,7 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [contactId, scopeKind, scopeId, refreshKey]);
+  }, [contactId, scopeKind, scopeId, refreshKey, reload]);
 
   const entries = useMemo<Entry[]>(() => {
     const out: Entry[] = [];
@@ -196,7 +202,7 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
             )}
 
             {entry.kind === "email" && (
-              <EmailCard email={entry.email} isOpen={isOpen} onToggle={() => setOpenId(isOpen ? null : key)} />
+              <EmailCard email={entry.email} isOpen={isOpen} onToggle={() => setOpenId(isOpen ? null : key)} onChanged={() => setReload((n) => n + 1)} />
             )}
 
             {entry.kind === "call" && (
@@ -209,7 +215,27 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
   );
 }
 
-function EmailCard({ email, isOpen, onToggle }: { email: EmailRow; isOpen: boolean; onToggle: () => void }) {
+function EmailCard({ email, isOpen, onToggle, onChanged }: { email: EmailRow; isOpen: boolean; onToggle: () => void; onChanged?: () => void }) {
+  const waiting = email.schedule_status === "pending" || email.schedule_status === "sending";
+  const failed = email.schedule_status === "failed";
+  const at = email.scheduled_for ? new Date(email.scheduled_for).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const cancel = async () => {
+    if (!email.scheduled_email_id || !window.confirm(`Cancel "${email.subject || "(no subject)"}"? It will not be sent.`)) return;
+    try { await cancelScheduledEmail(email.scheduled_email_id); onChanged?.(); } catch { window.alert("Could not cancel it. It may already be going out."); }
+  };
+  if (waiting || failed) {
+    return (
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline", flexWrap: "wrap" }} data-testid="email-scheduled">
+        <span style={{ fontWeight: 600, color: "var(--ui-text)", fontSize: 14 }}>{email.subject || "(no subject)"}</span>
+        <span style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: failed ? "var(--ui-text-danger, #b91c1c)" : "var(--ui-text-muted)" }}>
+          {failed ? "Not sent (scheduled send failed)" : `Scheduled for ${at}`}
+          {email.schedule_status === "pending" && email.scheduled_email_id && (
+            <button type="button" onClick={() => void cancel()} style={{ border: "1px solid var(--ui-border)", borderRadius: 6, padding: "2px 8px", background: "transparent", color: "var(--ui-text)", cursor: "pointer", fontSize: 12 }}>Cancel</button>
+          )}
+        </span>
+      </div>
+    );
+  }
   return (
     <div>
       <button
