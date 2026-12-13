@@ -15,9 +15,75 @@ export function readCaptureHash(hash: string): Fields | null {
   } catch { return null; }
 }
 
+// BF_PORTAL_SALESNAV_CAPTURE_v1 (Todd 2026-12-13) - a Sales Navigator results page: the people on it, all saved at once.
+type Person = { sales_url: string; name: string; title: string; company: string; location: string; headline: string };
+export function readCaptureList(hash: string): Person[] | null {
+  try {
+    const d = JSON.parse(decodeURIComponent(hash.replace(/^#/, "")));
+    if (!Array.isArray(d?.list)) return null;
+    const s = (v: unknown) => String(v ?? "").slice(0, 300);
+    return d.list.slice(0, 100).map((p: any) => ({ sales_url: s(p.sales_url), name: s(p.name), title: s(p.title), company: s(p.company), location: s(p.location), headline: s(p.headline) }));
+  } catch { return null; }
+}
+type ListResult = { saved: number; added: number; companies_added: number; moved: number; skipped: number; contact_ids: string[] };
+
+function ListCapture({ people }: { people: Person[] }): JSX.Element {
+  const [res, setRes] = useState<ListResult | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [seqs, setSeqs] = useState<Array<{ id: string; name: string }>>([]);
+  const [seq, setSeq] = useState("");
+  const [enrolled, setEnrolled] = useState<string | null>(null);
+  const once = useRef(false);
+  useEffect(() => {
+    if (once.current) return; once.current = true;
+    api.post<any>("/api/v1/bi/linkedin-connect/capture-list", { people })
+      .then((r: any) => setRes((r?.data?.data ?? r?.data ?? r) as ListResult))
+      .catch((e: any) => setErr(e?.details?.message || e?.message || "Could not save."));
+    Promise.resolve(api.get<any>("/api/v1/bi/linkedin-connect/sequences")).then((r: any) => { const l = r?.data?.data ?? r?.data ?? r; if (Array.isArray(l)) { setSeqs(l); if (l[0]) setSeq(l[0].id); } }).catch(() => undefined);
+  }, [people]);
+  async function addToSequence() {
+    if (!res || !seq) return;
+    try {
+      const r: any = await api.post<any>(`/api/v1/bi/linkedin-connect/sequences/${seq}/enroll`, { contact_ids: res.contact_ids, limit: res.contact_ids.length });
+      const n = (r?.data?.data ?? r?.data ?? r)?.added ?? 0;
+      setEnrolled(`Added ${n} to ${seqs.find((x) => x.id === seq)?.name ?? "the sequence"}${n < res.contact_ids.length ? " (the rest were already in a sequence or already invited)" : ""}.`);
+    } catch (e: any) { setEnrolled(e?.details?.message || e?.message || "Could not add them."); }
+  }
+  return (
+    <div style={{ padding: 16, fontSize: 14 }} data-testid="linkedin-capture-list">
+      <h1 style={{ fontSize: 18, margin: "0 0 8px" }}>Save to Boreal CRM: {people.length} people from Sales Navigator</h1>
+      {!res && !err && <div role="status">Saving…</div>}
+      {err && <div role="alert" style={{ color: "#b91c1c" }}>{err}</div>}
+      {res && (
+        <div role="status" style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: 8, padding: 10, marginBottom: 12 }}>
+          Saved {res.saved}: {res.added} new contacts, {res.companies_added} new companies{res.moved ? `, ${res.moved} job moves noted` : ""}{res.skipped ? `. ${res.skipped} could not be read and were skipped` : ""}.
+          {seqs.length > 0 && res.contact_ids.length > 0 && (
+            <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <select aria-label="Sequence" value={seq} onChange={(e) => setSeq(e.target.value)} style={box as any}>{seqs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              <button type="button" onClick={() => void addToSequence()} style={{ padding: "6px 12px", borderRadius: 6, background: "#2563eb", color: "#fff", border: 0, whiteSpace: "nowrap" }}>Add them to this LinkedIn sequence</button>
+            </div>
+          )}
+          {enrolled && <div style={{ marginTop: 6 }}>{enrolled}</div>}
+        </div>
+      )}
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+        <thead><tr style={{ textAlign: "left" }}><th>Name</th><th>Title</th><th>Company</th><th>Location</th></tr></thead>
+        <tbody>{people.map((p, i) => <tr key={i} style={{ borderTop: "1px solid #e5e7eb" }}><td>{p.name}</td><td>{p.title}</td><td>{p.company}</td><td>{p.location}</td></tr>)}</tbody>
+      </table>
+      <p style={{ fontSize: 12, color: "#666" }}>Sales Navigator does not show email addresses, so these are saved without one. Go to the next results page and click the bookmark again for more.</p>
+      <button type="button" onClick={() => window.close()} style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid #ccc", background: "transparent" }}>Close</button>
+    </div>
+  );
+}
+
 const box: React.CSSProperties = { width: "100%", padding: "6px 8px", border: "1px solid var(--ui-border, #ccc)", borderRadius: 6, fontSize: 14 };
 
 export default function LinkedInCapturePage(): JSX.Element {
+  const [list] = useState<Person[] | null>(() => readCaptureList(window.location.hash));
+  return list ? <ListCapture people={list} /> : <ProfileCapture />;
+}
+
+function ProfileCapture(): JSX.Element {
   const [f, setF] = useState<Fields | null>(() => readCaptureHash(window.location.hash));
   const [result, setResult] = useState<Result | null>(null);
   const [err, setErr] = useState<string | null>(null);
