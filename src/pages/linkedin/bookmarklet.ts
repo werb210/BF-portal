@@ -13,13 +13,14 @@ const sc=document.querySelector('#search-results-container')||document.scrolling
 for(let i=0;i<10;i++){sc.scrollTop+=sc.clientHeight||800;await new Promise(r=>setTimeout(r,350));}
 const seen=new Set(),people=[];
 for(const a of document.querySelectorAll('a[href*="/sales/lead/"]')){
-const nm=T((a.innerText||'').replace(/\\s*·?\\s*(1st|2nd|3rd\\+?)\\s*$/,''));const u=a.href.split('?')[0];
-if(!nm||nm.length>80||seen.has(u))continue;
-const li=a.closest('li')||a.parentElement;const co=li.querySelector('a[href*="/sales/company/"]');const company=co?T(co.innerText):'';
-const L=li.innerText.split('\\n').map(T).filter(Boolean);const after=L.slice(Math.max(0,L.indexOf(nm))+1).filter(x=>!/^·?\\s*(1st|2nd|3rd\\+?)$/.test(x)&&x!=='·');
-const tl=after[0]||'';let title=tl;if(company&&tl.includes(company))title=T(tl.replace(company,'').replace(/[·\\s]+$/,''));
-const loc=after.slice(1).find(x=>/,/.test(x)&&x.length<80&&!/year|month|About|mutual|Experience/i.test(x))||'';
-seen.add(u);people.push({sales_url:u,name:nm,title,company,location:loc,headline:tl});}
+const u=a.href.split('?')[0];if(seen.has(u))continue;
+const li=a.closest('li')||a.parentElement;const Q=k=>{const e=li.querySelector('[data-anonymize="'+k+'"]');return e?T(e.innerText):'';};
+const clean=x=>T(x.replace(/\\s+(is online|is offline|was last active.*|is reachable.*)$/i,'').replace(/\\s*·?\\s*(1st|2nd|3rd\\+?)\\s*$/,''));
+let nm=clean(Q('person-name')||a.innerText||'');if(!nm||nm.length>80)continue;
+let title=Q('title'),company=Q('company-name'),loc=Q('location');
+if(!company){const co=li.querySelector('a[href*="/sales/company/"]');company=co?T(co.innerText):'';}
+if(!title){const L=li.innerText.split('\\n').map(T).filter(x=>x&&!/degree connection|^·|premium member|^(Message|Save|About:)$/i.test(x));const i=L.findIndex(x=>x.includes(nm));const tl=L[i+1]||'';title=company&&tl.includes(company)?T(tl.replace(company,'')):tl;}
+seen.add(u);people.push({sales_url:u,name:nm,title,company,location:loc,headline:[title,company].filter(Boolean).join(' at ')});}
 if(!people.length){alert('No people were found on this page.');return;}
 window.open('ORIGIN/linkedin-capture#'+encodeURIComponent(JSON.stringify({list:people,page:location.href.slice(0,1500)})),'borealcapture','width=760,height=760');return;}
 if(!/linkedin\\.com\\/in\\//.test(location.href)){alert('Open a LinkedIn profile first, then click Save to Boreal CRM.');return;}
