@@ -51,13 +51,27 @@ describe("LinkedIn sequences", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accepted" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/pending-accepts/e9", {}));
   });
-  it("a new sequence starts with the wording filled in and saves it", async () => {
+  it("the drag-and-drop builder starts with view profile, invitation and two messages, and saves waits as days", async () => {
     get.mockImplementation(async (path: string) => (path.endsWith("/sequences") ? { ok: true, data: [] } : { ok: true, data: [] }));
     render(<LinkedInSequences />);
     fireEvent.click(await screen.findByText("New sequence"));
+    const flow = screen.getAllByTestId("li-flow-step").map((b) => b.textContent ?? "");
+    expect(flow[0]).toContain("View profile");
+    expect(flow.some((t) => t.includes("Connection invitation"))).toBe(true);
+    fireEvent.click(screen.getAllByTestId("li-flow-step").find((b) => (b.textContent ?? "").includes("Connection invitation"))!);
     expect((screen.getByLabelText("Invitation note") as HTMLTextAreaElement).value).toContain("{first_name}");
+    expect((screen.getByText("+ Connection invitation") as HTMLButtonElement).disabled).toBe(true); // one per sequence
     fireEvent.click(screen.getByText("Save sequence"));
     await waitFor(() => expect(post.mock.calls[0]![0]).toBe("/api/v1/bi/linkedin-connect/sequences"));
-    expect(post.mock.calls[0]![1].steps).toHaveLength(3);
+    expect(post.mock.calls[0]![1].steps.map((x: any) => [x.kind, x.after_days])).toEqual([["visit", 0], ["invite", 1], ["message", 1], ["message", 5]]);
+  });
+
+  it("a message placed before the invitation is flagged and saving is blocked", async () => {
+    get.mockImplementation(async (path: string) => (path.endsWith("/sequences") ? { ok: true, data: [] } : { ok: true, data: [] }));
+    render(<LinkedInSequences />);
+    fireEvent.click(await screen.findByText("New sequence"));
+    const { problemsOf } = await import("../LinkedInSequences");
+    expect(problemsOf([{ id: "a", kind: "message", text: "Hi" }, { id: "b", kind: "invite", text: "x" }])[0]).toBe("Messages go after the invitation");
+    expect(problemsOf([{ id: "b", kind: "invite", text: "x" }, { id: "a", kind: "visit" }])[1]).toBe("Goes before the invitation");
   });
 });
