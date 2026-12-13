@@ -16,57 +16,153 @@ const muted: CSSProperties = { fontSize: 12, color: "var(--ui-text-muted)" };
 const errMsg = (e: unknown, f: string) => { const d = e as { data?: { message?: string }; message?: string }; return d?.data?.message || d?.message || f; };
 async function copyText(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
 
-type Step = { kind: "invite" | "message"; after_days: number; text: string };
+type Step = { kind: "visit" | "follow" | "invite" | "message"; after_days: number; text: string };
 type Sequence = { id: string; name: string; status: string; daily_limit: number; steps: Step[]; enrolled: number; active: number; replied: number; finished: number; accepted: number; invites_sent: number; messages_sent: number; today: number; acceptance_rate: number };
-type Item = { enrollment_id: string; contact_id: string; sequence: string; step: number; steps: number; kind: "invite" | "message"; name: string; company_name: string | null; job_title: string | null; linkedin_url: string | null; open_url: string; text: string };
+type Item = { enrollment_id: string; contact_id: string; sequence: string; step: number; steps: number; kind: "visit" | "follow" | "invite" | "message"; name: string; company_name: string | null; job_title: string | null; linkedin_url: string | null; open_url: string; text: string };
 type Session = { open: boolean; hours: string; done_today: number; daily_limit: number; invites_this_week: number; weekly_invite_limit: number; sequences: number; items: Item[] };
 type Pending = { enrollment_id: string; name: string; company: string | null; linkedin_url: string | null; invited_at: string | null; sequence: string };
 
-export const DEFAULT_STEPS: Step[] = [
-  { kind: "invite", after_days: 0, text: "Hi {first_name}, I work with lenders on Personal Guarantee Insurance for their business borrowers. Happy to connect. {my_name}, Boreal Risk Management" },
-  { kind: "message", after_days: 1, text: "Thanks for connecting, {first_name}. Personal Guarantee Insurance lets a business owner cap what they could lose if a guarantee is called, which can help a guaranteed loan close. Would a short call be useful for {company}?" },
-  { kind: "message", after_days: 5, text: "Hi {first_name}, following up in case this is useful for {company}'s borrowers. Happy to send PGicover's one-page summary." },
+// BF_PORTAL_LI_SEQUENCE_BUILDER_v1 (Todd 2026-12-13) - a drag-and-drop builder like the Boreal Financial sequence canvas:
+// palette on the left, the flow in the middle (drag to reorder), the step settings on the right.
+type NodeKind = "visit" | "follow" | "invite" | "wait" | "message";
+type Node = { id: string; kind: NodeKind; days?: number; text?: string };
+const LABEL: Record<NodeKind, string> = { visit: "View profile", follow: "Follow", invite: "Connection invitation", wait: "Wait", message: "Message" };
+const HELP: Record<NodeKind, string> = {
+  visit: "Opens their profile so LinkedIn shows them you looked. Before the invitation.",
+  follow: "You click Follow on their profile. Before the invitation.",
+  invite: "Connect, Add a note, paste. One per sequence. 200 characters at most.",
+  wait: "Days to wait before the next step. After the invitation, messages wait until they accept.",
+  message: "Sent once they have accepted. Message, paste, Send.",
+};
+let seq = 0;
+const node = (kind: NodeKind, extra: Partial<Node> = {}): Node => ({ id: `${kind}-${Date.now()}-${seq++}`, kind, ...(kind === "wait" ? { days: 1 } : {}), ...extra });
+export const DEFAULT_NODES = (): Node[] => [
+  node("visit"),
+  node("wait", { days: 1 }),
+  node("invite", { text: "Hi {first_name}, I work with lenders on Personal Guarantee Insurance for their business borrowers. Happy to connect. {my_name}, Boreal Risk Management" }),
+  node("wait", { days: 1 }),
+  node("message", { text: "Thanks for connecting, {first_name}. Personal Guarantee Insurance lets a business owner cap what they could lose if a guarantee is called, which can help a guaranteed loan close. Would a short call be useful for {company}?" }),
+  node("wait", { days: 5 }),
+  node("message", { text: "Hi {first_name}, following up in case this is useful for {company}'s borrowers. Happy to send PGicover's one-page summary." }),
 ];
+/** The flow -> the server's steps: a Wait adds its days to the next step. */
+export function toSteps(nodes: Node[]): Step[] {
+  const out: Step[] = []; let days = 0;
+  for (const n of nodes) {
+    if (n.kind === "wait") { days += Math.max(0, Number(n.days) || 0); continue; }
+    out.push({ kind: n.kind as Step["kind"], after_days: days, text: n.text ?? "" }); days = 0;
+  }
+  return out;
+}
+export function fromSteps(steps: Step[]): Node[] {
+  const out: Node[] = [];
+  steps.forEach((s, i) => { if (s.after_days > 0) out.push(node("wait", { days: s.after_days })); out.push(node((s.kind as NodeKind) ?? (i === 0 ? "invite" : "message"), { text: s.text })); });
+  return out;
+}
+export function problemsOf(nodes: Array<{ id: string; kind: NodeKind; days?: number; text?: string }>): Array<string | null> {
+  const inv = nodes.findIndex((n) => n.kind === "invite");
+  return nodes.map((n, i) => {
+    if (n.kind === "invite" && nodes.filter((x) => x.kind === "invite").length > 1) return "Only one invitation per sequence";
+    if (n.kind === "invite" && (n.text ?? "").length > 200) return "Over 200 characters";
+    if (n.kind === "message" && (inv < 0 || i < inv)) return "Messages go after the invitation";
+    if (n.kind === "message" && !(n.text ?? "").trim()) return "Write the message";
+    if ((n.kind === "visit" || n.kind === "follow") && inv >= 0 && i > inv) return "Goes before the invitation";
+    if (n.kind === "wait" && !(Number(n.days) > 0)) return "Set the days";
+    return null;
+  });
+}
 
-function Editor({ seq, onDone }: { seq: Sequence | null; onDone: (saved: boolean) => void }) {
-  const [name, setName] = useState(seq?.name ?? "PGI lenders and banks");
-  const [daily, setDaily] = useState(seq?.daily_limit ?? 35);
-  const [steps, setSteps] = useState<Step[]>(seq?.steps?.length ? seq.steps : DEFAULT_STEPS);
+function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (saved: boolean) => void }) {
+  const [name, setName] = useState(existing?.name ?? "PGI lenders and banks");
+  const [daily, setDaily] = useState(existing?.daily_limit ?? 35);
+  const [nodes, setNodes] = useState<Node[]>(() => (existing?.steps?.length ? fromSteps(existing.steps) : DEFAULT_NODES()));
+  const [sel, setSel] = useState<string | null>(null);
+  const [drag, setDrag] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const set = (i: number, p: Partial<Step>) => setSteps((s) => s.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const problems = problemsOf(nodes);
+  const hasInvite = nodes.some((n) => n.kind === "invite");
+  const selected = nodes.find((n) => n.id === sel) ?? null;
+  const patch = (id: string, p: Partial<Node>) => setNodes((all) => all.map((n) => (n.id === id ? { ...n, ...p } : n)));
+  const add = (kind: NodeKind) => { const n = node(kind, kind === "message" ? { text: "" } : kind === "invite" ? { text: "" } : {}); setNodes((all) => [...all, n]); setSel(n.id); };
+  const dropOn = (target: string | null) => {
+    if (!drag) return;
+    setNodes((all) => {
+      const moving = all.find((n) => n.id === drag); if (!moving) return all;
+      const rest = all.filter((n) => n.id !== drag);
+      const at = target ? rest.findIndex((n) => n.id === target) : rest.length;
+      const next = [...rest]; next.splice(at < 0 ? next.length : at, 0, moving); return next;
+    });
+    setDrag(null);
+  };
   async function save() {
     setSaving(true); setErr(null);
     try {
-      const body = { name, daily_limit: daily, steps };
-      if (seq) await api.patch(`${BASE}/sequences/${seq.id}`, body); else await api.post(`${BASE}/sequences`, body);
+      const body = { name, daily_limit: daily, steps: toSteps(nodes) };
+      if (existing) await api.patch(`${BASE}/sequences/${existing.id}`, body); else await api.post(`${BASE}/sequences`, body);
       onDone(true);
     } catch (e) { setErr(errMsg(e, "Could not save the sequence.")); } finally { setSaving(false); }
   }
+  const palette: NodeKind[] = ["visit", "follow", "invite", "wait", "message"];
   return (
     <div style={{ ...box, background: "var(--ui-surface-2, #f8fafc)" }} data-testid="li-seq-editor">
-      <label style={muted}>Name<input aria-label="Sequence name" style={input} value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label style={{ ...muted, display: "block", marginTop: 8 }}>People a day (up to 40)
-        <input aria-label="People a day" type="number" min={1} max={40} style={{ ...input, width: 90, marginLeft: 8 }} value={daily} onChange={(e) => setDaily(Math.max(1, Math.min(40, Number(e.target.value) || 35)))} />
-      </label>
-      <p style={{ ...muted, margin: "8px 0" }}>Use {"{first_name}"}, {"{company}"} and {"{my_name}"}. Messages go only after the invitation is accepted, the number of days after the step before.</p>
-      {steps.map((s, i) => (
-        <div key={i} style={{ borderTop: "1px solid var(--ui-border)", padding: "8px 0" }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 600 }}>
-            {i === 0 ? "1. Connection invitation (note)" : `${i + 1}. Message`}
-            {i > 0 && <label style={{ ...muted, fontWeight: 400 }}><input aria-label={`Days after step ${i}`} type="number" min={0} max={60} style={{ ...input, width: 60, margin: "0 4px" }} value={s.after_days} onChange={(e) => set(i, { after_days: Math.max(0, Number(e.target.value) || 0) })} />days after</label>}
-            {i > 0 && <button type="button" style={{ ...btn, marginLeft: "auto" }} onClick={() => setSteps((x) => x.filter((_, j) => j !== i))}>Remove</button>}
-          </div>
-          <textarea aria-label={i === 0 ? "Invitation note" : `Message ${i}`} rows={i === 0 ? 3 : 4} style={{ ...input, marginTop: 4, fontFamily: "inherit" }} value={s.text} onChange={(e) => set(i, { text: e.target.value })} />
-          {i === 0 && <div style={{ ...muted, color: s.text.length > 200 ? "#b91c1c" : undefined }}>{s.text.length} / 200 characters</div>}
-        </div>
-      ))}
-      <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-        {steps.length < 10 && <button type="button" style={btn} onClick={() => setSteps((s) => [...s, { kind: "message", after_days: 3, text: "" }])}>Add a message step</button>}
-        <button type="button" style={primary} disabled={saving} onClick={() => void save()}>{saving ? "Saving..." : "Save sequence"}</button>
-        <button type="button" style={btn} onClick={() => onDone(false)}>Cancel</button>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end", marginBottom: 12 }}>
+        <label style={{ ...muted, flex: "1 1 260px" }}>Name<input aria-label="Sequence name" style={input} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label style={muted}>People a day (up to 40)<input aria-label="People a day" type="number" min={1} max={40} style={{ ...input, width: 90, display: "block" }} value={daily} onChange={(e) => setDaily(Math.max(1, Math.min(40, Number(e.target.value) || 35)))} /></label>
       </div>
-      {err && <p role="alert" style={{ color: "#b91c1c", fontSize: 12 }}>{err}</p>}
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(150px, 180px) minmax(260px, 1fr) minmax(260px, 340px)" }}>
+        <aside>
+          <strong style={{ fontSize: 13 }}>Add a step</strong>
+          <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+            {palette.map((k) => (
+              <button key={k} type="button" draggable onDragStart={() => { const n = node(k, k === "message" || k === "invite" ? { text: "" } : {}); setNodes((all) => [...all, n]); setDrag(n.id); setSel(n.id); }}
+                disabled={k === "invite" && hasInvite} style={{ ...btn, textAlign: "left" }} onClick={() => add(k)}>+ {LABEL[k]}</button>
+            ))}
+          </div>
+          <p style={{ ...muted, marginTop: 8 }}>Click or drag a step into the flow. Drag steps in the flow to reorder.</p>
+        </aside>
+        <section onDragOver={(e) => e.preventDefault()} onDrop={() => dropOn(null)} style={{ minHeight: 200 }}>
+          <strong style={{ fontSize: 13 }}>Sequence flow</strong>
+          {!nodes.length && <p style={muted}>Add a step to begin.</p>}
+          <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+            {nodes.map((n, i) => (
+              <button key={n.id} type="button" draggable data-testid="li-flow-step"
+                onDragStart={() => setDrag(n.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); dropOn(n.id); }}
+                onClick={() => setSel(n.id)}
+                style={{ ...btn, textAlign: "left", padding: "8px 10px", borderColor: sel === n.id ? "#0a66c2" : problems[i] ? "#b91c1c" : "var(--ui-border)", background: n.kind === "wait" ? "transparent" : "var(--ui-surface, #fff)" }}>
+                <span style={{ fontWeight: 600 }}>⋮⋮ {LABEL[n.kind]}</span>
+                {n.kind === "wait" && <span style={muted}> {n.days} day{n.days === 1 ? "" : "s"}</span>}
+                {(n.kind === "invite" || n.kind === "message") && n.text ? <div style={{ ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n.text}</div> : null}
+                {problems[i] && <div style={{ fontSize: 12, color: "#b91c1c" }}>{problems[i]}</div>}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <button type="button" style={primary} disabled={saving || !hasInvite || problems.some(Boolean)} onClick={() => void save()}>{saving ? "Saving..." : "Save sequence"}</button>
+            <button type="button" style={btn} onClick={() => onDone(false)}>Cancel</button>
+          </div>
+          {!hasInvite && <p style={{ ...muted, color: "#b91c1c" }}>Add a Connection invitation step.</p>}
+          {err && <p role="alert" style={{ color: "#b91c1c", fontSize: 12 }}>{err}</p>}
+        </section>
+        <aside>
+          <strong style={{ fontSize: 13 }}>Step settings</strong>
+          {!selected ? <p style={muted}>Select a step.</p> : (
+            <div style={{ display: "grid", gap: 8, marginTop: 6 }}>
+              <div style={{ fontWeight: 600 }}>{LABEL[selected.kind]}</div>
+              <p style={{ ...muted, margin: 0 }}>{HELP[selected.kind]}</p>
+              {selected.kind === "wait" && <label style={muted}>Days<input aria-label="Days" type="number" min={1} max={60} style={input} value={selected.days ?? 1} onChange={(e) => patch(selected.id, { days: Math.max(1, Math.min(60, Number(e.target.value) || 1)) })} /></label>}
+              {(selected.kind === "invite" || selected.kind === "message") && (
+                <>
+                  <textarea aria-label={selected.kind === "invite" ? "Invitation note" : "Message"} rows={selected.kind === "invite" ? 4 : 7} style={{ ...input, fontFamily: "inherit" }} value={selected.text ?? ""} onChange={(e) => patch(selected.id, { text: e.target.value })} />
+                  {selected.kind === "invite" && <div style={{ ...muted, color: (selected.text ?? "").length > 200 ? "#b91c1c" : undefined }}>{(selected.text ?? "").length} / 200 characters</div>}
+                  <div style={muted}>Fills in: {"{first_name}"} {"{company}"} {"{my_name}"}</div>
+                </>
+              )}
+              <button type="button" style={btn} onClick={() => { setNodes((all) => all.filter((n) => n.id !== selected.id)); setSel(null); }}>Remove step</button>
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }
@@ -82,7 +178,13 @@ function Runner({ onClose }: { onClose: () => void }) {
   }, []);
   useEffect(() => { void load(); }, [load]);
   const cur = s?.items[i] ?? null;
-  const open = async () => { if (!cur) return; const ok = await copyText(cur.text); window.open(cur.open_url, "_blank", "noopener"); setNote(ok ? (cur.kind === "invite" ? "Copied. On LinkedIn: Connect, Add a note, paste, Send." : "Copied. On LinkedIn: Message, paste, Send.") : "Opened. Copy the wording below."); };
+  const open = async () => {
+    if (!cur) return;
+    const ok = cur.text ? await copyText(cur.text) : true;
+    window.open(cur.open_url, "_blank", "noopener");
+    setNote(cur.kind === "visit" ? "Opened. Have a look at their profile, then press Enter." : cur.kind === "follow" ? "Opened. Click Follow (under More if you don't see it), then press Enter."
+      : ok ? (cur.kind === "invite" ? "Copied. On LinkedIn: Connect, Add a note, paste, Send." : "Copied. On LinkedIn: Message, paste, Send.") : "Opened. Copy the wording below.");
+  };
   const mark = useCallback(async (outcome: "sent" | "skipped" | "not_found" | "replied") => {
     if (!cur || busy) return;
     setBusy(true);
@@ -107,17 +209,17 @@ function Runner({ onClose }: { onClose: () => void }) {
         : !s.sequences ? <p style={{ fontSize: 13 }}>Start a sequence first.</p>
         : !cur ? <p style={{ fontSize: 13 }}>{s.done_today >= s.daily_limit ? "That's today's limit. Well done." : "Nobody is due right now. Mark accepted invitations below to unlock their messages."}</p> : (
         <div style={{ marginTop: 8 }}>
-          <div style={muted}>{cur.sequence} · step {cur.step + 1} of {cur.steps} · {cur.kind === "invite" ? "Connection invitation" : "Message"} · {i + 1} of {s.items.length} loaded</div>
+          <div style={muted}>{cur.sequence} · step {cur.step + 1} of {cur.steps} · {{ visit: "View profile", follow: "Follow", invite: "Connection invitation", message: "Message" }[cur.kind]} · {i + 1} of {s.items.length} loaded</div>
           <div style={{ fontWeight: 700, fontSize: 18, marginTop: 4 }}>{cur.name}</div>
           <div style={muted}>{[cur.job_title, cur.company_name].filter(Boolean).join(" · ")}</div>
-          <textarea aria-label="Wording" readOnly rows={cur.kind === "invite" ? 3 : 5} style={{ ...input, marginTop: 8, fontFamily: "inherit" }} value={cur.text} />
+          {cur.text ? <textarea aria-label="Wording" readOnly rows={cur.kind === "invite" ? 3 : 5} style={{ ...input, marginTop: 8, fontFamily: "inherit" }} value={cur.text} /> : null}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
-            <button type="button" style={primary} onClick={() => void open()}>{cur.linkedin_url ? "Open profile and copy" : "Find on LinkedIn and copy"}</button>
+            <button type="button" style={primary} onClick={() => void open()}>{cur.linkedin_url ? (cur.text ? "Open profile and copy" : "Open profile") : (cur.text ? "Find on LinkedIn and copy" : "Find on LinkedIn")}</button>
             {!cur.linkedin_url && <input aria-label="Profile link" placeholder="Profile link (linkedin.com/in/...)" style={{ ...input, width: 260 }} value={url} onChange={(e) => setUrl(e.target.value)} />}
           </div>
           {note && <p role="status" style={{ ...muted, margin: "6px 0" }}>{note}</p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-            <button type="button" style={{ ...primary, background: "#15803d", borderColor: "#15803d" }} disabled={busy} onClick={() => void mark("sent")}>{cur.kind === "invite" ? "Invitation sent" : "Message sent"} (Enter)</button>
+            <button type="button" style={{ ...primary, background: "#15803d", borderColor: "#15803d" }} disabled={busy} onClick={() => void mark("sent")}>{{ visit: "Viewed", follow: "Followed", invite: "Invitation sent", message: "Message sent" }[cur.kind]} (Enter)</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("replied")}>They replied</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("not_found")}>Not found</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("skipped")}>Skip</button>
