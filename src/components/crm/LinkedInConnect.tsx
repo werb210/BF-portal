@@ -133,6 +133,7 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [rowNote, setRowNote] = useState<{ id: string; text: string } | null>(null);
   const [wording, setWording] = useState<{ note: string; message: string; open: boolean; saving: boolean; msg: string | null } | null>(null);
   const load = useCallback(() => {
     api.get(`${base}/queue${noEmail ? "?no_email=1" : ""}`).then((r) => { const q = unwrap<Queue>(r); if (q && Array.isArray(q.items)) { setQueue(q); setFailed(false); } else setFailed(true); }).catch(() => setFailed(true));
@@ -151,16 +152,22 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
     try { await api.put(`${base}/wording`, { note: wording.note, message: wording.message }); setWording({ ...wording, saving: false, msg: "Saved." }); load(); }
     catch (e) { setWording({ ...wording, saving: false, msg: e instanceof Error ? e.message : "Could not save." }); }
   };
+  // BI_PORTAL_LINKEDIN_MARK_FEEDBACK_v1 (Todd 2026-12-13) - "Invite sent" did nothing: the pasted link was LinkedIn's search
+  // page, the server refused it, and the error showed at the bottom of the list. Now a link that is not a profile
+  // (linkedin.com/in/...) is left out, the status still saves, and the row says so.
   const mark = async (it: QueueItem, status: LinkedInStatusValue) => {
-    setErr(null);
+    setErr(null); setRowNote(null);
     try {
-      const url = urls[it.id]?.trim() || undefined;
+      const typed = urls[it.id]?.trim() || "";
+      const isProfile = /linkedin\.com\/in\/[^/?#\s]+/i.test(typed);
+      const url = isProfile ? typed : undefined;
+      if (typed && !isProfile) setRowNote({ id: it.id, text: "Saved. That link was LinkedIn's search page, not their profile, so it was not kept. Open their profile and copy that link (linkedin.com/in/...) next time." });
       const r = await api.post(`${base}/contacts/${it.id}/status`, url ? { status, linkedin_url: url } : { status });
       const d = unwrap<{ message?: string | null; open_url?: string }>(r);
       if (status === "connected" && d?.message) setFirstMessage({ name: it.name, message: d.message, open_url: d.open_url ?? it.open_url });
       load();
     }
-    catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
+    catch (e) { setRowNote({ id: it.id, text: e instanceof Error && e.message ? `Not saved: ${e.message}` : "Not saved. Try again." }); }
   };
   const doneToday = queue.items.length === 0;
 
@@ -199,6 +206,7 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
                   {/* LINKEDIN_COPY_NOTE_v1 - copying a name on LinkedIn replaces the note, so it can be copied again here. */}
                   {it.note && <button type="button" style={btn} title={it.note} onClick={() => { void copyText(it.note!).then((ok) => setCopied(ok ? it.id : null)); }}>Copy note</button>}
                   {copied === it.id && <span role="status" style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>Note copied: Connect, Add a note, paste.</span>}
+                  {rowNote?.id === it.id && <span role="alert" style={{ fontSize: 12, color: "#b45309", flexBasis: "100%" }}>{rowNote.text}</span>}
                   {!it.linkedin_url && (
                     <input aria-label={`LinkedIn profile link for ${it.name}`} placeholder="Profile link (optional)" value={urls[it.id] ?? ""}
                       onChange={(e) => setUrls((u) => ({ ...u, [it.id]: e.target.value }))}

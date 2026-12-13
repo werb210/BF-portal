@@ -46,6 +46,18 @@ describe("LinkedIn connect", () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/linkedin-connect/contacts/c1/status", { status: "invited", linkedin_url: "linkedin.com/in/jane" }));
   });
 
+  // BI_PORTAL_LINKEDIN_MARK_FEEDBACK_v1
+  it("a search-page link is left out, the invite still saves, and the row says why", async () => {
+    post.mockReset(); post.mockResolvedValue({ ok: true, data: {} });
+    get.mockResolvedValue({ ok: true, data: { items: [{ id: "c1", name: "Jane Doe", company_name: "Acme", job_title: null, linkedin_url: null, open_url: "https://www.linkedin.com/search/results/people/?keywords=Jane", reason: "Open deal" }], invitedToday: 0, invitedThisWeek: 0, weeklyLimit: 100, daily: 15, remaining: 400 } });
+    render(<LinkedInInviteList />);
+    expect(await screen.findByText("Jane Doe")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("LinkedIn profile link for Jane Doe"), { target: { value: "https://www.linkedin.com/search/results/people/?keywords=Jane" } });
+    fireEvent.click(screen.getByText("Invite sent"));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/linkedin-connect/contacts/c1/status", { status: "invited" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/search page, not their profile/);
+  });
+
   it("stays hidden when the list can't be read", async () => {
     get.mockResolvedValue({ data: { tasks: [] } });
     const { container } = render(<LinkedInInviteList />);
