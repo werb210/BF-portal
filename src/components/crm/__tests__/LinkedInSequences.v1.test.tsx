@@ -2,8 +2,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
-const get = vi.fn(); const post = vi.fn(); const patch = vi.fn();
-vi.mock("@/api", () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: (...a: unknown[]) => patch(...a) } }));
+const get = vi.fn(); const post = vi.fn(); const patch = vi.fn(); const put = vi.fn();
+vi.mock("@/api", () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: (...a: unknown[]) => patch(...a), put: (...a: unknown[]) => put(...a) } }));
 import { LinkedInSequences, defaultGraph, insertAt, problemsOf, removeNode, type Graph } from "../LinkedInSequences";
 
 const SEQ = { id: "s1", name: "PGI lenders", status: "active", graph: defaultGraph(), team: [{ id: "u1", name: "Todd W" }, { id: "u2", name: "Andrew P" }], search_url: "https://www.linkedin.com/sales/search/people?query=x",
@@ -17,6 +17,7 @@ beforeEach(() => {
   get.mockImplementation(async (path: string) => {
     if (path.endsWith("/sequences")) return { ok: true, data: [SEQ] };
     if (path.includes("/session")) return { ok: true, data: { open: true, hours: "Monday to Friday, 9 am to 4 pm", done_today: 7, daily_limit: 40, invites_today: 3, invites_daily_limit: 20, invites_this_week: 20, weekly_invite_limit: 100, sequences: 1, items: [ITEM(1), ITEM(2, "inmail")] } };
+    if (path.endsWith("/me")) return { ok: true, data: { name: null, invites_per_day: 20, actions_per_day: 40 } };
     if (path.endsWith("/pending-accepts")) return { ok: true, data: [
       { enrollment_id: "e9", name: "Paul Troskey", company: "Northview Bank", linkedin_url: null, sequence: "PGI lenders", waiting_for: "accept" },
       { enrollment_id: "e8", name: "Susan Ferguson", company: "BNC", linkedin_url: null, sequence: "PGI lenders", waiting_for: "reply" }] };
@@ -24,6 +25,7 @@ beforeEach(() => {
   });
   post.mockResolvedValue({ ok: true, data: { added: 25 } });
   patch.mockResolvedValue({ ok: true });
+  put.mockResolvedValue({ ok: true, data: { name: null, invites_per_day: 10, actions_per_day: 40 } });
 });
 
 describe("the if/then flow", () => {
@@ -49,6 +51,13 @@ describe("the if/then flow", () => {
 });
 
 describe("LinkedIn sequences", () => {
+  it("each person sets their own invitations a day", async () => {
+    render(<LinkedInSequences />);
+    const box = await screen.findByLabelText("My invitations a day");
+    expect((box as HTMLInputElement).value).toBe("20");
+    fireEvent.change(box, { target: { value: "10" } });
+    await waitFor(() => expect(put).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/me", { invites_per_day: 10 }));
+  });
   it("shows each sequence's numbers, its team and search, and adds lenders and banks", async () => {
     render(<LinkedInSequences />);
     expect(await screen.findByText("PGI lenders")).toBeTruthy();

@@ -6,8 +6,9 @@
 // Andrew): each person in it is worked by one of them only. 40 actions and 20 invitations a day each.
 // The person clicks Connect / Send on LinkedIn; the portal never acts on LinkedIn by itself.
 // Server: BI-Server /api/v1/bi/linkedin-connect/... (BI_SERVER_LI_IF_THEN_v1).
-import { useCallback, useEffect, useState, type CSSProperties, type DragEvent } from "react";
+import { useCallback, useContext, useEffect, useState, type CSSProperties, type DragEvent } from "react";
 import { api } from "@/api";
+import { AuthContext } from "@/auth/AuthContext";
 
 const BASE = "/api/v1/bi/linkedin-connect";
 const unwrap = <T,>(r: unknown): T => ((r as { data?: unknown })?.data ?? r) as T;
@@ -389,6 +390,43 @@ function Waiting({ reload }: { reload: number }) {
   );
 }
 
+/** BF_PORTAL_LI_MY_LIMITS_v1 - each person's own invitations and steps a day (Andrew's new account: 10), and their
+ *  name for {my_name} and the Team column. */
+function MyLimits({ onSaved }: { onSaved: () => void }) {
+  const auth = useContext(AuthContext);
+  const u = auth?.user as { name?: string; first_name?: string; last_name?: string } | null | undefined;
+  const myName = u?.name || [u?.first_name, u?.last_name].filter(Boolean).join(" ") || "";
+  const [lim, setLim] = useState<{ invites_per_day: number; actions_per_day: number } | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    const go = async () => {
+      try {
+        const r = unwrap<{ name: string | null; invites_per_day: number; actions_per_day: number }>(myName ? await api.put(`${BASE}/me`, { name: myName }) : await api.get(`${BASE}/me`));
+        setLim({ invites_per_day: r?.invites_per_day ?? 20, actions_per_day: r?.actions_per_day ?? 40 });
+        if (myName && r?.name === myName) onSaved();
+      } catch { setLim({ invites_per_day: 20, actions_per_day: 40 }); }
+    };
+    void go();
+  }, [myName]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!lim) return null;
+  const save = async (patch: Partial<{ invites_per_day: number; actions_per_day: number }>) => {
+    setLim({ ...lim, ...patch });
+    try { await api.put(`${BASE}/me`, patch); setNote("Saved"); setTimeout(() => setNote(null), 1500); } catch (e) { setNote(errMsg(e, "Not saved")); }
+  };
+  return (
+    <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }} data-testid="li-my-limits">
+      <span style={muted}>My limits:</span>
+      <input aria-label="My invitations a day" type="number" min={0} max={20} style={{ ...input, width: 56, padding: "2px 6px" }} value={lim.invites_per_day}
+        onChange={(e) => void save({ invites_per_day: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })} />
+      <span style={muted}>invitations,</span>
+      <input aria-label="My steps a day" type="number" min={1} max={40} style={{ ...input, width: 56, padding: "2px 6px" }} value={lim.actions_per_day}
+        onChange={(e) => void save({ actions_per_day: Math.max(1, Math.min(40, Number(e.target.value) || 1)) })} />
+      <span style={muted}>steps a day</span>
+      {note && <span role="status" style={muted}>{note}</span>}
+    </span>
+  );
+}
+
 export function LinkedInSequences() {
   const [list, setList] = useState<Sequence[] | null>(null);
   const [edit, setEdit] = useState<Sequence | "new" | null>(null);
@@ -407,7 +445,8 @@ export function LinkedInSequences() {
     <section data-testid="linkedin-sequences">
       <div style={{ ...box, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <strong style={{ fontSize: 15 }}>LinkedIn sequences</strong>
-        <span style={muted}>Each of you: up to 40 steps and 20 invitations a day · Monday to Friday, 9 am to 4 pm</span>
+        <span style={muted}>Monday to Friday, 9 am to 4 pm</span>
+        <MyLimits onSaved={() => load()} />
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
           <button type="button" style={primary} onClick={() => { setRunning(true); setEdit(null); }}>Start session</button>
           <button type="button" style={btn} onClick={() => setEdit("new")}>New sequence</button>
