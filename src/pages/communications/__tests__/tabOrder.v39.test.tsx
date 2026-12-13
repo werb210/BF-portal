@@ -57,7 +57,7 @@ afterEach(() => {
 });
 
 describe("communications tab order", () => {
-  it("reads Inbox, SMS, Messages, Team, Phone, Issues, Maya - all seven tabs", () => {
+  it("reads Inbox, SMS, Messages, Team, Phone, Issues, Scheduled, Maya - all eight tabs", () => {
     const { container } = render(<CommunicationsPage />);
     expect(tabButtons(container).map((b) => b.textContent)).toEqual([
       "Inbox",
@@ -66,6 +66,7 @@ describe("communications tab order", () => {
       "Team",
       "Phone",
       "Issues",
+      "Scheduled", // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1
       "Maya",
     ]);
   });

@@ -1,3 +1,4 @@
+import { ScheduledEmails } from "@/components/crm/ScheduledEmails"; // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1
 import { humanizeCode } from "@/utils/labels";
 import { Capacitor } from "@capacitor/core"; // BF_PORTAL_ONEDRIVE_ATTACHMENTS_v648
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -67,7 +68,7 @@ import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import { confirmAction } from "@/lib/confirmAction";
 
 // BF_PORTAL_PHONE_TAB_v1 - Voicemail + Recents merged into one "Phone" tab.
-type Tab = "messages" | "sms" | "inbox" | "issues" | "maya" | "team" | "phone";
+type Tab = "messages" | "sms" | "inbox" | "issues" | "maya" | "team" | "phone" | "scheduled";
 
 // BF_PORTAL_COMMS_TABS_v39 - order set by Todd. Inbox leads because it is
 // where staff start; the default tab below must stay in step with it.
@@ -78,6 +79,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "team", label: "Team" }, // BF_PORTAL_BLOCK_v752_TEAM_TAB
   { id: "phone", label: "Phone" }, // BF_PORTAL_PHONE_TAB_v1 (was Voicemail + Recents)
   { id: "issues", label: "Issues" },
+  { id: "scheduled", label: "Scheduled" }, // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1
   { id: "maya", label: "Maya" }, // BF_PORTAL_BLOCK_v763_MAYA_TAB
 ];
 
@@ -2692,7 +2694,7 @@ export default function CommunicationsPage({ initialTab }: { initialTab?: Tab } 
   // BF_PORTAL_PHONE_TAB_v1 - the voicemail/recents counters were declared but never
   // populated by the loader below (always 0, badge never rendered), so folding them
   // into a single `phone` key loses nothing.
-  const [tabCounts, setTabCounts] = useState<{ messages: number; sms: number; inbox: number; issues: number; maya: number; team: number; phone: number }>({
+  const [tabCounts, setTabCounts] = useState<{ messages: number; sms: number; inbox: number; issues: number; maya: number; team: number; phone: number; scheduled: number }>({
     messages: 0,
     sms: 0,
     inbox: 0,
@@ -2700,6 +2702,7 @@ export default function CommunicationsPage({ initialTab }: { initialTab?: Tab } 
     maya: 0,
     team: 0,
     phone: 0,
+    scheduled: 0,
   });
   useEffect(() => {
     let cancelled = false;
@@ -2824,6 +2827,7 @@ export default function CommunicationsPage({ initialTab }: { initialTab?: Tab } 
         {tab === "inbox" && <InboxTab unreadOnly={unreadOnly} />}
         {tab === "phone" && <PhoneTab />} {/* BF_PORTAL_PHONE_TAB_v1 */}
         {tab === "issues" && <IssuesTab />}
+        {tab === "scheduled" && <ScheduledEmails />}
         {tab === "maya" && <MayaTab />}
         {tab === "team" && <TeamTab onUnreadChange={(n) => setTabCounts((c) => ({ ...c, team: n }))} />}
       </div>
