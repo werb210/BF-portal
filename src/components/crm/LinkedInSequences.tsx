@@ -169,9 +169,9 @@ function FlowFrom({ g, id, sel, setSel, problems, onDrop, onPick, depth }: { g: 
     return (
       <div>
         {card}
-        <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 4 }}>
+        <div style={{ display: "flex", gap: 16, justifyContent: "center", marginTop: 4, width: "max-content", minWidth: "100%" }}>
           {(["yes", "no"] as const).map((port) => (
-            <div key={port} style={{ flex: "1 1 0", minWidth: 240, borderTop: `2px solid ${port === "yes" ? "#15803d" : "#b91c1c"}`, paddingTop: 4 }}>
+            <div key={port} style={{ flex: "1 0 auto", minWidth: 250, borderTop: `2px solid ${port === "yes" ? "#15803d" : "#b91c1c"}`, paddingTop: 4 }}>
               <div style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: port === "yes" ? "#15803d" : "#b91c1c" }}>{port === "yes" ? "Yes" : "No"}</div>
               <Drop slot={{ parent: id, port }} onDrop={onDrop} onPick={onPick} />
               <FlowFrom g={g} id={n[port]} sel={sel} setSel={setSel} problems={problems} onDrop={onDrop} onPick={onPick} depth={depth + 1} />
@@ -234,7 +234,7 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
         <p style={{ ...muted, margin: "6px 0 0" }}>Open the search, then click <strong>Save to Boreal CRM</strong> in your bookmarks bar on each results page: the 25 people on it go straight into this sequence. You can also add lenders and banks from the CRM from the list of sequences.</p>
       </div>
       {err && <p role="alert" style={{ color: "#dc2626", fontSize: 13, margin: "0 0 8px" }}>{err.message}</p>}
-      <div style={{ display: "grid", gridTemplateColumns: "190px 1fr 260px", gap: 12, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "190px minmax(0, 1fr) 260px", gap: 12, alignItems: "start" }}>
         <aside aria-label="Steps you can add">
           {GROUPS.map(([title, kinds]) => (
             <div key={title} style={{ marginBottom: 8 }}>
@@ -253,7 +253,9 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
         <div style={{ overflowX: "auto", padding: 4, border: "1px solid var(--ui-border)", borderRadius: 8, minHeight: 300 }} aria-label="The flow">
           <div style={{ textAlign: "center", ...muted }}>Start</div>
           <Drop slot={{ parent: null, port: "next" }} onDrop={add} onPick={pick} />
-          <FlowFrom g={g} id={g.start} sel={sel} setSel={setSel} problems={problems} onDrop={add} onPick={pick} depth={0} />
+          <div style={{ width: "max-content", minWidth: "100%" }}>
+            <FlowFrom g={g} id={g.start} sel={sel} setSel={setSel} problems={problems} onDrop={add} onPick={pick} depth={0} />
+          </div>
         </div>
         <aside aria-label="Step settings" style={{ ...box, marginBottom: 0 }}>
           {!node ? <p style={muted}>Click a step to change it.</p> : (
