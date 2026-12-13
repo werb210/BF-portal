@@ -26,7 +26,7 @@ describe("Insurance: reps", () => {
     expect(screen.getByText("Itest Brokers | sam@example.com")).toBeTruthy();
   });
 
-  it("adding a rep shows the page link and the PIN once", async () => {
+  it("adding a rep says where they sign in (no PIN)", async () => {
     answer((path, init) => (path === "/api/v1/bi/field-reps" && init?.method === "POST" ? { ok: true, rep: { full_name: "New Rep" }, pin: "482913", page_url: "https://www.boreal.insure/rep/zz99yy" } : undefined));
     render(<BIFieldReps />);
     await screen.findByText("Sam Rep");
@@ -36,21 +36,21 @@ describe("Insurance: reps", () => {
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Add rep" }));
     const box = await screen.findByTestId("rep-issued");
-    expect(box.textContent).toContain("482913");
-    expect(box.textContent).toContain("https://www.boreal.insure/rep/zz99yy");
+    expect(box.textContent).not.toContain("482913");
+    expect(box.textContent).toContain("https://www.boreal.insure/rep");
     expect(JSON.parse(calls("/api/v1/bi/field-reps", "POST")[0]![1].body)).toMatchObject({ full_name: "New Rep", email: "new@example.com" });
   });
 
-  it("a new PIN, switching a rep off, and the rep's contacts", async () => {
+  it("sending the sign-in link, switching a rep off, and the rep's contacts", async () => {
     answer((path, init) => {
-      if (path === "/api/v1/bi/field-reps/r1/pin") return { ok: true, pin: "111222", page_url: REP.page_url };
+      if (path === "/api/v1/bi/field-reps/r1/sign-in-link") return { ok: true, sent: ["email", "text"], url: "https://www.boreal.insure/rep" };
       if (path === "/api/v1/bi/field-reps/r1/contacts") return { ok: true, contacts: [{ id: "c1", full_name: "Pat Example", company_name: "First Bank", title: "VP", email: "pat@example.com", phone_e164: null, source: "card", status: "Opened the information", created_at: "2026-11-14T12:00:00Z", notes: "Wants a call" }] };
       return undefined;
     });
     render(<BIFieldReps />);
     await screen.findByText("Sam Rep");
-    fireEvent.click(screen.getByRole("button", { name: "New PIN" }));
-    expect((await screen.findByTestId("rep-issued")).textContent).toContain("111222");
+    fireEvent.click(screen.getByRole("button", { name: "Send sign-in link" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Sent Sam Rep the sign-in link (email and text): https://www.boreal.insure/rep");
     fireEvent.click(screen.getByRole("button", { name: "Switch off" }));
     await waitFor(() => expect(JSON.parse(calls("/api/v1/bi/field-reps/r1", "PATCH")[0]![1].body)).toEqual({ active: false }));
     fireEvent.click(screen.getByRole("button", { name: "Contacts" }));
