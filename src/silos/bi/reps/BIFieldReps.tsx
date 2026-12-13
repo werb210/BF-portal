@@ -13,6 +13,7 @@ export const AGREEMENT_LABEL: Record<string, string> = { signed: "Signed", sent:
 // BI_FIELD_REPS_PHONE_FORMAT - "(512) 555-0142" as it is typed and when shown (the portal-wide formatter).
 const shownPhone = (v: string | null | undefined): string => { const m = /^\+?1?(\d{10})$/.exec(String(v ?? "").replace(/[\s().-]/g, "")); return m ? formatPhone(m[1]!) : String(v ?? ""); };
 const EMPTY = { full_name: "", company_name: "", email: "", phone: "" };
+export const REP_SIGN_IN_URL = "https://www.boreal.insure/rep"; // BI_PORTAL_REP_CODE_LOGIN_v1
 const INPUT = "mt-1 w-full rounded border border-card bg-brand-bg px-3 py-2 text-sm text-white";
 const BTN = "rounded border border-card px-3 py-1 text-sm text-white/80 hover:text-white disabled:opacity-50";
 export const SOURCE_LABEL: Record<string, string> = { card: "Business card", manual: "Typed in", qr: "QR code or link" };
@@ -55,9 +56,12 @@ export default function BIFieldReps() {
     try { await api<any>(`/api/v1/bi/field-reps/${rep.id}/agreement`, { method: "POST", body: "{}" }); void load(); }
     catch (e) { setError(failure(e, "Could not send the agreement.")); }
   }
+  // BI_PORTAL_REP_CODE_LOGIN_v1 (Todd 2026-12-13) - no PINs: reps sign in at www.boreal.insure/rep with a code.
+  const [linkSent, setLinkSent] = useState<string | null>(null);
   async function newPin(rep: Rep) {
-    try { const r: any = await api<any>(`/api/v1/bi/field-reps/${rep.id}/pin`, { method: "POST", body: "{}" }); setIssued({ name: rep.full_name, page_url: r.page_url, pin: r.pin }); }
-    catch (e) { setError(failure(e, "Could not make a new PIN.")); }
+    setError(null); setLinkSent(null);
+    try { const r: any = await api<any>(`/api/v1/bi/field-reps/${rep.id}/sign-in-link`, { method: "POST", body: "{}" }); setLinkSent(`Sent ${rep.full_name} the sign-in link (${(r.sent ?? []).join(" and ")}): ${REP_SIGN_IN_URL}`); }
+    catch (e) { setError(failure(e, "Could not send the sign-in link.")); }
   }
   async function setActive(rep: Rep, active: boolean) {
     try { await api<any>(`/api/v1/bi/field-reps/${rep.id}`, { method: "PATCH", body: JSON.stringify({ active }) }); void load(); }
@@ -80,6 +84,7 @@ export default function BIFieldReps() {
       <p className="mb-6 max-w-3xl text-sm text-white/70">Outside reps who collect contacts at events. Each rep gets a private page with their QR code, a business card scanner and a list of who they have added. Everyone they add is tagged with their code in the CRM, so they get the credit when a deal comes in.</p>
 
       {error ? <div role="alert" className="mb-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{error}</div> : null}
+      {linkSent ? <div role="status" className="mb-4 rounded border border-green-500/40 bg-green-500/10 p-3 text-sm">{linkSent}</div> : null}
 
       {issued ? (
         <div role="status" className="mb-6 rounded border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm" data-testid="rep-issued">
@@ -88,15 +93,10 @@ export default function BIFieldReps() {
           ) : issued.agreement?.status === "not_sent" ? (
             <p className="font-semibold text-amber-200" data-testid="rep-agreement-failed">{issued.name} was added, but the agreement could not be sent ({issued.agreement.error ?? "unknown reason"}). Their page stays locked. Use "Send agreement" beside their name to try again.</p>
           ) : (
-            <p className="font-semibold">Send these to {issued.name}. The PIN is shown once.</p>
+            <p className="font-semibold">{issued.name} signs in at {REP_SIGN_IN_URL} with their mobile number or email. Use "Send sign-in link" to text and email it to them.</p>
           )}
           {/* v2: no page link or PIN is shown while the agreement is out - they go to the rep once it is signed. */}
-          {issued.pin ? (
-            <>
-              <p className="mt-2">Page: <span className="font-mono">{issued.page_url}</span> <button className={BTN} onClick={() => copy(issued.page_url)}>Copy link</button></p>
-              <p className="mt-2">PIN: <span className="font-mono text-lg">{issued.pin}</span> <button className={BTN} onClick={() => copy(issued.pin ?? "")}>Copy PIN</button></p>
-            </>
-          ) : null}
+
           <button className={`${BTN} mt-3`} onClick={() => setIssued(null)}>Done</button>
         </div>
       ) : null}
@@ -116,7 +116,7 @@ export default function BIFieldReps() {
             <tbody>
               {reps.map((r) => (
                 <FragmentRow key={r.id} rep={r} open={open === r.id} contacts={open === r.id ? contacts : null}
-                  onShow={() => void show(r)} onAgreement={() => void sendAgreement(r)} onPin={() => void newPin(r)} onActive={() => void setActive(r, !r.active)} onCopy={() => copy(r.page_url || "")} />
+                  onShow={() => void show(r)} onAgreement={() => void sendAgreement(r)} onPin={() => void newPin(r)} onActive={() => void setActive(r, !r.active)} onCopy={() => copy(REP_SIGN_IN_URL)} />
               ))}
             </tbody>
           </table>
@@ -139,9 +139,9 @@ function FragmentRow({ rep, open, contacts, onShow, onAgreement, onPin, onActive
         <td className="px-3 py-2">{rep.active ? "On" : "Off"}</td>
         <td className="px-3 py-2"><div className="flex flex-wrap justify-end gap-2">
           <button className={BTN} onClick={onShow}>{open ? "Hide contacts" : "Contacts"}</button>
-          <button className={BTN} onClick={onCopy}>Copy page link</button>
+          <button className={BTN} onClick={onCopy}>Copy sign-in link</button>
           {rep.agreement !== "signed" ? <button className={BTN} onClick={onAgreement}>{rep.agreement === "sent" ? "Resend agreement" : "Send agreement"}</button> : null}
-          <button className={BTN} onClick={onPin}>New PIN</button>
+          <button className={BTN} onClick={onPin}>Send sign-in link</button>
           <button className={BTN} onClick={onActive}>{rep.active ? "Switch off" : "Switch on"}</button>
         </div></td>
       </tr>
