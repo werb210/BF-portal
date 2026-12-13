@@ -1,77 +1,116 @@
-// BF_PORTAL_LINKEDIN_SEQUENCES_v1
+// BF_PORTAL_LINKEDIN_SEQUENCES_v1 / BF_PORTAL_LI_IF_THEN_v1
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 const get = vi.fn(); const post = vi.fn(); const patch = vi.fn();
 vi.mock("@/api", () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: (...a: unknown[]) => patch(...a) } }));
-import { LinkedInSequences } from "../LinkedInSequences";
+import { LinkedInSequences, defaultGraph, insertAt, problemsOf, removeNode, type Graph } from "../LinkedInSequences";
 
-const SEQ = { id: "s1", name: "PGI lenders", status: "active", daily_limit: 35, steps: [{ kind: "invite", after_days: 0, text: "Hi" }, { kind: "message", after_days: 1, text: "Thanks" }], enrolled: 120, active: 100, replied: 3, finished: 2, accepted: 18, invites_sent: 40, messages_sent: 12, today: 7, acceptance_rate: 45 };
-const ITEM = (n: number) => ({ enrollment_id: `e${n}`, contact_id: `c${n}`, sequence: "PGI lenders", step: 0, steps: 2, kind: "invite", name: `Jane ${n}`, company_name: "First Bank", job_title: "VP", linkedin_url: null, open_url: "https://www.linkedin.com/search/results/people/?keywords=Jane", text: "Hi Jane" });
+const SEQ = { id: "s1", name: "PGI lenders", status: "active", graph: defaultGraph(), team: [{ id: "u1", name: "Todd W" }, { id: "u2", name: "Andrew P" }], search_url: "https://www.linkedin.com/sales/search/people?query=x",
+  enrolled: 120, active: 100, replied: 3, finished: 2, from_search: 75, accepted: 18, invites_sent: 40, messages_sent: 12, today: 7, acceptance_rate: 45 };
+const ITEM = (n: number, kind = "invite") => ({ enrollment_id: `e${n}`, contact_id: `c${n}`, sequence: "PGI lenders", kind, name: `Jane ${n}`, company_name: "First Bank", job_title: "VP", email: null, linkedin_url: null,
+  open_url: "https://www.linkedin.com/search/results/people/?keywords=Jane", subject: kind === "inmail" ? "PGI" : null, text: "Hi Jane" });
 
 beforeEach(() => {
   get.mockReset(); post.mockReset(); patch.mockReset();
   Object.assign(navigator, { clipboard: { writeText: vi.fn(async () => undefined) } });
   get.mockImplementation(async (path: string) => {
     if (path.endsWith("/sequences")) return { ok: true, data: [SEQ] };
-    if (path.includes("/session")) return { ok: true, data: { open: true, hours: "Monday to Friday, 9 am to 4 pm", done_today: 7, daily_limit: 35, invites_this_week: 20, weekly_invite_limit: 100, sequences: 1, items: [ITEM(1), ITEM(2)] } };
-    if (path.endsWith("/pending-accepts")) return { ok: true, data: [{ enrollment_id: "e9", name: "Paul Troskey", company: "Northview Bank", linkedin_url: null, invited_at: null, sequence: "PGI lenders" }] };
+    if (path.includes("/session")) return { ok: true, data: { open: true, hours: "Monday to Friday, 9 am to 4 pm", done_today: 7, daily_limit: 40, invites_today: 3, invites_daily_limit: 20, invites_this_week: 20, weekly_invite_limit: 100, sequences: 1, items: [ITEM(1), ITEM(2, "inmail")] } };
+    if (path.endsWith("/pending-accepts")) return { ok: true, data: [
+      { enrollment_id: "e9", name: "Paul Troskey", company: "Northview Bank", linkedin_url: null, sequence: "PGI lenders", waiting_for: "accept" },
+      { enrollment_id: "e8", name: "Susan Ferguson", company: "BNC", linkedin_url: null, sequence: "PGI lenders", waiting_for: "reply" }] };
     return { ok: true, data: {} };
   });
   post.mockResolvedValue({ ok: true, data: { added: 25 } });
   patch.mockResolvedValue({ ok: true });
 });
 
+describe("the if/then flow", () => {
+  it("Todd's example passes LinkedIn's rules", () => {
+    expect(problemsOf(defaultGraph())).toEqual({});
+  });
+  it("a message on the No path (not connected) is flagged", () => {
+    const g = defaultGraph();
+    const r = insertAt(g, { parent: "acc", port: "no" }, "message");
+    expect(problemsOf(r.graph)[r.id]).toMatch(/only reach connections/);
+  });
+  it("adding a step puts it in the slot and keeps what followed", () => {
+    const g = defaultGraph();
+    const r = insertAt(g, { parent: "w2", port: "next" }, "follow");
+    expect(r.graph.nodes.w2!.next).toBe(r.id);
+    expect(r.graph.nodes[r.id]!.next).toBe("m2");
+  });
+  it("removing an if/then keeps the Yes path and drops the No path", () => {
+    const g: Graph = removeNode(defaultGraph(), "hasEmail");
+    expect(g.nodes.inmail!.next).toBe("email");
+    expect(g.nodes.task).toBeUndefined();
+  });
+});
+
 describe("LinkedIn sequences", () => {
-  it("shows each sequence's numbers and adds lenders and banks", async () => {
+  it("shows each sequence's numbers, its team and search, and adds lenders and banks", async () => {
     render(<LinkedInSequences />);
     expect(await screen.findByText("PGI lenders")).toBeTruthy();
     expect(screen.getByText("18 (45%)")).toBeTruthy();
+    expect(screen.getByText("Todd W, Andrew P")).toBeTruthy();
+    expect(screen.getByText("75 from search")).toBeTruthy();
     fireEvent.click(screen.getByText("Add lenders and banks"));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/sequences/s1/enroll", { audience: "lenders", limit: 500 }));
-    expect((await screen.findByText(/Added 25 lenders and banks/))).toBeTruthy();
+    fireEvent.click(screen.getByText("Join team"));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/sequences/s1/team", { join: true }));
   });
-  it("the session shows one person at a time and Enter marks the invitation sent and moves on", async () => {
-    vi.spyOn(window, "open").mockReturnValue(null);
+  it("the session opens each step's page, copies the wording, and Enter moves on", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(<LinkedInSequences />);
     fireEvent.click(await screen.findByText("Start session"));
     expect(await screen.findByText("Jane 1")).toBeTruthy();
-    expect(screen.getByText(/7 of 35 today/)).toBeTruthy();
+    expect(screen.getByText(/3 of 20 invitations today/)).toBeTruthy();
     fireEvent.click(screen.getByText("Find on LinkedIn and copy"));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Hi Jane"));
+    expect(open).toHaveBeenCalledWith(ITEM(1).open_url, "_blank", "noopener");
     fireEvent.keyDown(window, { key: "Enter" });
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/session/e1", { outcome: "sent" }));
     expect(await screen.findByText("Jane 2")).toBeTruthy();
-    fireEvent.click(screen.getByText("They replied"));
-    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/session/e2", { outcome: "replied" }));
+    fireEvent.click(screen.getByText("Open in Sales Navigator and copy"));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("PGI\n\nHi Jane"));
+    expect(screen.getByText("InMail sent (Enter)")).toBeTruthy();
   });
-  it("lists invitations waiting to be accepted", async () => {
+  it("lists invitations waiting to be accepted and messages waiting for a reply", async () => {
     render(<LinkedInSequences />);
-    expect(await screen.findByText("Paul Troskey")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Accepted" }));
+    const acc = await screen.findByTestId("li-pending");
+    fireEvent.click(within(acc).getByRole("button", { name: "Accepted" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/pending-accepts/e9", {}));
+    fireEvent.click(within(screen.getByTestId("li-replies")).getByRole("button", { name: "They replied" }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/enrollments/e8/replied", {}));
   });
-  it("the drag-and-drop builder starts with view profile, invitation and two messages, and saves waits as days", async () => {
+  it("the builder starts with Todd's example, has the Sales Navigator box, and saves the graph", async () => {
     get.mockImplementation(async (path: string) => (path.endsWith("/sequences") ? { ok: true, data: [] } : { ok: true, data: [] }));
     render(<LinkedInSequences />);
     fireEvent.click(await screen.findByText("New sequence"));
     const flow = screen.getAllByTestId("li-flow-step").map((b) => b.textContent ?? "");
     expect(flow[0]).toContain("View profile");
-    expect(flow.some((t) => t.includes("Connection invitation"))).toBe(true);
+    expect(flow.some((t) => t.includes("If accepted invitation (within 4 days)"))).toBe(true);
+    expect(flow.some((t) => t.includes("Wait 2 hours"))).toBe(true);
+    expect(screen.getAllByText("Yes").length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByTestId("li-flow-step").find((b) => (b.textContent ?? "").includes("Connection invitation"))!);
     expect((screen.getByLabelText("Invitation note") as HTMLTextAreaElement).value).toContain("{first_name}");
     expect((screen.getByText("+ Connection invitation") as HTMLButtonElement).disabled).toBe(true); // one per sequence
+    fireEvent.change(screen.getByLabelText("Sales Navigator search URL"), { target: { value: "https://www.linkedin.com/sales/search/people?query=abc" } });
     fireEvent.click(screen.getByText("Save sequence"));
     await waitFor(() => expect(post.mock.calls[0]![0]).toBe("/api/v1/bi/linkedin-connect/sequences"));
-    expect(post.mock.calls[0]![1].steps.map((x: any) => [x.kind, x.after_days])).toEqual([["visit", 0], ["invite", 1], ["message", 1], ["message", 5]]);
+    const body = post.mock.calls[0]![1];
+    expect(body.search_url).toBe("https://www.linkedin.com/sales/search/people?query=abc");
+    expect(body.graph.nodes.acc).toMatchObject({ kind: "if_accepted", yes: "w2", no: "inmail" });
   });
-
-  it("a message placed before the invitation is flagged and saving is blocked", async () => {
+  it("click a step on the left, then a + in the flow, to add it", async () => {
     get.mockImplementation(async (path: string) => (path.endsWith("/sequences") ? { ok: true, data: [] } : { ok: true, data: [] }));
     render(<LinkedInSequences />);
     fireEvent.click(await screen.findByText("New sequence"));
-    const { problemsOf } = await import("../LinkedInSequences");
-    expect(problemsOf([{ id: "a", kind: "message", text: "Hi" }, { id: "b", kind: "invite", text: "x" }])[0]).toBe("Messages go after the invitation");
-    expect(problemsOf([{ id: "b", kind: "invite", text: "x" }, { id: "a", kind: "visit" }])[1]).toBe("Goes before the invitation");
+    const before = screen.getAllByTestId("li-flow-step").length;
+    fireEvent.click(screen.getByText("+ Task for me"));
+    fireEvent.click(screen.getAllByTestId("li-drop")[0]!);
+    expect(screen.getAllByTestId("li-flow-step").length).toBe(before + 1);
+    expect(screen.getByLabelText("Task")).toBeTruthy(); // the new step is selected
   });
 });

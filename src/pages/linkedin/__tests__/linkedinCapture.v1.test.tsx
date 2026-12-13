@@ -51,6 +51,6 @@ describe("Save to Boreal CRM", () => {
 
   it("the bookmark also reads a Sales Navigator results page", () => {
     expect(captureScript()).toContain("/sales/lead/");
-    expect(captureScript()).toContain("{list:people}");
+    expect(captureScript()).toContain("{list:people,page:location.href");
   });
 });
