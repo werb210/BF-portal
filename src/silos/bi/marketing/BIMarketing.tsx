@@ -7,6 +7,7 @@ import OutreachPanel, { PGI_OUTREACH } from "@/components/marketing/OutreachPane
 import RegisterTab from "./tabs/RegisterTab"; // BF_PORTAL_PGI_REGISTER_v1
 import EventsTab from "./tabs/EventsTab"; // BF_PORTAL_BI_MARKETING_EVENTS_v1
 import { LinkedInInviteList } from "@/components/crm/LinkedInConnect"; // BF_PORTAL_BI_LINKEDIN_TAB_v1
+import { LinkedInSequences } from "@/components/crm/LinkedInSequences"; // BF_PORTAL_LINKEDIN_SEQUENCES_v1
 
 // BF_PORTAL_CRM_FLOWS_v1 - Flows are the one way to email a list. The old one-off Email blast and the Sequences
 // builder are retired (they could email the same people twice alongside a flow). Flows open first.
@@ -29,7 +30,7 @@ export default function BIMarketing() {
       </div>
     </div>
     <div className="max-w-7xl mx-auto px-6">
-      {channel === "outreach" ? <OutreachPanel backend={PGI_OUTREACH} /> : channel === "flows" ? <FlowsTab /> : channel === "email" ? <BrandedEmailComposer apiBase="/api/v1/bi/marketing" /> : channel === "links" ? <LinkClicksPanel apiBase="/api/v1/bi/marketing" /> : channel === "register" ? <RegisterTab /> : channel === "events" ? <EventsTab /> : channel === "linkedin" ? <LinkedInInviteList silo="BI" alwaysShow /> : <SharedContactsPanel />}
+      {channel === "outreach" ? <OutreachPanel backend={PGI_OUTREACH} /> : channel === "flows" ? <FlowsTab /> : channel === "email" ? <BrandedEmailComposer apiBase="/api/v1/bi/marketing" /> : channel === "links" ? <LinkClicksPanel apiBase="/api/v1/bi/marketing" /> : channel === "register" ? <RegisterTab /> : channel === "events" ? <EventsTab /> : channel === "linkedin" ? <><LinkedInSequences /><LinkedInInviteList silo="BI" alwaysShow /></> : <SharedContactsPanel />}
     </div>
   </div>;
 }
