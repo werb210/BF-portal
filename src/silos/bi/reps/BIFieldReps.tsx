@@ -63,6 +63,15 @@ export default function BIFieldReps() {
     try { const r: any = await api<any>(`/api/v1/bi/field-reps/${rep.id}/sign-in-link`, { method: "POST", body: "{}" }); setLinkSent(`Sent ${rep.full_name} the sign-in link (${(r.sent ?? []).join(" and ")}): ${REP_SIGN_IN_URL}`); }
     catch (e) { setError(failure(e, "Could not send the sign-in link.")); }
   }
+  // BI_PORTAL_REP_VIEW_AS_v1 (Todd 2026-12-13) - open the rep's page as the rep sees it (two-hour link, new tab).
+  async function viewAs(rep: Rep) {
+    setError(null);
+    const tab = window.open("", "_blank");
+    try {
+      const r: any = await api<any>(`/api/v1/bi/field-reps/${rep.id}/view-link`, { method: "POST", body: "{}" });
+      if (tab) tab.location.href = r.url; else window.location.href = r.url;
+    } catch (e) { tab?.close(); setError(failure(e, "Could not open their page.")); }
+  }
   async function setActive(rep: Rep, active: boolean) {
     try { await api<any>(`/api/v1/bi/field-reps/${rep.id}`, { method: "PATCH", body: JSON.stringify({ active }) }); void load(); }
     catch (e) { setError(failure(e, "Could not change that.")); }
@@ -116,7 +125,7 @@ export default function BIFieldReps() {
             <tbody>
               {reps.map((r) => (
                 <FragmentRow key={r.id} rep={r} open={open === r.id} contacts={open === r.id ? contacts : null}
-                  onShow={() => void show(r)} onAgreement={() => void sendAgreement(r)} onPin={() => void newPin(r)} onActive={() => void setActive(r, !r.active)} onCopy={() => copy(REP_SIGN_IN_URL)} />
+                  onShow={() => void show(r)} onAgreement={() => void sendAgreement(r)} onPin={() => void newPin(r)} onActive={() => void setActive(r, !r.active)} onView={() => void viewAs(r)} onCopy={() => copy(REP_SIGN_IN_URL)} />
               ))}
             </tbody>
           </table>
@@ -126,7 +135,7 @@ export default function BIFieldReps() {
   );
 }
 
-function FragmentRow({ rep, open, contacts, onShow, onAgreement, onPin, onActive, onCopy }: { rep: Rep; open: boolean; contacts: Contact[] | null; onShow: () => void; onAgreement: () => void; onPin: () => void; onActive: () => void; onCopy: () => void }) {
+function FragmentRow({ rep, open, contacts, onShow, onAgreement, onPin, onActive, onCopy, onView }: { rep: Rep; open: boolean; contacts: Contact[] | null; onShow: () => void; onAgreement: () => void; onPin: () => void; onActive: () => void; onCopy: () => void; onView?: () => void }) {
   return (
     <>
       <tr className="border-t border-card">
@@ -139,6 +148,7 @@ function FragmentRow({ rep, open, contacts, onShow, onAgreement, onPin, onActive
         <td className="px-3 py-2">{rep.active ? "On" : "Off"}</td>
         <td className="px-3 py-2"><div className="flex flex-wrap justify-end gap-2">
           <button className={BTN} onClick={onShow}>{open ? "Hide contacts" : "Contacts"}</button>
+          {onView ? <button className={BTN} onClick={onView}>View their page</button> : null}
           <button className={BTN} onClick={onCopy}>Copy sign-in link</button>
           {rep.agreement !== "signed" ? <button className={BTN} onClick={onAgreement}>{rep.agreement === "sent" ? "Resend agreement" : "Send agreement"}</button> : null}
           <button className={BTN} onClick={onPin}>Send sign-in link</button>
