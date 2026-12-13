@@ -6,7 +6,7 @@
 // Andrew): each person in it is worked by one of them only. 40 actions and 20 invitations a day each.
 // The person clicks Connect / Send on LinkedIn; the portal never acts on LinkedIn by itself.
 // Server: BI-Server /api/v1/bi/linkedin-connect/... (BI_SERVER_LI_IF_THEN_v1).
-import { useCallback, useContext, useEffect, useState, type CSSProperties, type DragEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { api } from "@/api";
 import { AuthContext } from "@/auth/AuthContext";
 
@@ -23,9 +23,9 @@ async function copyText(t: string) { try { await navigator.clipboard.writeText(t
 export type NodeKind = "visit" | "follow" | "invite" | "message" | "inmail" | "email" | "task" | "wait" | "if_accepted" | "if_replied" | "if_has_email" | "end";
 type Unit = "minutes" | "hours" | "days";
 export type GNode = { kind: NodeKind; text?: string; subject?: string; value?: number; unit?: Unit; timeout_days?: number; next?: string | null; yes?: string | null; no?: string | null };
-export type Graph = { start: string; nodes: Record<string, GNode> };
+export type Graph = { start: string; nodes: Record<string, GNode>; connected_only?: boolean };
 type Member = { id: string; name: string | null };
-type Sequence = { id: string; name: string; status: string; graph: Graph; team: Member[]; search_url: string | null; enrolled: number; active: number; replied: number; finished: number; from_search: number; accepted: number; invites_sent: number; messages_sent: number; today: number; acceptance_rate: number };
+type Sequence = { id: string; name: string; status: string; graph: Graph; connected_only?: boolean; invites_per_day?: number | null; team: Member[]; search_url: string | null; enrolled: number; active: number; replied: number; finished: number; from_search: number; accepted: number; invites_sent: number; messages_sent: number; today: number; acceptance_rate: number };
 type Item = { enrollment_id: string; contact_id: string; sequence: string; kind: NodeKind; name: string; company_name: string | null; job_title: string | null; email: string | null; linkedin_url: string | null; open_url: string; subject: string | null; text: string };
 type Session = { open: boolean; hours: string; done_today: number; daily_limit: number; invites_today: number; invites_daily_limit: number; invites_this_week: number; weekly_invite_limit: number; sequences: number; items: Item[] };
 type Pending = { enrollment_id: string; name: string; company: string | null; linkedin_url: string | null; sequence: string; waiting_for: "accept" | "reply" };
@@ -84,6 +84,17 @@ export function defaultGraph(): Graph {
   } };
 }
 
+/** BF_PORTAL_LI_CONNECTIONS_v1 - for people already connected: the roll-out message, then a follow-up if no reply. */
+export function connectionsGraph(): Graph {
+  return { start: "m1", connected_only: true, nodes: {
+    m1: { kind: "message", text: "Hi {first_name}, quick note from Boreal Risk Management: Personal Guarantee Insurance from PGicover is now open to US lenders. It helps business owners who hesitate at the personal guarantee say yes. If you lend to small businesses (or know someone who does), I'd be glad to share the one-page summary.\n\n{my_name}", next: "r1" },
+    r1: { kind: "if_replied", timeout_days: 5, yes: "e1", no: "m2" },
+    e1: { kind: "end" },
+    m2: { kind: "message", text: "{first_name}, following up in case this is useful for you or someone you know. It's optional for the borrower and never a condition of credit. Happy to send details.\n\n{my_name}", next: "e2" },
+    e2: { kind: "end" },
+  } };
+}
+
 /** LinkedIn's rules on every path, per step (the server checks the same). */
 export function problemsOf(g: Graph): Record<string, string> {
   const out: Record<string, string> = {};
@@ -103,7 +114,8 @@ export function problemsOf(g: Graph): Record<string, string> {
     if (isCheck(n.kind)) { walk(n.yes, invited, connected, s2); walk(n.no, invited, connected, s2); return; }
     walk(n.next, invited, connected, s2);
   };
-  walk(g.start, false, false, new Set());
+  walk(g.start, !!g.connected_only, !!g.connected_only, new Set()); // BF_PORTAL_LI_CONNECTIONS_v1 - my connections start connected
+  if (g.connected_only) for (const [id, n] of Object.entries(g.nodes)) if (n.kind === "invite") out[id] = "People you're connected with get no invitation";
   return out;
 }
 const summary = (n: GNode) => n.kind === "wait" ? `Wait ${n.value} ${n.value === 1 ? String(n.unit).replace(/s$/, "") : n.unit}`
@@ -116,7 +128,7 @@ export function insertAt(g: Graph, slot: Slot, kind: NodeKind): { graph: Graph; 
   const target = slot.parent === null ? g.start : (g.nodes[slot.parent]?.[slot.port] ?? null);
   if (kind !== "end") { if (isCheck(kind)) n.yes = target; else n.next = target; }
   const nodes = { ...g.nodes, [id]: n };
-  if (slot.parent === null) return { graph: { start: id, nodes }, id };
+  if (slot.parent === null) return { graph: { ...g, start: id, nodes }, id };
   nodes[slot.parent] = { ...nodes[slot.parent]!, [slot.port]: id };
   return { graph: { ...g, nodes }, id };
 }
@@ -132,7 +144,7 @@ export function removeNode(g: Graph, id: string): Graph {
     const fix = (v?: string | null) => (v === id ? keep : v && drop.has(v) ? null : v);
     nodes[k] = { ...m, ...("next" in m ? { next: fix(m.next) } : {}), ...("yes" in m ? { yes: fix(m.yes), no: fix(m.no) } : {}) };
   }
-  return { start: g.start === id ? keep ?? "" : g.start, nodes };
+  return { ...g, start: g.start === id ? keep ?? "" : g.start, nodes };
 }
 function reachable(g: Graph, from: string | null, to: string): boolean {
   const q: Array<string | null | undefined> = [from], seen = new Set<string>();
@@ -217,26 +229,51 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
     finally { setBusy(false); }
   };
   const hasInvite = Object.values(g.nodes).some((n) => n.kind === "invite");
+  // BF_PORTAL_LI_BUILDER_FULLSCREEN_v1 (Todd 2026-12-13: "pop out to full screen with a close button ... On the iPad
+  // it's un-useable") - the builder covers the whole screen (no nav bar or header), each column scrolls on its own,
+  // the flow opens centred, Escape or Close shuts it.
+  const flowRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onDone(false); };
+    window.addEventListener("keydown", esc);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
+  }, [onDone]);
+  useEffect(() => {
+    const el = flowRef.current;
+    if (el) el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2);
+  }, []);
   return (
-    <div style={box} data-testid="li-builder">
+    <div role="dialog" aria-modal="true" aria-label="Sequence builder" data-testid="li-builder"
+      style={{ position: "fixed", inset: 0, zIndex: 5000, background: "var(--ui-surface, #fff)", color: "var(--ui-text)", display: "flex", flexDirection: "column", padding: "12px 16px", boxSizing: "border-box",
+        paddingTop: "max(12px, env(safe-area-inset-top))", paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
         <input aria-label="Sequence name" style={{ ...input, maxWidth: 320, fontWeight: 600 }} value={name} onChange={(e) => setName(e.target.value)} />
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-          <button type="button" style={btn} onClick={() => onDone(false)}>Cancel</button>
           <button type="button" style={primary} disabled={busy} onClick={() => void save()}>Save sequence</button>
+          <button type="button" style={{ ...btn, fontSize: 15, padding: "6px 12px" }} aria-label="Close" onClick={() => onDone(false)}>✕ Close</button>
         </span>
       </div>
       <div style={{ ...box, background: "#f8fafc" }} data-testid="li-who">
         <strong style={{ fontSize: 13 }}>Who to engage</strong>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13, marginTop: 6 }}>
+          <input type="checkbox" aria-label="People I'm already connected with" checked={!!g.connected_only}
+            onChange={(e) => { setSel(null); setG(e.target.checked ? connectionsGraph() : defaultGraph()); }} />
+          People I'm already connected with (starts with a message, no invitation; each person only reaches their own connections)
+        </label>
+        {!g.connected_only && <>
         <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
           <input aria-label="Sales Navigator search URL" placeholder="Paste your Sales Navigator search link (linkedin.com/sales/search/...)" style={{ ...input, flex: "1 1 360px" }} value={search} onChange={(e) => setSearch(e.target.value)} />
           <button type="button" style={btn} disabled={!search.trim()} onClick={() => window.open(search.trim(), "_blank", "noopener")}>Open search</button>
         </div>
         <p style={{ ...muted, margin: "6px 0 0" }}>Open the search, then click <strong>Save to Boreal CRM</strong> in your bookmarks bar on each results page: the 25 people on it go straight into this sequence. You can also add lenders and banks from the CRM from the list of sequences.</p>
+        </>}
+        {g.connected_only && <p style={{ ...muted, margin: "6px 0 0" }}>Fill it from <strong>Import my LinkedIn connections</strong> on the LinkedIn sequences page; each of you only gets your own connections.</p>}
       </div>
       {err && <p role="alert" style={{ color: "#dc2626", fontSize: 13, margin: "0 0 8px" }}>{err.message}</p>}
-      <div style={{ display: "grid", gridTemplateColumns: "190px minmax(0, 1fr) 260px", gap: 12, alignItems: "start" }}>
-        <aside aria-label="Steps you can add">
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(140px, 190px) minmax(0, 1fr) minmax(200px, 280px)", gap: 12, alignItems: "stretch", flex: "1 1 auto", minHeight: 0 }}>
+        <aside aria-label="Steps you can add" style={{ overflowY: "auto", minHeight: 0, WebkitOverflowScrolling: "touch" }}>
           {GROUPS.map(([title, kinds]) => (
             <div key={title} style={{ marginBottom: 8 }}>
               <div style={{ ...muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>{title}</div>
@@ -251,14 +288,14 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
           ))}
           <p style={muted}>{armed ? `Now click a + in the flow to put "${LABEL[armed]}" there.` : "Drag a step onto a + in the flow, or click it and then a +."}</p>
         </aside>
-        <div style={{ overflowX: "auto", padding: 4, border: "1px solid var(--ui-border)", borderRadius: 8, minHeight: 300 }} aria-label="The flow">
+        <div ref={flowRef} style={{ overflow: "auto", padding: 4, border: "1px solid var(--ui-border)", borderRadius: 8, minHeight: 0, WebkitOverflowScrolling: "touch" }} aria-label="The flow">
           <div style={{ textAlign: "center", ...muted }}>Start</div>
           <Drop slot={{ parent: null, port: "next" }} onDrop={add} onPick={pick} />
           <div style={{ width: "max-content", minWidth: "100%" }}>
             <FlowFrom g={g} id={g.start} sel={sel} setSel={setSel} problems={problems} onDrop={add} onPick={pick} depth={0} />
           </div>
         </div>
-        <aside aria-label="Step settings" style={{ ...box, marginBottom: 0 }}>
+        <aside aria-label="Step settings" style={{ ...box, marginBottom: 0, overflowY: "auto", minHeight: 0 }}>
           {!node ? <p style={muted}>Click a step to change it.</p> : (
             <div style={{ display: "grid", gap: 8 }}>
               <strong>{LABEL[node.kind]}</strong>
@@ -390,6 +427,66 @@ function Waiting({ reload }: { reload: number }) {
   );
 }
 
+/** BF_PORTAL_LI_CONNECTIONS_v1 - LinkedIn's Connections.csv (Settings > Data privacy > Get a copy of your data >
+ *  Connections): a few note lines, then First Name, Last Name, URL, Email Address, Company, Position, Connected On. */
+export function parseConnectionsCsv(text: string): Array<Record<string, string>> {
+  const rows: string[][] = []; let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
+    if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const h = rows.findIndex((r) => r.some((c) => c.trim().toLowerCase() === "first name"));
+  if (h < 0) return [];
+  const head = rows[h]!.map((c) => c.trim().toLowerCase());
+  const col = (name: string) => head.indexOf(name);
+  const f = { first: col("first name"), last: col("last name"), url: col("url"), email: col("email address"), company: col("company"), position: col("position"), on: col("connected on") };
+  const at = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
+  return rows.slice(h + 1).filter((r) => r.some((c) => c.trim())).map((r) => ({
+    first_name: at(r, f.first), last_name: at(r, f.last), url: at(r, f.url), email: at(r, f.email), company: at(r, f.company), position: at(r, f.position), connected_on: at(r, f.on),
+  }));
+}
+function ImportConnections({ sequences, onDone }: { sequences: Sequence[]; onDone: () => void }) {
+  const [seq, setSeq] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => { api.get(`${BASE}/connections/count`).then((r) => setCount(unwrap<{ count: number }>(r)?.count ?? 0)).catch(() => setCount(null)); }, [busy]);
+  const run = async (file: File) => {
+    const rows = parseConnectionsCsv(await file.text());
+    if (!rows.length) { setMsg("That isn't LinkedIn's Connections.csv (no First Name column)."); return; }
+    setBusy(true);
+    const tot = { added: 0, updated: 0, skipped: 0, enrolled: 0 };
+    try {
+      for (let i = 0; i < rows.length; i += 500) {
+        setMsg(`Importing ${Math.min(i + 500, rows.length)} of ${rows.length}...`);
+        const r = unwrap<{ added: number; updated: number; skipped: number; enrolled: number }>(await api.post(`${BASE}/connections/import`, { rows: rows.slice(i, i + 500), ...(seq ? { sequence_id: seq } : {}) }));
+        tot.added += r.added ?? 0; tot.updated += r.updated ?? 0; tot.skipped += r.skipped ?? 0; tot.enrolled += r.enrolled ?? 0;
+      }
+      setMsg(`Done: ${tot.added} new contacts, ${tot.updated} already in the CRM${tot.skipped ? `, ${tot.skipped} skipped (no link or email)` : ""}${seq ? `. ${tot.enrolled} added to the sequence` : ""}.`);
+      onDone();
+    } catch (e) { setMsg(errMsg(e, "The import stopped. Run it again: people already imported are matched, not added twice.")); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div style={box} data-testid="li-import-connections">
+      <strong>Import my LinkedIn connections</strong>{count !== null && <span style={muted}> · {count} imported so far</span>}
+      <p style={{ ...muted, margin: "4px 0 8px" }}>On LinkedIn: Me &gt; Settings &gt; Data privacy &gt; Get a copy of your data &gt; Connections. LinkedIn emails you a file within about 10 minutes; choose Connections.csv here. They're added to the Insurance CRM as your connections (tagged linkedin_connection) and only ever come up in your own sessions.</p>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <select aria-label="Add them to" style={{ ...input, width: "auto" }} value={seq} onChange={(e) => setSeq(e.target.value)}>
+          <option value="">Just add them to the CRM</option>
+          {sequences.map((s) => <option key={s.id} value={s.id}>Also add to {s.name}</option>)}
+        </select>
+        <input aria-label="Connections file" type="file" accept=".csv,text/csv" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void run(f); e.target.value = ""; }} />
+      </div>
+      {msg && <p role="status" style={{ ...muted, margin: "6px 0 0" }}>{msg}</p>}
+    </div>
+  );
+}
+
 /** BF_PORTAL_LI_MY_LIMITS_v1 - each person's own invitations and steps a day (Andrew's new account: 10), and their
  *  name for {my_name} and the Team column. */
 function MyLimits({ onSaved }: { onSaved: () => void }) {
@@ -436,8 +533,13 @@ export function LinkedInSequences() {
   const load = useCallback(() => { api.get(`${BASE}/sequences`).then((r) => setList(unwrap<Sequence[]>(r) ?? [])).catch(() => setList([])); setTick((t) => t + 1); }, []);
   useEffect(() => { load(); }, [load]);
   const setStatus = async (s: Sequence, status: string) => { try { await api.patch(`${BASE}/sequences/${s.id}`, { status }); load(); } catch (e) { setMsg(errMsg(e, "Could not change that.")); } };
-  const addPeople = async (s: Sequence, audience: "lenders" | "no_email") => {
-    try { const r = unwrap<{ added: number }>(await api.post(`${BASE}/sequences/${s.id}/enroll`, { audience, limit: 500 })); setMsg(`Added ${r.added} ${audience === "no_email" ? "lenders and banks with no email" : "lenders and banks"} to ${s.name}.`); load(); }
+  const setCap = async (s: Sequence, v: string) => {
+    const val = v.trim() === "" ? null : Math.max(0, Math.min(20, Number(v) || 0));
+    if ((s.invites_per_day ?? null) === val) return;
+    try { await api.patch(`${BASE}/sequences/${s.id}`, { invites_per_day: val }); setMsg(`${s.name}: ${val === null ? "no limit of its own" : `${val} invitations a day each`}.`); load(); } catch (e) { setMsg(errMsg(e, "Could not change that.")); }
+  };
+  const addPeople = async (s: Sequence, audience: "lenders" | "no_email" | "connections") => {
+    try { const r = unwrap<{ added: number }>(await api.post(`${BASE}/sequences/${s.id}/enroll`, { audience, limit: audience === "connections" ? 5000 : 500 })); setMsg(`Added ${r.added} ${audience === "connections" ? "of your connections" : audience === "no_email" ? "lenders and banks with no email" : "lenders and banks"} to ${s.name}.`); load(); }
     catch (e) { setMsg(errMsg(e, "Could not add people.")); }
   };
   const team = async (s: Sequence, join: boolean) => { try { await api.post(`${BASE}/sequences/${s.id}/team`, { join }); load(); } catch (e) { setMsg(errMsg(e, "Could not change the team.")); } };
@@ -479,8 +581,16 @@ export function LinkedInSequences() {
                   <button type="button" style={btn} onClick={() => setEdit(s)}>Edit</button>{" "}
                   <button type="button" style={btn} onClick={() => void team(s, true)}>Join team</button>{" "}
                   <button type="button" style={btn} onClick={() => void team(s, false)}>Leave team</button>{" "}
-                  <button type="button" style={btn} onClick={() => void addPeople(s, "lenders")}>Add lenders and banks</button>{" "}
-                  <button type="button" style={btn} onClick={() => void addPeople(s, "no_email")}>Add no-email only</button>
+                  {s.connected_only ? (
+                    <button type="button" style={btn} onClick={() => void addPeople(s, "connections")}>Add my connections</button>
+                  ) : (<>
+                    <button type="button" style={btn} onClick={() => void addPeople(s, "lenders")}>Add lenders and banks</button>{" "}
+                    <button type="button" style={btn} onClick={() => void addPeople(s, "no_email")}>Add no-email only</button>{" "}
+                    <label style={{ ...muted, display: "inline-flex", gap: 4, alignItems: "center" }}>Invitations a day
+                      <input aria-label={`Invitations a day for ${s.name}`} type="number" min={0} max={20} placeholder="any" defaultValue={s.invites_per_day ?? ""} style={{ ...input, width: 56, padding: "2px 6px" }}
+                        onBlur={(e) => void setCap(s, e.target.value)} />
+                    </label>
+                  </>)}
                 </td>
               </tr>
             ))}</tbody>
@@ -488,6 +598,7 @@ export function LinkedInSequences() {
         </div>
       )}
       {list && list.length === 0 && !edit && <p style={{ ...muted, margin: "0 0 12px" }}>No sequences yet. Click New sequence: the flow and wording are filled in for you to change.</p>}
+      <ImportConnections sequences={(list ?? []).filter((s) => s.connected_only)} onDone={load} />
       <Waiting reload={tick} />
     </section>
   );

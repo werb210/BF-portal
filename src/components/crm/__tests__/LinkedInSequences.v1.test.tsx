@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 
 const get = vi.fn(); const post = vi.fn(); const patch = vi.fn(); const put = vi.fn();
 vi.mock("@/api", () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: (...a: unknown[]) => patch(...a), put: (...a: unknown[]) => put(...a) } }));
-import { LinkedInSequences, defaultGraph, insertAt, problemsOf, removeNode, type Graph } from "../LinkedInSequences";
+import { LinkedInSequences, connectionsGraph, defaultGraph, insertAt, parseConnectionsCsv, problemsOf, removeNode, type Graph } from "../LinkedInSequences";
 
 const SEQ = { id: "s1", name: "PGI lenders", status: "active", graph: defaultGraph(), team: [{ id: "u1", name: "Todd W" }, { id: "u2", name: "Andrew P" }], search_url: "https://www.linkedin.com/sales/search/people?query=x",
   enrolled: 120, active: 100, replied: 3, finished: 2, from_search: 75, accepted: 18, invites_sent: 40, messages_sent: 12, today: 7, acceptance_rate: 45 };
@@ -17,6 +17,7 @@ beforeEach(() => {
   get.mockImplementation(async (path: string) => {
     if (path.endsWith("/sequences")) return { ok: true, data: [SEQ] };
     if (path.includes("/session")) return { ok: true, data: { open: true, hours: "Monday to Friday, 9 am to 4 pm", done_today: 7, daily_limit: 40, invites_today: 3, invites_daily_limit: 20, invites_this_week: 20, weekly_invite_limit: 100, sequences: 1, items: [ITEM(1), ITEM(2, "inmail")] } };
+    if (path.endsWith("/connections/count")) return { ok: true, data: { count: 0 } };
     if (path.endsWith("/me")) return { ok: true, data: { name: null, invites_per_day: 20, actions_per_day: 40 } };
     if (path.endsWith("/pending-accepts")) return { ok: true, data: [
       { enrollment_id: "e9", name: "Paul Troskey", company: "Northview Bank", linkedin_url: null, sequence: "PGI lenders", waiting_for: "accept" },
@@ -50,7 +51,41 @@ describe("the if/then flow", () => {
   });
 });
 
+describe("connections", () => {
+  it("a sequence for my connections starts with a message and passes the rules; an invitation in it is flagged", () => {
+    expect(problemsOf(connectionsGraph())).toEqual({});
+    const g = connectionsGraph();
+    const r = insertAt(g, { parent: null, port: "next" }, "invite");
+    expect(problemsOf(r.graph)[r.id]).toMatch(/no invitation/);
+  });
+  it("reads LinkedIn's Connections.csv (notes first, quoted commas)", () => {
+    const csv = 'Notes:\n"When exporting your connection data, you may notice..."\n\nFirst Name,Last Name,URL,Email Address,Company,Position,Connected On\nJane,Doe,https://www.linkedin.com/in/jane,,"First Bank, N.A.",VP,12 Dec 2026\r\nJohn,Roe,https://www.linkedin.com/in/john,john@x.com,Acme,CEO,01 Jan 2020\n';
+    const rows = parseConnectionsCsv(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ first_name: "Jane", company: "First Bank, N.A.", position: "VP", connected_on: "12 Dec 2026" });
+    expect(rows[1]!.email).toBe("john@x.com");
+  });
+});
+
 describe("LinkedIn sequences", () => {
+  it("the builder opens full screen with Close", async () => {
+    get.mockImplementation(async (path: string) => (path.endsWith("/sequences") ? { ok: true, data: [] } : { ok: true, data: [] }));
+    render(<LinkedInSequences />);
+    fireEvent.click(await screen.findByText("New sequence"));
+    expect(screen.getByRole("dialog", { name: "Sequence builder" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Sequence builder" })).toBeNull();
+  });
+  it("ticking 'already connected' switches to a message-first flow with no search box", async () => {
+    get.mockImplementation(async (path: string) => (path.endsWith("/sequences") ? { ok: true, data: [] } : { ok: true, data: [] }));
+    render(<LinkedInSequences />);
+    fireEvent.click(await screen.findByText("New sequence"));
+    fireEvent.click(screen.getByLabelText("People I'm already connected with"));
+    expect(screen.queryByLabelText("Sales Navigator search URL")).toBeNull();
+    expect(screen.getAllByTestId("li-flow-step")[0]!.textContent).toContain("Message");
+    fireEvent.click(screen.getByText("Save sequence"));
+    await waitFor(() => expect(post.mock.calls[0]![1].graph.connected_only).toBe(true));
+  });
   it("each person sets their own invitations a day", async () => {
     render(<LinkedInSequences />);
     const box = await screen.findByLabelText("My invitations a day");
