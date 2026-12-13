@@ -60,6 +60,17 @@ describe("Insurance: reps", () => {
     expect(screen.getByText("Note: Wants a call")).toBeTruthy();
   });
 
+  it("View their page opens the rep's page in a new tab with a view link", async () => {
+    answer((path) => (path === "/api/v1/bi/field-reps/r1/view-link" ? { ok: true, url: "https://www.boreal.insure/rep/ab12cd#t=xyz" } : undefined));
+    const tab = { location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as any);
+    render(<BIFieldReps />);
+    await screen.findByText("Sam Rep");
+    fireEvent.click(screen.getByRole("button", { name: "View their page" }));
+    await waitFor(() => expect(tab.location.href).toBe("https://www.boreal.insure/rep/ab12cd#t=xyz"));
+    open.mockRestore();
+  });
+
   it("says so when the list cannot be loaded", async () => {
     h.call.mockRejectedValue(new Error("Request failed"));
     render(<BIFieldReps />);
