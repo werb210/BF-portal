@@ -49,7 +49,7 @@ describe("Marketing > Social", () => {
   });
 
   it("takes the picture from the linked article and posts with it (v951)", async () => {
-    h.get.mockImplementation(async (url: string) => (url.includes("/link-preview") ? { preview: { title: "Rates hold", site: "Example News", image_url: "https://cdn.news.example/a.jpg" } }
+    h.get.mockImplementation(async (url: string) => (url.includes("/link-preview") ? { preview: { title: "Rates hold", description: "The bank held rates.", site: "Example News", image_url: "https://cdn.news.example/a.jpg" } }
       : url.includes("/accounts") ? { networks: NETWORKS, accounts: ACCOUNTS, ready: true } : { posts: [] }));
     h.post.mockResolvedValue({ post: { id: "p2", status: "published", account_ids: ["a1"], results: {} } });
     render(<SocialPanel />);
@@ -60,9 +60,10 @@ describe("Marketing > Social", () => {
     fireEvent.blur(link);
     expect((await screen.findByTestId("social-link-found")).textContent).toContain("Rates hold");
     expect(h.get).toHaveBeenCalledWith("/api/social/link-preview?url=https%3A%2F%2Fnews.example%2Fstory");
+    expect((screen.getByTestId("social-headline") as HTMLInputElement).value).toBe("Rates hold"); // BF_PORTAL_SOCIAL_HEADLINE_v1
     fireEvent.click(screen.getAllByRole("checkbox")[0]!);
     fireEvent.click(screen.getByTestId("social-send"));
-    await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/social/posts", { body: "Worth a read", link_url: "https://news.example/story", image_url: "https://cdn.news.example/a.jpg", account_ids: ["a1"], scheduled_at: null }));
+    await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/social/posts", { body: "Worth a read", link_url: "https://news.example/story", image_url: "https://cdn.news.example/a.jpg", link_title: "Rates hold", link_description: "The bank held rates.", account_ids: ["a1"], scheduled_at: null }));
   });
 
   it("says so when the article has no picture, and does not look up a half-typed link (v951)", async () => {

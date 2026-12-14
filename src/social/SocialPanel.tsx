@@ -35,13 +35,17 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
   // BF_PORTAL_v951_SOCIAL_LINK_PREVIEW - the linked article's picture and headline are read when the link is entered.
   const [article, setArticle] = useState<{ state: "idle" | "reading" | "found" | "none"; title?: string | null; site?: string | null; text?: string }>({ state: "idle" });
   const [imageFromLink, setImageFromLink] = useState(false);
+  // BF_PORTAL_SOCIAL_HEADLINE_v1 - the article's headline and summary, shown (and editable) as LinkedIn's card under the message.
+  const [headline, setHeadline] = useState("");
+  const [summary, setSummary] = useState("");
   const readLink = async (raw: string) => {
     const url = raw.trim();
     if (!/^https:\/\/\S+\.\S+/i.test(url)) { setArticle({ state: "idle" }); return; }
     setArticle({ state: "reading" });
     try {
-      const r = await api.get<{ preview?: { title?: string | null; site?: string | null; image_url?: string | null } }>(`/api/social/link-preview?url=${encodeURIComponent(url)}`);
+      const r = await api.get<{ preview?: { title?: string | null; description?: string | null; site?: string | null; image_url?: string | null } }>(`/api/social/link-preview?url=${encodeURIComponent(url)}`);
       const p = r?.preview;
+      setHeadline(p?.title ?? ""); setSummary(p?.description ?? "");
       if (p?.image_url && (!image || imageFromLink)) { setImage(p.image_url); setPreview(p.image_url); setImageFromLink(true); }
       setArticle(p?.image_url ? { state: "found", title: p.title ?? null, site: p.site ?? null } : { state: "none", title: p?.title ?? null, text: "That page has no picture to use. You can add one yourself." });
     } catch (e) { setArticle({ state: "none", text: errText(e, "The article's picture could not be read. You can add one yourself.") }); }
@@ -107,12 +111,12 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
   const send = async () => {
     setBusy(true); setNote(null);
     try {
-      const r = await api.post<{ post: Post }>("/api/social/posts", { body, link_url: link || null, image_url: image || null, account_ids: [...picked], scheduled_at: when ? new Date(when).toISOString() : null });
+      const r = await api.post<{ post: Post }>("/api/social/posts", { body, link_url: link || null, image_url: image || null, ...(link ? { link_title: headline.trim() || null, link_description: summary.trim() || null } : {}), account_ids: [...picked], scheduled_at: when ? new Date(when).toISOString() : null });
       const p = r?.post;
       if (p?.status === "scheduled") setNote({ ok: true, text: `Scheduled for ${new Date(p.scheduled_at!).toLocaleString()}.` });
       else if (p?.status === "published") setNote({ ok: true, text: "Posted to every account." });
       else setNote({ ok: false, text: "Some accounts did not take it. See the list below." });
-      setBody(""); setLink(""); setImage(""); setPreview(""); setWhen("");
+      setBody(""); setLink(""); setImage(""); setPreview(""); setWhen(""); setHeadline(""); setSummary("");
       await load();
     } catch (e) { setNote({ ok: false, text: errText(e, "The post did not go out.") }); }
     finally { setBusy(false); }
@@ -206,7 +210,7 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
           ))}
           {maya.drafts.length ? <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>Check every draft before posting. Maya can get facts wrong.</span> : null}
         </div>
-        <label style={{ display: "flex", flexDirection: "column", fontSize: 13 }}>Post
+        <label style={{ display: "flex", flexDirection: "column", fontSize: 13 }}>{link ? "Your message (shows above the article)" : "Post"}
           <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} data-testid="social-body" />
         </label>
         <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>{body.length} characters</span>
@@ -214,6 +218,16 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
         {article.state === "reading" ? <span role="status" style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>Reading the article's picture...</span> : null}
         {article.state === "found" ? <span role="status" data-testid="social-link-found" style={{ fontSize: 13, color: "var(--ui-text)" }}>Picture taken from the article{article.title ? `: "${article.title}"` : ""}{article.site ? ` (${article.site})` : ""}. Remove or change it below if you want another.</span> : null}
         {article.state === "none" ? <span role="status" data-testid="social-link-none" style={{ fontSize: 13, color: "#b45309" }}>{article.text}</span> : null}
+        {link && article.state !== "idle" && article.state !== "reading" ? (
+          <div data-testid="social-article-card" style={{ border: "1px solid var(--ui-border, #d0d7de)", borderRadius: 8, overflow: "hidden", maxWidth: 520 }}>
+            {preview ? <img src={preview} alt="" style={{ width: "100%", maxHeight: 220, objectFit: "cover", display: "block" }} /> : null}
+            <div style={{ padding: 10, display: "grid", gap: 6 }}>
+              <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>How the article shows under your message{article.site ? ` (${article.site})` : ""}</span>
+              <input aria-label="Article headline" data-testid="social-headline" value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Headline" style={{ fontWeight: 600 }} />
+              <input aria-label="Article summary" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Summary (optional)" style={{ fontSize: 13 }} />
+            </div>
+          </div>
+        ) : null}
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <label className="ui-button ui-button--secondary" style={{ cursor: "pointer" }}>{image ? "Change picture" : "Add a picture"}
             <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPicture(f); }} />
