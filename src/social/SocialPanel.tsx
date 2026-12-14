@@ -6,7 +6,7 @@ import { api, rawApiFetch } from "@/api";
 type NetworkInfo = { key: string; label: string; provider: string; configured: boolean; settings: string[] };
 type Account = { id: string; network: string; name: string; status: string; last_error: string | null };
 type Result = { ok: boolean; network?: string; name?: string; url?: string | null; error?: string; note?: string; external_id?: string };
-type Post = { id: string; body: string; link_url: string | null; image_url: string | null; account_ids: string[]; scheduled_at: string | null; status: string; results: Record<string, Result>; created_at: string; published_at: string | null };
+type Post = { id: string; body: string; link_url: string | null; image_url: string | null; account_ids: string[]; scheduled_at: string | null; status: string; results: Record<string, Result>; created_at: string; published_at: string | null; reshare_of?: string | null };
 
 const STATUS: Record<string, string> = { scheduled: "Scheduled", publishing: "Posting…", published: "Posted", partial: "Posted to some", failed: "Not posted", cancelled: "Cancelled" };
 const PROVIDER_LABEL: Record<string, string> = { meta: "Facebook and Instagram", threads: "Threads", linkedin: "LinkedIn", x: "X", google: "Google Business Profile", bluesky: "Bluesky" };
@@ -130,6 +130,13 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
   const profiles = accounts.filter((a) => a.network === "linkedin" && !/\(page\)\s*$/.test(a.name));
   const [share, setShare] = useState<{ postId: string; picked: Set<string>; text: string; busy: boolean } | null>(null);
   const canShare = (p: Post) => Object.entries(p.results ?? {}).some(([id, r]) => r?.ok && r.network === "linkedin" && /^urn:li:(share|ugcPost):/.test(String(r.external_id ?? "")) && /\(page\)\s*$/.test(accounts.find((a) => a.id === id)?.name ?? ""));
+  // BF_PORTAL_SOCIAL_HIDE_SHARED_v1 - profiles that already carry this post (posted directly, or shared before).
+  const notYetShared = (p: Post) => {
+    const urns = Object.values(p.results ?? {}).filter((r) => r?.ok && r.external_id).map((r) => String(r.external_id));
+    const done = new Set(Object.entries(p.results ?? {}).filter(([, r]) => r?.ok).map(([id]) => id));
+    for (const q of posts) if (q.reshare_of && urns.includes(q.reshare_of)) for (const [id, r] of Object.entries(q.results ?? {})) if (r?.ok) done.add(id);
+    return profiles.filter((a) => !done.has(a.id));
+  };
   const doShare = async () => {
     if (!share) return;
     setShare({ ...share, busy: true });
@@ -241,13 +248,13 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
               <strong>{STATUS[p.status] ?? p.status}</strong>
               <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>{new Date(p.scheduled_at ?? p.published_at ?? p.created_at).toLocaleString()}</span>
               {p.status === "scheduled" ? <button type="button" className="ui-button ui-button--secondary" onClick={() => void cancel(p)}>Cancel</button> : null}
-              {canShare(p) && profiles.length ? <button type="button" className="ui-button ui-button--secondary" onClick={() => setShare({ postId: p.id, picked: new Set(), text: "", busy: false })}>Share to profiles</button> : null}
+              {canShare(p) && notYetShared(p).length ? <button type="button" className="ui-button ui-button--secondary" onClick={() => setShare({ postId: p.id, picked: new Set(), text: "", busy: false })}>Share to profiles</button> : null}
             </div>
             <div style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{p.body}</div>
             {share?.postId === p.id ? (
               <div data-testid="share-to-profiles" style={{ border: "1px solid var(--ui-border)", borderRadius: 8, padding: 10, margin: "6px 0", display: "flex", flexDirection: "column", gap: 6 }}>
                 <span style={{ fontSize: 13 }}>Share this LinkedIn post on:</span>
-                {profiles.map((a) => (
+                {(posts.find((x) => x.id === share.postId) ? notYetShared(posts.find((x) => x.id === share.postId)!) : profiles).map((a) => (
                   <label key={a.id} style={{ fontSize: 13, display: "flex", gap: 6 }}>
                     <input type="checkbox" checked={share.picked.has(a.id)} onChange={(e) => setShare((s) => { if (!s) return s; const n = new Set(s.picked); if (e.target.checked) n.add(a.id); else n.delete(a.id); return { ...s, picked: n }; })} />
                     {a.name}
