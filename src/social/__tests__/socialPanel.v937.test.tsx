@@ -88,4 +88,20 @@ describe("Marketing > Social", () => {
     expect(screen.getByText("Instagram needs a picture.")).toBeTruthy();
     expect((screen.getByTestId("social-send") as HTMLButtonElement).disabled).toBe(true);
   });
+  // BF_PORTAL_SOCIAL_HIDE_SHARED_v1
+  it("hides Share to profiles once every profile has the post", async () => {
+    const LI = [{ id: "pg", network: "linkedin", name: "Boreal Risk Management (page)", status: "connected", last_error: null }, { id: "td", network: "linkedin", name: "Todd", status: "connected", last_error: null }, { id: "an", network: "linkedin", name: "Andrew", status: "connected", last_error: null }];
+    const page = { id: "p1", body: "Big news", link_url: null, image_url: null, account_ids: ["pg"], scheduled_at: null, status: "published", created_at: "2026-12-13", published_at: "2026-12-13", results: { pg: { ok: true, network: "linkedin", external_id: "urn:li:share:1" } } };
+    const shareTodd = { id: "p2", body: "", link_url: null, image_url: null, account_ids: ["td"], scheduled_at: null, status: "published", created_at: "2026-12-13", published_at: "2026-12-13", reshare_of: "urn:li:share:1", results: { td: { ok: true, network: "linkedin", external_id: "urn:li:share:2" } } };
+    const shareAndrew = { ...shareTodd, id: "p3", account_ids: ["an"], results: { an: { ok: true, network: "linkedin", external_id: "urn:li:share:3" } } };
+    const setup = (posts: unknown[]) => h.get.mockImplementation(async (url: string) => (url.includes("/accounts") ? { networks: NETWORKS, accounts: LI, ready: true } : { posts }));
+    setup([page, shareTodd]);
+    const { unmount } = render(<SocialPanel />);
+    expect(await screen.findByText("Share to profiles")).toBeTruthy();
+    unmount();
+    setup([page, shareTodd, shareAndrew]);
+    render(<SocialPanel />);
+    await screen.findAllByText("Big news");
+    expect(screen.queryByText("Share to profiles")).toBeNull();
+  });
 });
