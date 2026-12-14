@@ -73,7 +73,7 @@ export function defaultGraph(): Graph {
     m2: { kind: "message", text: "Thanks for connecting, {first_name}. Personal guarantee insurance helps hesitant business owners say yes to the guarantee, so {company} can close more loans. Happy to send the one-page summary if it's useful.\n\n{my_name}", next: "rep" },
     rep: { kind: "if_replied", timeout_days: 5, yes: "end1", no: "m4" },
     end1: { kind: "end" },
-    m4: { kind: "message", text: "{first_name}, following up in case this is useful: it's optional for the borrower and never a condition of credit. Would a 15-minute call next week work?\n\n{my_name}", next: "end2" },
+    m4: { kind: "message", text: "{first_name}, following up in case this is useful: happy to send the one-page summary and walk you through how lenders are using it. Would a 15-minute call next week work?\n\n{my_name}", next: "end2" },
     end2: { kind: "end" },
     inmail: { kind: "inmail", subject: "Personal guarantee insurance for {company}'s borrowers", text: "Hi {first_name}, I sent a connection request a few days ago. We work with US lenders on personal guarantee insurance, which helps owners who hesitate at the guarantee say yes. Worth a short call?\n\n{my_name}", next: "hasEmail" },
     hasEmail: { kind: "if_has_email", yes: "email", no: "task" },
@@ -90,7 +90,7 @@ export function connectionsGraph(): Graph {
     m1: { kind: "message", text: "Hi {first_name}, quick note from Boreal Risk Management: Personal Guarantee Insurance from PGicover is now open to US lenders. It helps business owners who hesitate at the personal guarantee say yes. If you lend to small businesses (or know someone who does), I'd be glad to share the one-page summary.\n\n{my_name}", next: "r1" },
     r1: { kind: "if_replied", timeout_days: 5, yes: "e1", no: "m2" },
     e1: { kind: "end" },
-    m2: { kind: "message", text: "{first_name}, following up in case this is useful for you or someone you know. It's optional for the borrower and never a condition of credit. Happy to send details.\n\n{my_name}", next: "e2" },
+    m2: { kind: "message", text: "{first_name}, following up in case this is useful for you or someone you know. Happy to send the one-page summary and walk you through how lenders are using it.\n\n{my_name}", next: "e2" },
     e2: { kind: "end" },
   } };
 }
