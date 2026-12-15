@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 // BF_PORTAL_OUTLOOK_ADDIN_ACTIONS_v1 - the Outlook sidebar: Reply, Log this email and the PGI outreach status.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+// Loaded as text and run, so the test exercises the real sidebar behaviour.
+import script from "../../public/outlook/taskpane.js?raw";
 
-const script = readFileSync(join(process.cwd(), "public", "outlook", "taskpane.js"), "utf8");
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 function setup(item: any) {
