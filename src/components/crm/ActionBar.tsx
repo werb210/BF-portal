@@ -7,9 +7,9 @@ import { SmsPopup } from "./popups/SmsPopup";
 import TaskModal from "@/components/tasks/TaskModal";
 import { MeetingPopup } from "./popups/MeetingPopup";
 import { EmailLogPopup } from "./popups/EmailLogPopup"; // BF_PORTAL_v789_BI_ACTIVITY
-import type { CrmTarget } from "@/api/biCrmActivity";
+import { logBiActivity, type CrmTarget } from "@/api/biCrmActivity";
 
-type Action = "note" | "email" | "call" | "sms" | "task" | "meeting";
+type Action = "note" | "email" | "call" | "sms" | "task" | "meeting" | "logemail";
 
 // BF_PORTAL_UNIFIED_TASK_MODAL_v1 - CRM Task action uses the shared task modal with the current record locked.
 // BF_PORTAL_BLOCK_v334_BI_ACTIONBAR_v1 — optional Edit/Delete so BI can adopt this
@@ -71,6 +71,7 @@ export function ActionBar({ scope, contactEmail, contactPhone, contactName, goog
         )}
         <ActionBtn label="Note" onClick={() => setOpen("note")} />
         <ActionBtn label="Email" onClick={() => setOpen("email")} />
+        {target === "bi" && <ActionBtn label="Log email" onClick={() => setOpen("logemail")} testId="crm-log-email" />}
         <ActionBtn
           label="Call"
           onClick={() => {
@@ -101,7 +102,14 @@ export function ActionBar({ scope, contactEmail, contactPhone, contactName, goog
       {open === "note" && (
         <NotePopup scope={scope} target={target} onClose={close} onCreated={() => { onAction?.("note"); onChanged?.(); }} />
       )}
+      {/* BF_PORTAL_BI_SEND_EMAIL_v1 (Andrew 2026-12-14): Email on an Insurance record sends from the person's own mailbox
+          (same composer as Financial) and logs it on the BI timeline; "Log email" stays for mail sent elsewhere. */}
       {open === "email" && target === "bi" && (
+        <O365ComposeModal open initialTo={contactEmail ?? ""} recipientName={contactName ?? undefined} onClose={close}
+          onSentMessage={(m) => { void logBiActivity(scope, { event_type: "email", body: m.text, meta: { direction: "outbound", address: m.to.join(", "), subject: m.subject, ...(m.scheduledFor ? { scheduled_for: m.scheduledFor } : {}) } }).catch((e) => console.warn("[crm] BI email log failed", e)).finally(() => onChanged?.()); }}
+          onSent={() => { onAction?.("email"); }} />
+      )}
+      {open === "logemail" && target === "bi" && (
         <EmailLogPopup scope={scope} defaultEmail={contactEmail} onClose={close} onLogged={() => { onAction?.("email"); onChanged?.(); }} />
       )}
       {open === "email" && target !== "bi" && (

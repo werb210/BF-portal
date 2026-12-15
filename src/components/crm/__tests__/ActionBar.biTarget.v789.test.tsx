@@ -14,6 +14,10 @@ const h = vi.hoisted(() => {
 vi.mock("@/api", () => ({ api: h.apiFn, default: h.apiFn, apiGetEnvelope: vi.fn(), rawApiFetch: vi.fn() }));
 vi.mock("@/offline/outbox", () => ({ postOrQueue: h.postOrQueue }));
 vi.mock("@/dialer/actions", () => ({ startOutboundPstn: vi.fn() }));
+// BF_PORTAL_BI_SEND_EMAIL_v1 - the real composer is tested on its own; here it just reports a sent message.
+vi.mock("@/components/communications/O365ComposeModal", () => ({
+  default: (p: any) => <button type="button" onClick={() => { p.onSentMessage?.({ to: ["jane@example.com"], subject: "Hello", text: "Hi Jane", scheduledFor: null }); p.onSent?.(); p.onClose(); }}>Send now</button>,
+}));
 
 import { ActionBar } from "@/components/crm/ActionBar";
 
@@ -100,12 +104,23 @@ describe("ActionBar target=bi on a contact", () => {
     expectNoBfCrmCall();
   });
 
-  it("Email opens the log form and posts event_type email", async () => {
+  it("Email sends from the composer and logs it on the BI record", async () => {
     renderBar();
     fireEvent.click(screen.getByRole("button", { name: "Email" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send now" }));
+    await waitFor(() => expect(lastPost()).toBeDefined());
+    const [path, init] = lastPost();
+    expect(path).toBe(CONTACT_PATH);
+    expect(init.body).toMatchObject({ event_type: "email", body: "Hi Jane", meta: { direction: "outbound", address: "jane@example.com", subject: "Hello" } });
+  });
+
+  it("Log email opens the log form and posts event_type email", async () => {
+    renderBar();
+    fireEvent.click(screen.getByTestId("crm-log-email"));
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Quote attached" } });
     fireEvent.change(screen.getByLabelText("Email text"), { target: { value: "Here is the quote." } });
-    fireEvent.click(screen.getByRole("button", { name: "Log email" }));
+    const btns = screen.getAllByRole("button", { name: "Log email" });
+    fireEvent.click(btns[btns.length - 1]!);
     await waitFor(() => expect(lastPost()).toBeDefined());
     const [path, init] = lastPost();
     expect(path).toBe(CONTACT_PATH);
