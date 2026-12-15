@@ -105,6 +105,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:ci
       - run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144 # BF_PORTAL_IOS_BUILD_MEMORY_v1 - the Mac runner ran out of memory
       - name: Verify artifact
         run: test -f dist/index.html
       - run: npx cap sync ios
