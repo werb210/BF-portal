@@ -559,8 +559,8 @@ export default function BIContactDetailPage() {
                   Data is unchanged; <ActivityTimeline> is controlled via items. */}
               <ActivityTimeline items={timelineItems} previews={timelinePreviews} />
 
-              <BIContactCommsFeed contactId={id} refreshKey={refreshKey} />
-              <BIContactTimeline contactId={id} refreshKey={refreshKey} />
+              <BIContactCommsFeed contactId={id} refreshKey={refreshKey} reply={{ contactId: id, email: contact.email, name: contact.full_name, onSent: refresh }} />
+              <BIContactTimeline contactId={id} refreshKey={refreshKey} reply={{ contactId: id, email: contact.email, name: contact.full_name, onSent: refresh }} />
               <BIContactDocuments contactId={id} refreshKey={refreshKey} />
 
               {contact.notes && (

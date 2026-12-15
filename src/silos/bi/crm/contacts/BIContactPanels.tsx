@@ -9,6 +9,32 @@ import { api } from "@/api";
 import { normalizeBiActivity, type BiActivityRow } from "@/api/biCrmActivity";
 import { openAuthedFile } from "@/lib/authedMedia";
 import { confirmAction } from "@/lib/confirmAction";
+import O365ComposeModal from "@/components/communications/O365ComposeModal";
+import { logBiActivity } from "@/api/biCrmActivity";
+
+// BF_PORTAL_BI_REPLY_v1 (Andrew 2026-12-14) - "Reply" on an Insurance email or reply: the same composer as Financial,
+// sent from the person's own mailbox, to the contact, "Re:" the subject, and logged on the BI timeline.
+export type ReplyTarget = { contactId: string; email: string | null; name?: string | null; onSent?: () => void };
+function ReplyButton({ target, subject }: { target?: ReplyTarget; subject: string | null }) {
+  const [open, setOpen] = useState(false);
+  if (!target?.email) return null;
+  const re = subject ? (/^re:/i.test(subject) ? subject : `Re: ${subject}`) : "";
+  return (
+    <>
+      <button type="button" data-testid="bi-reply" onClick={() => setOpen(true)}
+        style={{ marginTop: 6, padding: "4px 10px", borderRadius: 6, border: "1px solid var(--ui-border, #475569)", background: "transparent", color: "var(--ui-text)", cursor: "pointer", fontSize: 13 }}>
+        Reply
+      </button>
+      {open && (
+        <O365ComposeModal open initialTo={target.email} initialSubject={re} recipientName={target.name ?? undefined} onClose={() => setOpen(false)}
+          onSentMessage={(m) => { void logBiActivity({ kind: "contact", id: target.contactId }, { event_type: "email", body: m.text, meta: { direction: "outbound", address: m.to.join(", "), subject: m.subject } })
+            .catch((e) => console.warn("[crm] BI reply log failed", e)).finally(() => target.onSent?.()); }} />
+      )}
+    </>
+  );
+}
+/** A flow email logs its subject in the body ("Brokers - United States: <subject>"); show that rather than "(no subject)". */
+const subjectOf = (subject: string | null, body: string | null | undefined) => subject ?? (body ? (body.split("\n")[0] ?? "").slice(0, 160) || null : null);
 
 const base = (contactId: string) => `/api/v1/bi/crm/contacts/${encodeURIComponent(contactId)}`;
 
@@ -106,7 +132,7 @@ function metaText(row: BiActivityRow, key: string): string | null {
   return text(row.meta?.[key]);
 }
 
-export function BIContactCommsFeed({ contactId, refreshKey }: { contactId: string; refreshKey?: number }) {
+export function BIContactCommsFeed({ contactId, refreshKey, reply }: { contactId: string; refreshKey?: number; reply?: ReplyTarget }) {
   const { items, loading, error } = useBiList(`${base(contactId)}/activity`, commsRows, refreshKey);
   return (
     <Panel title="Emails and calls" testId="bi-contact-comms-feed">
@@ -114,7 +140,7 @@ export function BIContactCommsFeed({ contactId, refreshKey }: { contactId: strin
       {items.map((row) => {
         const isEmail = row.event_type === "email";
         const direction = metaText(row, "direction");
-        const subject = metaText(row, "subject");
+        const subject = subjectOf(metaText(row, "subject"), row.body);
         const duration = Number(row.meta?.duration_sec ?? 0);
         return (
           <article key={row.id} data-testid={`bi-comms-${row.event_type}`} style={item}>
@@ -129,8 +155,9 @@ export function BIContactCommsFeed({ contactId, refreshKey }: { contactId: strin
                 {duration > 0 ? `${row.outcome ? " - " : ""}${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, "0")}` : ""}
               </div>
             )}
-            {row.body && <div style={{ ...muted, whiteSpace: "pre-wrap", marginTop: 4 }}>{row.body}</div>}
+            {row.body && row.body !== subject && <div style={{ ...muted, whiteSpace: "pre-wrap", marginTop: 4 }}>{row.body}</div>}
             {row.actor_name && <div style={{ ...muted, marginTop: 4 }}>{row.actor_name}</div>}
+            {isEmail && <ReplyButton target={reply} subject={subject} />}
           </article>
         );
       })}
@@ -155,7 +182,7 @@ function timelineRows(raw: unknown): TimelineEntry[] {
     .sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
 }
 
-export function BIContactTimeline({ contactId, refreshKey }: { contactId: string; refreshKey?: number }) {
+export function BIContactTimeline({ contactId, refreshKey, reply }: { contactId: string; refreshKey?: number; reply?: ReplyTarget }) {
   const { items, loading, error } = useBiList(`${base(contactId)}/timeline`, timelineRows, refreshKey);
   const [filter, setFilter] = useState("all");
   const kinds = useMemo(() => Array.from(new Set(items.map((i) => i.kind))).sort(), [items]);
@@ -183,6 +210,7 @@ export function BIContactTimeline({ contactId, refreshKey }: { contactId: string
           <PreviewLine text={previews[e.id]} />
           {e.body && <div style={{ ...muted, whiteSpace: "pre-wrap", marginTop: 4 }}>{e.body}</div>}
           {e.actor && <div style={{ ...muted, marginTop: 4 }}>{e.actor}</div>}
+          {(e.kind === "email" || /\breplied\b/i.test(`${e.title ?? ""} ${e.body ?? ""}`)) && <ReplyButton target={reply} subject={e.kind === "email" ? subjectOf(e.title, e.body) : null} />}
         </article>
       ))}
     </Panel>
