@@ -8,6 +8,7 @@
   var BI_API = "https://bi-server-cse0apamgkheb9d5.canadacentral-01.azurewebsites.net"; // BI contacts live in BI-Server
   var PORTAL = "https://staff.boreal.financial";
   var KEY = "boreal.outlook.auth";
+  var TEAM = /@(boreal\.(financial|insure)|keystonecrm\.online)$/;
   var app = document.getElementById("app");
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
@@ -78,7 +79,14 @@
     var item = Office.context && Office.context.mailbox && Office.context.mailbox.item;
     if (!item) return null;
     var from = item.from || item.sender;
-    return from ? { email: String(from.emailAddress || "").toLowerCase(), name: from.displayName || "" } : null;
+    if (!from) return null;
+    var email = String(from.emailAddress || "").toLowerCase();
+    // BF_PORTAL_OUTLOOK_ADDIN_ACTIONS_v1 - an email we sent (Sent Items): look up who it went to instead.
+    if (TEAM.test(email) && item.to && item.to.length) {
+      var to = item.to.find(function (r) { return !TEAM.test(String(r.emailAddress || "").toLowerCase()); }) || item.to[0];
+      return { email: String(to.emailAddress || "").toLowerCase(), name: to.displayName || "", outbound: true };
+    }
+    return { email: email, name: from.displayName || "", outbound: false };
   }
   function when(iso) { if (!iso) return "never"; var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
   function money(n) { var v = Number(n); return isFinite(v) && v > 0 ? "$" + v.toLocaleString() : ""; }
@@ -87,7 +95,7 @@
     if (!readAuth()) return showSignIn();
     var s = currentSender();
     if (!s || !s.email) return render('<p class="muted">Open an email to see the sender in the CRM.</p>');
-    if (/@(boreal\.(financial|insure)|keystonecrm\.online)$/.test(s.email)) return render('<p class="muted">' + esc(s.name || s.email) + " is on the Boreal team.</p>");
+    if (TEAM.test(s.email)) return render('<p class="muted">' + esc(s.name || s.email) + " is on the Boreal team.</p>");
     render('<p class="muted">Looking up ' + esc(s.email) + "…</p>");
     try {
       var card = await call("/api/crm/outlook-card?email=" + encodeURIComponent(s.email));
@@ -100,16 +108,77 @@
     }
   }
 
+  // BF_PORTAL_OUTLOOK_ADDIN_ACTIONS_v1 (Todd 2026-12-15) - Reply, Log this email, and the PGI outreach status with
+  // "Mark followed up", so a prospect's reply can be handled without leaving Outlook.
+  function itemText() {
+    return new Promise(function (resolve) {
+      var item = Office.context.mailbox.item;
+      try { item.body.getAsync(Office.CoercionType.Text, function (r) { resolve(r.status === "succeeded" ? String(r.value || "") : ""); }); }
+      catch (e) { resolve(""); }
+    });
+  }
+  async function logEmail(c, sender) {
+    var item = Office.context.mailbox.item;
+    var subject = String(item.subject || "").slice(0, 300);
+    var text = (await itemText()).replace(/\r/g, "").trim().slice(0, 5000);
+    var inbound = !(sender && sender.outbound);
+    if (c.silo === "BI") {
+      return call(BI_API + "/api/v1/bi/crm/outreach/contacts/" + encodeURIComponent(c.id) + "/activity", { method: "POST", body: JSON.stringify({
+        event_type: "email", body: text, meta: { direction: inbound ? "inbound" : "outbound", address: sender ? sender.email : null, subject: subject, source: "outlook" },
+      }) });
+    }
+    return call("/api/crm/contacts/" + encodeURIComponent(c.id) + "/notes", { method: "POST", headers: { "X-Silo": c.silo }, body: JSON.stringify({
+      body: (inbound ? "Email received" : "Email sent") + (subject ? ": " + subject : "") + (text ? "\n\n" + text : ""),
+    }) });
+  }
+  var STAGE = { sent: "Emailed", opened: "Opened", clicked: "Clicked", replied: "Replied", booked: "Call booked", initial_call: "Initial call", demo: "Demo", met: "Met", signed_up: "Signed up", lost: "Not interested" };
+  async function pgiStatus(c, box) {
+    try {
+      var d = await call(BI_API + "/api/v1/bi/engagement/contacts/" + encodeURIComponent(c.id));
+      var e = d.contact || d;
+      var due = e.follow_up_due_at ? new Date(e.follow_up_due_at) : null;
+      box.innerHTML = '<span class="muted">PGI outreach: </span><b>' + esc(STAGE[e.stage] || e.stage || "") + "</b>" +
+        (e.flow_name ? ' <span class="muted">· ' + esc(e.flow_name) + "</span>" : "") +
+        (due ? '<div class="muted">Follow-up ' + (due < new Date() ? "overdue since " : "due ") + esc(when(e.follow_up_due_at)) + (e.follow_up_reason ? " (" + esc(String(e.follow_up_reason).replace(/_/g, " ")) + ")" : "") + "</div>" : "") +
+        (due ? '<div class="row"><button class="quiet" data-fu="1">Mark followed up</button></div>' : "");
+      var b = box.querySelector("[data-fu]");
+      if (b) b.onclick = async function () {
+        b.disabled = true;
+        try { await call(BI_API + "/api/v1/bi/engagement/contacts/" + encodeURIComponent(c.id) + "/action", { method: "POST", body: JSON.stringify({ action: "followed_up" }) }); pgiStatus(c, box); }
+        catch (err) { b.disabled = false; box.insertAdjacentHTML("beforeend", '<p class="err">' + esc(err.message) + "</p>"); }
+      };
+    } catch (err) {
+      box.innerHTML = /not_tracked|404/.test(err.message) ? '<span class="muted">Not in a PGI email flow.</span>' : "";
+    }
+  }
+
   function showContacts(list) {
-    render(list.map(function (c) {
+    var sender = currentSender();
+    render(list.map(function (c, i) {
       var apps = (c.applications || []).map(function (a) { return "<li>" + esc(a.name || "Application") + " · " + esc(String(a.pipeline_state || "").replace(/_/g, " ").toLowerCase()) + (money(a.requested_amount) ? " · " + money(a.requested_amount) : "") + "</li>"; }).join("");
       return '<div class="card"><span class="chip">' + esc(c.silo) + "</span>" + (c.lead_status ? '<span class="chip">' + esc(c.lead_status) + "</span>" : "") +
         '<div class="name row">' + esc(c.name || "(no name)") + "</div>" +
         '<div class="muted">' + esc([c.job_title, c.company].filter(Boolean).join(" · ")) + "</div>" +
         '<div class="row muted">Owner: ' + esc(c.owner || "unassigned") + " · Last activity: " + esc(when(c.last_activity_at)) + "</div>" +
         (apps ? '<div class="row"><span class="muted">Deals</span><ul>' + apps + "</ul></div>" : "") +
-        '<div class="row"><a class="btn" target="_blank" rel="noopener" href="' + PORTAL + esc(c.path) + '">Open in portal</a></div></div>';
+        (c.silo === "BI" ? '<div class="row" id="pgi-' + i + '"><span class="muted">Checking PGI outreach…</span></div>' : "") +
+        '<div class="row"><a class="btn" target="_blank" rel="noopener" href="' + PORTAL + esc(c.path) + '">Open in portal</a> ' +
+        '<button class="quiet" data-reply="' + i + '">Reply</button> <button class="quiet" data-log="' + i + '">Log this email</button></div>' +
+        '<p class="ok" id="msg-' + i + '"></p></div>';
     }).join(""));
+    list.forEach(function (c, i) {
+      if (c.silo === "BI") pgiStatus(c, document.getElementById("pgi-" + i));
+      document.querySelector('[data-reply="' + i + '"]').onclick = function () {
+        // Outlook's own reply window: it sends from your mailbox; press "Log this email" on the sent copy to file it.
+        try { Office.context.mailbox.item.displayReplyForm(""); } catch (e) { /* reading pane only */ }
+      };
+      document.querySelector('[data-log="' + i + '"]').onclick = async function () {
+        var btn = this, msg = document.getElementById("msg-" + i);
+        btn.disabled = true; msg.className = "ok"; msg.textContent = "Logging…";
+        try { await logEmail(c, sender); msg.textContent = "Logged on the contact's timeline."; }
+        catch (err) { btn.disabled = false; msg.className = "err"; msg.textContent = err.message === "signin" ? "Please sign in again." : err.message; }
+      };
+    });
   }
 
   function showAdd(s, companies, silos) {
