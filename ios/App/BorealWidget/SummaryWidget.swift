@@ -10,8 +10,9 @@ struct BorealSummaryWidget: Widget {
         AppIntentConfiguration(kind: "BorealPortalSummary", intent: SummaryConfiguration.self, provider: SummaryProvider()) { entry in
             SummaryWidgetView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
         }
-        .configurationDisplayName("Boreal Portal")
-        .description("Your actionable Boreal command centre.")
+        // BF_PORTAL_MARKETING_WIDGET_v1 - the sales and pipeline widget; marketing has its own (Boreal Marketing).
+        .configurationDisplayName("Boreal Sales & Pipeline")
+        .description("Pipeline, tasks, inbox and commission for the business you pick.")
         // BF_PORTAL_BLOCK_v592_WIDGET_SIZES - iPad extra-large, plus the three lock-screen sizes.
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
@@ -287,6 +288,259 @@ struct ExtraLargeSummary: View {
                     Spacer()
                 }
             }
+        }.padding(.vertical, 7)
+    }
+}
+
+// MARK: - BF_PORTAL_MARKETING_WIDGET_v1 (Todd 2026-12-15)
+// "Boreal Marketing": the PGI marketing work for Boreal Risk Management - firms registered with PGicover, follow-ups
+// waiting, engagement today, LinkedIn left today and the Friday registration email. The figures come from
+// GET /api/widget/marketing (BF-Server passes the staff token on to BI-Server), refreshed every 15 minutes.
+
+struct MarketingFollowUp: Codable, Equatable {
+    let contactId: String
+    let name: String?
+    let company: String?
+    let dueAt: String?
+}
+
+struct MarketingSummary: Codable, Equatable {
+    var registered: Int = 0
+    var registeredThisWeek: Int = 0
+    var followUps: Int = 0
+    var followUpsOverdue: Int = 0
+    var engagedToday: Int = 0
+    var linkedinStepsLeft: Int = 0
+    var linkedinInvitesLeft: Int = 0
+    var fridayEmailOn: Bool = false
+    var fridayEmailLastSent: String? = nil
+    var fridayEmailNext: String? = nil
+    var nextFollowUp: MarketingFollowUp? = nil
+    var asOf: String? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case registered, registeredThisWeek, followUps, followUpsOverdue, engagedToday, linkedinStepsLeft, linkedinInvitesLeft
+        case fridayEmailOn, fridayEmailLastSent, fridayEmailNext, nextFollowUp, asOf
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let v = try decoder.container(keyedBy: CodingKeys.self)
+        registered = (try? v.decodeIfPresent(Int.self, forKey: .registered)) ?? 0
+        registeredThisWeek = (try? v.decodeIfPresent(Int.self, forKey: .registeredThisWeek)) ?? 0
+        followUps = (try? v.decodeIfPresent(Int.self, forKey: .followUps)) ?? 0
+        followUpsOverdue = (try? v.decodeIfPresent(Int.self, forKey: .followUpsOverdue)) ?? 0
+        engagedToday = (try? v.decodeIfPresent(Int.self, forKey: .engagedToday)) ?? 0
+        linkedinStepsLeft = (try? v.decodeIfPresent(Int.self, forKey: .linkedinStepsLeft)) ?? 0
+        linkedinInvitesLeft = (try? v.decodeIfPresent(Int.self, forKey: .linkedinInvitesLeft)) ?? 0
+        fridayEmailOn = (try? v.decodeIfPresent(Bool.self, forKey: .fridayEmailOn)) ?? false
+        fridayEmailLastSent = try? v.decodeIfPresent(String.self, forKey: .fridayEmailLastSent)
+        fridayEmailNext = try? v.decodeIfPresent(String.self, forKey: .fridayEmailNext)
+        nextFollowUp = try? v.decodeIfPresent(MarketingFollowUp.self, forKey: .nextFollowUp)
+        asOf = try? v.decodeIfPresent(String.self, forKey: .asOf)
+    }
+
+    static func date(_ value: String?) -> Date? {
+        guard let value else { return nil }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: value) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: value)
+    }
+}
+
+enum MarketingStore {
+    static let key = "widget_marketing_BI"
+    static func load() -> MarketingSummary? {
+        guard let text = UserDefaults(suiteName: WidgetStore.group)?.string(forKey: key), let data = text.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(MarketingSummary.self, from: data)
+    }
+    static func refresh() async {
+        guard let token = WidgetSharedSession.token, let base = WidgetSharedSession.apiBase,
+              let url = URL(string: base + "/api/widget/marketing"),
+              let defaults = UserDefaults(suiteName: WidgetStore.group) else { return }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("BI", forHTTPHeaderField: "X-Silo")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              (try? JSONDecoder().decode(MarketingSummary.self, from: data)) != nil,
+              let text = String(data: data, encoding: .utf8) else { return }
+        defaults.set(text, forKey: key)
+    }
+}
+
+struct MarketingEntry: TimelineEntry {
+    let date: Date
+    let summary: MarketingSummary?
+}
+
+struct MarketingProvider: TimelineProvider {
+    func placeholder(in context: Context) -> MarketingEntry { MarketingEntry(date: Date(), summary: MarketingSummary()) }
+    func getSnapshot(in context: Context, completion: @escaping (MarketingEntry) -> Void) {
+        completion(MarketingEntry(date: Date(), summary: MarketingStore.load() ?? MarketingSummary()))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<MarketingEntry>) -> Void) {
+        Task {
+            await MarketingStore.refresh()
+            let entry = MarketingEntry(date: Date(), summary: MarketingStore.load())
+            let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
+            completion(Timeline(entries: [entry], policy: .after(next)))
+        }
+    }
+}
+
+struct BorealMarketingWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "BorealMarketing", provider: MarketingProvider()) { entry in
+            MarketingWidgetView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Boreal Marketing")
+        .description("PGI marketing: firms registered, follow-ups, LinkedIn and the Friday email.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
+    }
+}
+
+private func marketingLink(_ tab: String) -> URL { URL(string: "bfportal://marketing?silo=BI&tab=\(tab)")! }
+private func contactLink(_ id: String) -> URL { URL(string: "bfportal://contact?silo=BI&id=\(id)")! }
+
+struct MarketingTile: View {
+    let symbol: String; let value: String; let title: String; let detail: String?; let url: URL
+    var body: some View {
+        Link(destination: url) {
+            VStack(alignment: .leading, spacing: 2) {
+                Image(systemName: symbol).font(.caption).foregroundStyle(WidgetSilo.bi.accent)
+                Text(value).font(.title3.bold()).minimumScaleFactor(0.55).lineLimit(1)
+                Text(title).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                if let detail { Text(detail).font(.caption2).foregroundStyle(.tertiary).lineLimit(1) }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(7).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+        }.buttonStyle(.plain)
+    }
+}
+
+struct MarketingWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: MarketingEntry
+
+    var body: some View {
+        if let s = entry.summary {
+            switch family {
+            case .systemSmall: small(s).widgetURL(marketingLink("register"))
+            case .systemMedium: medium(s)
+            default: large(s)
+            }
+        } else {
+            VStack(spacing: 4) {
+                Text("Boreal Marketing").font(.headline)
+                Text("Open the portal once to update").font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }.widgetURL(URL(string: "bfportal://dashboard")!)
+        }
+    }
+
+    private func header(_ s: MarketingSummary) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(WidgetSilo.bi.accent).frame(width: 7, height: 7)
+            Text("Marketing").font(.caption.weight(.semibold)).lineLimit(1)
+            Spacer(minLength: 6)
+            if let d = MarketingSummary.date(s.asOf) {
+                Text("Updated " + d.formatted(date: .omitted, time: .shortened)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+
+    private func tiles(_ s: MarketingSummary) -> [MarketingTile] {
+        [MarketingTile(symbol: "building.columns.fill", value: "\(s.registered)", title: "Registered with PGI", detail: "+\(s.registeredThisWeek) this week", url: marketingLink("register")),
+         MarketingTile(symbol: "arrowshape.turn.up.left.fill", value: "\(s.followUps)", title: "Follow-ups", detail: s.followUpsOverdue > 0 ? "\(s.followUpsOverdue) overdue" : "none overdue", url: marketingLink("outreach")),
+         MarketingTile(symbol: "bolt.fill", value: "\(s.engagedToday)", title: "Engaged today", detail: "clicks, replies, accepts", url: marketingLink("outreach")),
+         MarketingTile(symbol: "person.badge.plus", value: "\(s.linkedinStepsLeft)", title: "LinkedIn left today", detail: "\(s.linkedinInvitesLeft) invitations", url: marketingLink("linkedin"))]
+    }
+
+    private func attention(_ s: MarketingSummary) -> [(String, URL)] {
+        var out: [(String, URL)] = []
+        if s.followUpsOverdue > 0 { out.append(("\(s.followUpsOverdue) follow-ups overdue", marketingLink("outreach"))) }
+        if s.linkedinStepsLeft > 0 { out.append(("LinkedIn session: \(s.linkedinStepsLeft) steps left", marketingLink("linkedin"))) }
+        if !s.fridayEmailOn { out.append(("Friday email to PGI is off", marketingLink("register"))) }
+        return out
+    }
+
+    private func small(_ s: MarketingSummary) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Capsule().fill(WidgetSilo.bi.accent).frame(width: 22, height: 3)
+                Text("Marketing").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "building.columns.fill").foregroundStyle(WidgetSilo.bi.accent)
+            Text("\(s.registered)").font(.system(size: 36, weight: .bold)).minimumScaleFactor(0.55).lineLimit(1)
+            Text("Registered with PGI").font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+            Spacer(minLength: 0)
+            Text("+\(s.registeredThisWeek) this week · \(s.followUps) follow-ups").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+
+    private func medium(_ s: MarketingSummary) -> some View {
+        let t = tiles(s)
+        return VStack(alignment: .leading, spacing: 8) {
+            header(s)
+            HStack(spacing: 8) { t[0]; t[1] }
+            if let first = attention(s).first {
+                Link(destination: first.1) { Label(first.0, systemImage: "exclamationmark.circle.fill").font(.caption2).lineLimit(1) }.buttonStyle(.plain)
+            } else {
+                Label("All caught up", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func large(_ s: MarketingSummary) -> some View {
+        let t = tiles(s)
+        let items = attention(s)
+        return VStack(alignment: .leading, spacing: 6) {
+            header(s)
+            if family == .systemExtraLarge {
+                HStack(spacing: 8) { t[0]; t[1]; t[2]; t[3] }
+            } else {
+                VStack(spacing: 5) { HStack(spacing: 5) { t[0]; t[1] }; HStack(spacing: 5) { t[2]; t[3] } }
+            }
+            Text("NEEDS ATTENTION").font(.caption2.bold()).foregroundStyle(.secondary).padding(.top, 2)
+            if items.isEmpty {
+                Label("All caught up", systemImage: "checkmark.circle.fill").font(.caption2).foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(items.prefix(family == .systemExtraLarge ? 3 : 2).enumerated()), id: \.offset) { pair in
+                    Link(destination: pair.element.1) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(WidgetSilo.bi.accent)
+                            Text(pair.element.0)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                        }.font(.caption2).lineLimit(1)
+                    }.buttonStyle(.plain)
+                }
+            }
+            Text("NEXT").font(.caption2.bold()).foregroundStyle(.secondary).padding(.top, 2)
+            if let f = s.nextFollowUp {
+                Link(destination: contactLink(f.contactId)) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrowshape.turn.up.left").foregroundStyle(.secondary)
+                        Text("Follow up: " + [f.name, f.company].compactMap { $0 }.joined(separator: ", ")).font(.caption).lineLimit(1)
+                    }
+                }.buttonStyle(.plain)
+            }
+            if s.fridayEmailOn, let next = MarketingSummary.date(s.fridayEmailNext) {
+                Link(destination: marketingLink("register")) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "envelope").foregroundStyle(.secondary)
+                        Text("Registration email to PGI " + next.formatted(.dateTime.weekday(.abbreviated).hour().minute())).font(.caption).lineLimit(1)
+                    }
+                }.buttonStyle(.plain)
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Link("Register", destination: marketingLink("register")); Spacer()
+                Link("Outreach", destination: marketingLink("outreach")); Spacer()
+                Link("LinkedIn", destination: marketingLink("linkedin")); Spacer()
+                Link("Flows", destination: marketingLink("flows"))
+            }.font(.caption.bold()).buttonStyle(.plain).foregroundStyle(WidgetSilo.bi.accent)
         }.padding(.vertical, 7)
     }
 }

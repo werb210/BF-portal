@@ -57,6 +57,16 @@ export function widgetRoute(url: string): { silo?: "BF" | "BI" | "SLF"; path: st
       }
       case "messages": return { silo, path: `/communications?tab=inbox${parsed.searchParams.get("filter") === "unread" ? "&filter=unread" : ""}` };
       case "commission": return { silo, path: silo === "BI" ? "/bi/commissions" : "/portal?focus=commission" };
+      // BF_PORTAL_MARKETING_WIDGET_v1 - the Boreal Marketing widget: a Marketing tab, or one Insurance contact.
+      case "marketing": {
+        const tab = parsed.searchParams.get("tab") ?? "";
+        const ok = ["outreach", "flows", "register", "linkedin", "events", "email", "links", "contacts"].includes(tab);
+        return { silo: "BI", path: `/silo/bi/marketing${ok ? `?tab=${tab}` : ""}` };
+      }
+      case "contact": {
+        const id = parsed.searchParams.get("id") ?? "";
+        return /^[0-9a-f-]{36}$/i.test(id) ? { silo: "BI", path: `/silo/bi/crm/contacts/${id}` } : { silo: "BI", path: "/silo/bi/marketing?tab=outreach" };
+      }
       default: return { silo, path: "/portal" };
     }
   } catch { return null; }

@@ -22,6 +22,9 @@ describe("widget command centre deep links", () => {
     ["bfportal://crm?silo=SLF", "/crm"],
     ["bfportal://commission?silo=BI", "/bi/commissions"],
     ["bfportal://commission?silo=BF", "/portal?focus=commission"],
+    ["bfportal://marketing?silo=BI&tab=register", "/silo/bi/marketing?tab=register"], // BF_PORTAL_MARKETING_WIDGET_v1
+    ["bfportal://marketing?silo=BI&tab=nonsense", "/silo/bi/marketing"],
+    ["bfportal://contact?silo=BI&id=9d60725c-c136-47c5-ab3b-868a99a641b8", "/silo/bi/crm/contacts/9d60725c-c136-47c5-ab3b-868a99a641b8"],
   ])("routes %s", (url, path) => expect(widgetRoute(url)).toMatchObject({ path }));
 
   it("carries the validated silo and safely rejects malformed URLs", () => {
