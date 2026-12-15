@@ -24,7 +24,7 @@ describe("Reply on a timeline email", () => {
     fireEvent.click(await screen.findByText("Your PGI question"));
     fireEvent.click(screen.getByTestId("email-reply"));
     expect(screen.getByTestId("composer").textContent).toBe("sam@lender.com | Re: Your PGI question");
-    expect(h.compose.mock.calls[0][0].logScope).toEqual({ kind: "contact", id: "c1" });
+    expect(h.compose.mock.calls[0]?.[0]?.logScope).toEqual({ kind: "contact", id: "c1" });
   });
   it("replies to the contact on an email we sent, and keeps one Re:", () => {
     expect(replyAddress({ from_address: "todd.w@boreal.financial", to_addresses: ["sam@lender.com"] })).toBe("sam@lender.com");
