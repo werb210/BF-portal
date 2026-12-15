@@ -140,6 +140,7 @@ export default function O365ComposeModal({
   onSent,
   logScope,
   recipientName,
+  onSentMessage,
 }: {
   open: boolean;
   initialTo?: string;
@@ -153,6 +154,8 @@ export default function O365ComposeModal({
   onSent?: () => void;
   logScope?: { kind: "contact" | "company"; id: string }; // BF_PORTAL_BLOCK_v734
   recipientName?: string; // BF_PORTAL_TEMPLATE_FIRSTNAME_v1
+  /** BF_PORTAL_BI_SEND_EMAIL_v1 - what was sent, so another silo (BI) can log it on its own record. */
+  onSentMessage?: (m: { to: string[]; subject: string; text: string; scheduledFor: string | null }) => void;
 }) {
   const [composeTo, setComposeTo] = useState(initialTo);
   const [composeCc, setComposeCc] = useState("");
@@ -717,6 +720,7 @@ export default function O365ComposeModal({
       if (draftId) await discardDraft(draftId);
       if (logScope?.kind === "contact" && !scheduleIso) requestFollowUp("email", logScope.id); // BF_PORTAL_v869_SETTINGS_PACK_TASK_DEFAULTS
       onClose();
+      try { onSentMessage?.({ to, subject: composeSubject.trim(), text: (() => { const d = document.createElement("div"); d.innerHTML = body_html; return (d.textContent ?? "").trim().slice(0, 5000); })(), scheduledFor: scheduleIso ?? null }); } catch { /* logging elsewhere never blocks a sent email */ }
       onSent?.();
     } catch (e: any) {
       // BF_PORTAL_BLOCK_v514 - show the server's reason (e.g. 25 MB cap, upload failure)
