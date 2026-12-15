@@ -4,6 +4,7 @@
 // newest-first. Replaces the old stacked ActivityTimeline + bottom
 // ContactEmailFeed/ContactCallFeed sections.
 import { cancelScheduledEmail } from "./ScheduledEmails"; // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1
+import O365ComposeModal from "@/components/communications/O365ComposeModal"; // BF_PORTAL_TIMELINE_EMAIL_REPLY_v1
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { crmApi, type Scope, type TimelineItem } from "@/api/crm";
 import { api } from "@/api";
@@ -202,7 +203,7 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
             )}
 
             {entry.kind === "email" && (
-              <EmailCard email={entry.email} isOpen={isOpen} onToggle={() => setOpenId(isOpen ? null : key)} onChanged={() => setReload((n) => n + 1)} />
+              <EmailCard scope={scope} email={entry.email} isOpen={isOpen} onToggle={() => setOpenId(isOpen ? null : key)} onChanged={() => setReload((n) => n + 1)} />
             )}
 
             {entry.kind === "call" && (
@@ -215,7 +216,21 @@ export function UnifiedTimeline({ contactId, scope, refreshKey }: {
   );
 }
 
-function EmailCard({ email, isOpen, onToggle, onChanged }: { email: EmailRow; isOpen: boolean; onToggle: () => void; onChanged?: () => void }) {
+/** BF_PORTAL_TIMELINE_EMAIL_REPLY_v1 - who a reply goes to: the sender, or for an email we sent, its first outside recipient. */
+export function replyAddress(email: Pick<EmailRow, "from_address" | "to_addresses">): string {
+  const ours = (a?: string | null) => !a || /@boreal\.(financial|insure)$/i.test(a.trim());
+  const from = (email.from_address ?? "").trim();
+  if (from && !ours(from)) return from;
+  return (email.to_addresses ?? []).map((a) => a.trim()).find((a) => a && !ours(a)) ?? (email.to_addresses?.[0] ?? from);
+}
+
+export function replySubject(subject?: string | null): string {
+  const s = (subject ?? "").trim();
+  return /^re:/i.test(s) ? s : `Re: ${s}`.trim();
+}
+
+function EmailCard({ scope, email, isOpen, onToggle, onChanged }: { scope: Scope; email: EmailRow; isOpen: boolean; onToggle: () => void; onChanged?: () => void }) {
+  const [replying, setReplying] = useState(false);
   const waiting = email.schedule_status === "pending" || email.schedule_status === "sending";
   const failed = email.schedule_status === "failed";
   const at = email.scheduled_for ? new Date(email.scheduled_for).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
@@ -279,7 +294,16 @@ function EmailCard({ email, isOpen, onToggle, onChanged }: { email: EmailRow; is
             srcDoc={email.body_html ?? "<p>(no content)</p>"}
             style={{ width: "100%", minHeight: 200, border: "1px solid var(--ui-border)", borderRadius: 6, background: "var(--ui-surface-strong)" }}
           />
+          <button type="button" data-testid="email-reply" onClick={() => setReplying(true)}
+            style={{ marginTop: 8, border: "1px solid var(--ui-border)", borderRadius: 6, padding: "6px 14px", background: "var(--ui-accent-blue)", color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+            Reply
+          </button>
         </div>
+      )}
+      {replying && (
+        <O365ComposeModal logScope={scope} open initialTo={replyAddress(email)} initialSubject={replySubject(email.subject)}
+          initialBody={`<p></p><p></p><hr/><p style="color:#666">On ${email.created_at ? new Date(email.created_at).toLocaleString() : ""}, ${email.from_address ?? ""} wrote:</p><blockquote>${email.body_html ?? ""}</blockquote>`}
+          onClose={() => setReplying(false)} onSent={() => { setReplying(false); onChanged?.(); }} />
       )}
     </div>
   );
