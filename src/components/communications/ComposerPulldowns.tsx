@@ -60,9 +60,10 @@ export default function ComposerPulldowns({ onInsertText, channel }: { onInsertT
   useEffect(() => {
     let alive = true;
     void (async () => {
+      // Called inside a promise so a missing or mocked api can never throw outside it.
       const [templateResult, collateralResult] = await Promise.allSettled([
-        api<unknown>("/api/templates"),
-        api<unknown>("/api/collateral"),
+        Promise.resolve().then(() => api<unknown>("/api/templates")),
+        Promise.resolve().then(() => api<unknown>("/api/collateral")),
       ]);
       if (!alive) return;
       if (templateResult.status === "fulfilled") {
