@@ -8,6 +8,7 @@ import { PopupShell, popupInputStyle } from "./PopupShell";
 import { api } from "@/api";
 import { smsSegments } from "@/lib/smsSegments";
 import EmojiPicker from "@/components/communications/EmojiPicker";
+import ComposerPulldowns from "@/components/communications/ComposerPulldowns";
 
 type Media = { name: string; contentType: string; dataUrl: string };
 const ALLOWED = ["image/jpeg", "image/png", "image/gif", "application/pdf"];
@@ -72,6 +73,11 @@ export function SmsPopup({ contactId, defaultPhone, onClose, onSent }: {
         placeholder="+15551234567"
         style={{ ...popupInputStyle, marginBottom: 8 }}
       />
+      {/* BF_PORTAL_SMS_POPUP_TEMPLATES_v1 (Todd 2026-12-17) - the same templates, snippets and collateral as the
+          Communications SMS composer, so a text from a task or contact card can use them too. */}
+      <div style={{ marginBottom: 8 }}>
+        <ComposerPulldowns channel="sms" onInsertText={(text) => setBody((b) => b + (b && !/\s$/.test(b) ? " " : "") + text)} />
+      </div>
       <textarea spellCheck lang="en-CA" /* BF_PORTAL_SPELLCHECK_v54 */
         value={body}
         onChange={(e) => setBody(e.target.value)}
