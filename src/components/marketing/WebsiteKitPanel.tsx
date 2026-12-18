@@ -10,6 +10,7 @@ import { confirmAction } from "@/lib/confirmAction";
 
 type Field = { key: string; label: string; required: boolean };
 export type KitForm = { id: string; name: string; fields: Field[]; button_label: string; thank_you: string; tag: string | null; active: boolean; submissions: number; live: boolean };
+import { getActiveSilo } from "@/config/api";
 type KitSettings = { key: string; allowed_origins: string[]; chat_enabled: boolean; tracking_enabled: boolean; consent_banner: boolean };
 export type KitOverview = {
   silo?: string;
@@ -125,8 +126,9 @@ export default function WebsiteKitPanel() {
     catch (e) { setMsg(serverMessage(e, fail)); return false; }
     finally { setBusy(false); }
   };
+  const isBi = getActiveSilo() === "BI" || kit?.silo?.toUpperCase() === "BI";
   const saveSettings = (patch: Partial<KitSettings>) => run(
-    () => api.put("/api/website-kit/settings", { ...kit!.settings, allowed_origins: origins.split(/[\s,]+/).filter(Boolean), ...patch }),
+    () => api.put("/api/website-kit/settings", { ...kit!.settings, allowed_origins: origins.split(/[\s,]+/).filter(Boolean), ...patch, ...(isBi ? { chat_enabled: false } : {}) }),
     "Saved.", "Could not save. Please try again.",
   );
 
@@ -202,10 +204,10 @@ export default function WebsiteKitPanel() {
       <section className="drawer-section">
         <div className="drawer-section__title mb-1">AI chat and tracking</div>
         <div className="space-y-2 text-sm" style={{ color: "var(--ui-text)" }}>
-            <label className="flex items-center gap-2">
+            {isBi ? <p>External chat disabled for BI</p> : <label className="flex items-center gap-2">
               <input type="checkbox" checked={kit.settings.chat_enabled} disabled={busy} onChange={(e) => void saveSettings({ chat_enabled: e.target.checked })} />
               AI chat widget: visitors chat with Maya; conversations show under Communications.
-            </label>
+            </label>}
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={kit.settings.tracking_enabled} disabled={busy} onChange={(e) => void saveSettings({ tracking_enabled: e.target.checked })} />
               Tracking script: pages visited show on the contact once they fill in a form.

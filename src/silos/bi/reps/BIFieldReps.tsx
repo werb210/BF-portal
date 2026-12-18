@@ -6,7 +6,7 @@ import { formatPhone } from "@/utils/format";
 import { api } from "@/api";
 
 type Rep = { id: string; code: string; full_name: string; company_name: string | null; email: string | null; phone_e164: string | null; active: boolean; agreement?: string; agreement_signed_at?: string | null; contacts?: number; opened?: number; last_contact_at?: string | null; page_url?: string; share_url?: string };
-type Contact = { id: string; full_name: string | null; company_name: string | null; title: string | null; email: string | null; phone_e164: string | null; source: string; status: string; created_at: string; notes: string | null };
+type Contact = { contact_id?:string; rep_stage?:string; pgi_control?:"rep"|"enroll"|"handoff"; id: string; full_name: string | null; company_name: string | null; title: string | null; email: string | null; phone_e164: string | null; source: string; status: string; created_at: string; notes: string | null };
 type Issued = { name: string; page_url: string; pin: string | null; agreement?: { status: string; emailed: boolean; error?: string } };
 // BF_PORTAL_BI_REP_AGREEMENT_v1 - what the Agreement column says.
 export const AGREEMENT_LABEL: Record<string, string> = { signed: "Signed", sent: "Sent, not signed yet", not_sent: "Not sent", not_required: "Not asked" };
@@ -90,7 +90,7 @@ export default function BIFieldReps() {
         <h2 className="text-3xl font-semibold">Reps</h2>
         <button onClick={() => void load()} className={BTN}>Refresh</button>
       </div>
-      <p className="mb-6 max-w-3xl text-sm text-white/70">Outside reps who collect contacts at events. Each rep gets a private page with their QR code, a business card scanner and a list of who they have added. Everyone they add is tagged with their code in the CRM, so they get the credit when a deal comes in.</p>
+      <p className="mb-6 max-w-3xl text-sm text-white/70">Outside reps who collect contacts at events. Each rep gets a private page with their QR code, a business card scanner and a list of who they have added. Everyone they add is tagged with their code in the CRM, with historical credit retained. Only the signed rep can opt a contact into digital outreach or hand off firm outreach. Handoff preserves the original owner.</p>
 
       {error ? <div role="alert" className="mb-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{error}</div> : null}
       {linkSent ? <div role="status" className="mb-4 rounded border border-green-500/40 bg-green-500/10 p-3 text-sm">{linkSent}</div> : null}
@@ -164,7 +164,8 @@ function FragmentRow({ rep, open, contacts, onShow, onAgreement, onPin, onActive
                   <span className="font-semibold">{c.full_name || c.email || shownPhone(c.phone_e164)}</span>
                   <span className="text-white/70">{[c.title, c.company_name].filter(Boolean).length ? " - " + [c.title, c.company_name].filter(Boolean).join(", ") : ""}</span>
                   <div className="text-white/70">{[c.email, c.phone_e164 ? shownPhone(c.phone_e164) : null, SOURCE_LABEL[c.source] ?? c.source, when(c.created_at)].filter(Boolean).join(" | ")}</div>
-                  <div className="text-emerald-300">{c.status}</div>
+                  <div className="text-emerald-300"><span>{c.status}</span> {c.rep_stage} · {c.pgi_control==="handoff"?"Firm outreach delegated to staff":c.pgi_control==="enroll"?"Contact opted into digital follow-up":c.pgi_control==="rep"?"Rep managed":"Control unavailable"}</div>
+                  {c.contact_id&&<a className="underline" href={"/silo/bi/crm/contacts/"+c.contact_id}>CRM history</a>}
                   {c.notes ? <div className="text-white/70">Note: {c.notes}</div> : null}
                 </li>
               ))}

@@ -64,7 +64,7 @@ export default function FlowsTab() {
     finally { setBusy(null); }
   }
   const create = (preset: Preset) => run(`new:${preset.key}`, async () => {
-    if (!owner) throw { message: "", data: { message: "Pick who gets the call task when someone clicks." } };
+    if (!owner) throw { message: "", data: { message: "Pick who gets digital follow-up when someone clicks." } };
     const who = staff.find((s) => s.id === owner);
     await api<any>("/api/v1/bi/flows", { method: "POST", body: JSON.stringify({ preset: preset.key, owner_user_id: owner, owner_name: who?.name ?? "", reply_to: DEFAULT_REPLY_TO }) });
     return `${preset.name} created. Read the emails, send yourself a test, then add the people and start it.`;
@@ -94,7 +94,7 @@ export default function FlowsTab() {
   return <div data-testid="bi-flows" className="space-y-6">
     <p className="max-w-3xl text-sm text-white/70">
       Everyone in a flow gets a first email. If they do not open it they get three more short ones, a week apart. If they open one, they get more detail two business days later.
-      If they click a link, they get the booking link and a call task is created.
+      If they click a link, they get the booking link for a demo. Staff handle replies.
     </p>
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
     {note && <p className="text-sm text-emerald-300">{note}</p>}
@@ -104,7 +104,7 @@ export default function FlowsTab() {
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-lg font-medium text-white">{flow.name}</h3>
         <span className={"rounded px-2 py-0.5 text-xs " + (flow.status === "active" ? "bg-emerald-700 text-white" : "bg-white/10 text-white/80")}>{STATUS_LABEL[flow.status] ?? flow.status}</span>
-        <span className="text-xs text-white/60">Call tasks go to {flow.owner_name || "nobody yet"}{flow.status === "active" && flow.new_today_limit ? ` · up to ${flow.new_today_limit} new people a day` : ""}</span>
+        <span className="text-xs text-white/60">Digital follow-up goes to {flow.owner_name || "nobody yet"}{flow.status === "active" && flow.new_today_limit ? ` · up to ${flow.new_today_limit} new people a day` : ""}</span>
         <span className="ml-auto flex gap-2">
           <button type="button" className={BTN} onClick={() => void show(flow)}>{open === flow.id ? "Close" : "Emails and people"}</button>
           {flow.status === "active"
@@ -157,8 +157,8 @@ export default function FlowsTab() {
 
     {missing.length > 0 && <section className="rounded-lg border border-dashed border-card p-4">
       <h3 className="text-base font-medium text-white">Set up a flow</h3>
-      <label className="mt-2 block max-w-sm text-sm text-white/80">Who gets the call task when someone clicks
-        <select aria-label="Call task owner" value={owner} onChange={(e) => setOwner(e.target.value)} className={INPUT}>
+      <label className="mt-2 block max-w-sm text-sm text-white/80">Who gets digital follow-up when someone clicks
+        <select aria-label="Digital follow-up owner" value={owner} onChange={(e) => setOwner(e.target.value)} className={INPUT}>
           <option value="" className="text-black">Pick a person</option>
           {staff.map((s) => <option key={s.id} value={s.id} className="text-black">{s.name}</option>)}
         </select>

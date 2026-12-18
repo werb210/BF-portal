@@ -1,6 +1,6 @@
 // BF_PORTAL_REP_REGISTER_v1 - rep contacts and the rep who introduced each firm show on the PGI register tab.
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const api = vi.fn();
 vi.mock("@/api", () => ({ api: (...a: unknown[]) => api(...a) }));
@@ -21,5 +21,8 @@ describe("PGI register tab: rep contacts", () => {
     expect(screen.getAllByText("Anthony Allen").length).toBeGreaterThan(1);
     expect(screen.getByText("Bo Broker")).toBeTruthy();
     expect(screen.getByText("Brokers not yet")).toBeTruthy();
+    fireEvent.click(screen.getByText("Carrier preview"));
+    expect(screen.queryByText(/Anthony Allen|Bo Broker/)).toBeNull();
+    expect(screen.getByText(/Introduction by Boreal Risk Management/)).toBeTruthy();
   });
 });
