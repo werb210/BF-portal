@@ -13,7 +13,6 @@ vi.mock("@/api", () => ({ api: h.apiFn, default: h.apiFn, apiGetEnvelope: vi.fn(
 vi.mock("@/api/o365Interceptor", () => ({ withO365Scopes: (_s: unknown, call: () => unknown) => call() }));
 vi.mock("@/lib/urlTicket", () => ({ teamSocketUrl: vi.fn(async () => null), getUrlTicket: vi.fn(async () => null) }));
 vi.mock("@/auth/AuthContext", () => ({ useAuth: () => ({ authenticated: true, authStatus: "authenticated" }) }));
-vi.mock("@/context/SiloContext", () => ({ useSilo: () => ({ silo: "BF" }) }));
 vi.mock("@twilio/voice-sdk", () => ({ Device: vi.fn() }));
 vi.mock("../sse", () => ({
   startSse: vi.fn(),
@@ -28,6 +27,7 @@ import DialerProvider from "../DialerProvider";
 import IncomingCallToast from "../components/IncomingCallToast";
 import { useDialer } from "../store";
 import { fetchCallHistory } from "@/services/callService";
+import SiloContext from "@/context/SiloContext";
 import CommunicationsPage from "@/pages/communications/CommunicationsPage";
 
 function Where() { const l = useLocation(); return <div data-testid="where">{l.pathname + l.search}</div>; }
@@ -57,7 +57,11 @@ afterEach(() => { useDialer.getState().setIncoming(null); });
 
 describe("C unknown caller (v1)", () => {
   it("labels unmatched callers as Unknown caller", async () => {
-    render(<MemoryRouter><DialerProvider /><IncomingCallToast /></MemoryRouter>);
+    render(<MemoryRouter>
+      <SiloContext.Provider value={{ silo: "bf", setSilo: vi.fn() }}>
+        <DialerProvider /><IncomingCallToast />
+      </SiloContext.Provider>
+    </MemoryRouter>);
     await waitFor(() => expect(h.sse).not.toBeNull());
     await act(async () => { h.sse!("conference.incoming", { conferenceFriendly: "conf-1", fromDisplay: "+15551234567" }); });
     await waitFor(() => expect(useDialer.getState().incoming?.fromDisplay).toBe("Unknown caller"));
@@ -93,11 +97,27 @@ describe("D recents (v1)", () => {
     expect(rows[1]).toMatchObject({ id: "2", direction: "outbound", contact_name: "Sam Lee", duration_seconds: 125 });
   });
 
+  it("keeps Maya out of BI Communications even when requested directly", () => {
+    render(<MemoryRouter>
+      <SiloContext.Provider value={{ silo: "bi", setSilo: vi.fn() }}>
+        <CommunicationsPage initialTab="maya" />
+      </SiloContext.Provider>
+    </MemoryRouter>);
+    expect(screen.queryByRole("button", { name: /Maya/ })).toBeNull();
+    expect(h.apiFn.mock.calls.map(([url]: [string]) => url)).not.toContain("/api/communications/maya-sessions");
+    expect(screen.getByRole("button", { name: /^Phone$/ })).toBeInTheDocument();
+  });
+
   // BF_PORTAL_PHONE_TAB_v1 - Recents + Voicemail are now one "Phone" tab.
   // RecentsTab itself is unchanged; it is rendered inside PhoneTab. The test still
   // guarantees recent calls are reachable from Communications.
   it("Communications surfaces recent calls under the Phone tab", async () => {
-    render(<MemoryRouter><CommunicationsPage /></MemoryRouter>);
+    render(<MemoryRouter>
+      <SiloContext.Provider value={{ silo: "bf", setSilo: vi.fn() }}>
+        <CommunicationsPage />
+      </SiloContext.Provider>
+    </MemoryRouter>);
+    expect(screen.getByRole("button", { name: /Maya/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Phone$/ }));
     expect(await screen.findByText("Incoming")).toBeInTheDocument();
     expect(screen.getByText("Outgoing")).toBeInTheDocument();
