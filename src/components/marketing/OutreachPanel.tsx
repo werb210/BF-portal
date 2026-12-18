@@ -50,6 +50,7 @@ export default function OutreachPanel({ backend }: { backend: OutreachBackend })
     : [["queue", "Follow up"], ["board", "Board"], ["results", "Results"], ["settings", "Settings"]];
   return (
     <div data-testid={`outreach-${backend.brand}`} style={{ display: "grid", gap: 12, color: "var(--ui-text)" }}>
+      {backend.pipeline && <a href="/silo/bi/marketing?tab=acquisition" style={{textDecoration:"underline"}}>PGI acquisition · review human replies, meetings and evidence</a>}
       <div role="tablist" aria-label={`${backend.brand} outreach`} style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {views.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}

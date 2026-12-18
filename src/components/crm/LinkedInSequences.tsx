@@ -1,3 +1,4 @@
+import { invitationWindow, invitationPlan } from "./pgiSchedule";
 // BF_PORTAL_LINKEDIN_SEQUENCES_v1 (Todd 2026-12-13) - LinkedFusion-style sequences for the PGI LinkedIn work, with a fast
 // session screen that shows one person at a time, opens the page to act on, copies the wording and moves on.
 // BF_PORTAL_LI_IF_THEN_v1 (Todd 2026-12-13) - an if/then builder: "Send invite, if accepted, wait 2 hours then send
@@ -73,13 +74,13 @@ export function defaultGraph(): Graph {
     m2: { kind: "message", text: "Thanks for connecting, {first_name}. Personal guarantee insurance helps hesitant business owners say yes to the guarantee, so {company} can close more loans. Happy to send the one-page summary if it's useful.\n\n{my_name}", next: "rep" },
     rep: { kind: "if_replied", timeout_days: 5, yes: "end1", no: "m4" },
     end1: { kind: "end" },
-    m4: { kind: "message", text: "{first_name}, following up in case this is useful: happy to send the one-page summary and walk you through how lenders are using it. Would a 15-minute call next week work?\n\n{my_name}", next: "end2" },
+    m4: { kind: "message", text: "{first_name}, following up in case this is useful: happy to send the one-page summary and walk you through how lenders are using it. Would a 15-minute demo next week work?\n\n{my_name}", next: "end2" },
     end2: { kind: "end" },
-    inmail: { kind: "inmail", subject: "Personal guarantee insurance for {company}'s borrowers", text: "Hi {first_name}, I sent a connection request a few days ago. We work with US lenders on personal guarantee insurance, which helps owners who hesitate at the guarantee say yes. Worth a short call?\n\n{my_name}", next: "hasEmail" },
+    inmail: { kind: "inmail", subject: "Personal guarantee insurance for {company}'s borrowers", text: "Hi {first_name}, I sent a connection request a few days ago. We work with US lenders on personal guarantee insurance, which helps owners who hesitate at the guarantee say yes. Worth a short demo?\n\n{my_name}", next: "hasEmail" },
     hasEmail: { kind: "if_has_email", yes: "email", no: "task" },
-    email: { kind: "email", subject: "Personal guarantee insurance for {company}", text: "Hi {first_name},\n\nI tried to reach you on LinkedIn. We work with US lenders on personal guarantee insurance, which helps business owners who hesitate at the guarantee say yes. Would a short call be useful?\n\n{my_name}", next: "end3" },
+    email: { kind: "email", subject: "Personal guarantee insurance for {company}", text: "Hi {first_name},\n\nI tried to reach you on LinkedIn. We work with US lenders on personal guarantee insurance, which helps business owners who hesitate at the guarantee say yes. Would a short demo be useful?\n\n{my_name}", next: "end3" },
     end3: { kind: "end" },
-    task: { kind: "task", text: "Find another way to reach {first_name} at {company} (phone or a colleague).", next: "end4" },
+    task: { kind: "task", text: "Review approved digital follow-up or a demo invitation for {first_name} at {company}.", next: "end4" },
     end4: { kind: "end" },
   } };
 }
@@ -102,6 +103,7 @@ export function problemsOf(g: Graph): Record<string, string> {
   if (invites.length > 1) for (const [id] of invites.slice(1)) out[id] = "Only one invitation per sequence";
   for (const [id, n] of Object.entries(g.nodes)) {
     if (n.kind === "invite" && (n.text ?? "").length > 200) out[id] = "LinkedIn allows 200 characters";
+    else if (n.kind === "task" && /\b(call(?:ing|back)?|phone|dial|ring|voicemail)\b|tel:/i.test(n.text ?? "")) out[id] = "Choose digital follow-up or a demo invitation";
     else if (hasText(n.kind) && !(n.text ?? "").trim()) out[id] = n.kind === "task" ? "Say what the task is" : "Needs its wording";
   }
   const walk = (id: string | null | undefined, invited: boolean, connected: boolean, seen: Set<string>) => {
@@ -267,7 +269,7 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
           <input aria-label="Sales Navigator search URL" placeholder="Paste your Sales Navigator search link (linkedin.com/sales/search/...)" style={{ ...input, flex: "1 1 360px" }} value={search} onChange={(e) => setSearch(e.target.value)} />
           <button type="button" style={btn} disabled={!search.trim()} onClick={() => window.open(search.trim(), "_blank", "noopener")}>Open search</button>
         </div>
-        <p style={{ ...muted, margin: "6px 0 0" }}>Open the search, then click <strong>Save to Boreal CRM</strong> in your bookmarks bar on each results page: the 25 people on it go straight into this sequence. You can also add lenders and banks from the CRM from the list of sequences.</p>
+        <p style={{ ...muted, margin: "6px 0 0" }}>Save the search for reference. Review permitted leads in PGI acquisition → Sales Navigator. A search link does not import people. You can also add lenders and banks from the CRM from the list of sequences.</p>
         </>}
         {g.connected_only && <p style={{ ...muted, margin: "6px 0 0" }}>Fill it from <strong>Import my LinkedIn connections</strong> on the LinkedIn sequences page; each of you only gets your own connections.</p>}
       </div>
@@ -332,9 +334,9 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
 
 const DONE: Record<string, string> = { visit: "Viewed", follow: "Followed", invite: "Invitation sent", message: "Message sent", inmail: "InMail sent", email: "Email sent", task: "Done" };
 const HOWTO: Record<string, string> = {
-  visit: "Opened. Have a look at their profile, then press Enter.", follow: "Opened. Click Follow (under More if you don't see it), then press Enter.",
-  invite: "Copied. On LinkedIn: Connect, Add a note, paste, Send.", message: "Copied. On LinkedIn: Message, paste, Send.",
-  inmail: "Copied. In Sales Navigator: Message, paste the subject and text, Send.", email: "Your email opened with the wording. Check it and Send.", task: "Opened their profile. Do the task, then press Enter.",
+  visit: "Opened. Have a look at their profile, then confirm completion.", follow: "Opened. Click Follow (under More if you don't see it), then confirm completion.",
+  invite: "Copied. On LinkedIn: Connect, Add a note, paste, Send.", message: "Copied. Use only your own permitted export. Import does not grant marketing consent. On LinkedIn: Message, paste, Send.",
+  inmail: "Copied. In Sales Navigator: Message, paste the subject and text, Send.", email: "Your email opened with the wording. Check it and Send.", task: "Opened their profile. Do the task, then confirm completion.",
 };
 function Runner({ onClose }: { onClose: () => void }) {
   const [s, setS] = useState<Session | null>(null);
@@ -347,7 +349,9 @@ function Runner({ onClose }: { onClose: () => void }) {
   }, []);
   useEffect(() => { void load(); }, [load]);
   const cur = s?.items[i] ?? null;
+  const allowed = useCallback(() => cur?.kind !== "invite" || !!s && invitationWindow(s.invites_today, s.invites_daily_limit), [cur, s]);
   const open = async () => {
+    if (!allowed()) { setNote("Outside the invitation window or daily limit reached."); return; }
     if (!cur) return;
     const ok = cur.text && cur.kind !== "email" ? await copyText(cur.kind === "inmail" && cur.subject ? `${cur.subject}\n\n${cur.text}` : cur.text) : true;
     window.open(cur.open_url, "_blank", "noopener");
@@ -357,15 +361,13 @@ function Runner({ onClose }: { onClose: () => void }) {
     if (!cur || busy) return;
     setBusy(true);
     try {
-      await api.post(`${BASE}/session/${cur.enrollment_id}`, url.trim() ? { outcome, linkedin_url: url.trim() } : { outcome });
+      if (outcome === "sent" && !allowed()) { setNote("Invitation window closed or daily limit reached."); return; }
+      const result = unwrap<{ok:boolean;kind:string;outcome:string}>(await api.post(`${BASE}/session/${cur.enrollment_id}`, url.trim() ? { outcome, linkedin_url: url.trim() } : { outcome }));
+      if (!result?.ok || result.kind !== cur.kind || result.outcome !== outcome) throw new Error("Unconfirmed outcome. Refresh and review before acting.");
       setUrl(""); setNote(null);
       if (i + 1 < (s?.items.length ?? 0)) { setI(i + 1); setS((x) => (x ? { ...x, done_today: x.done_today + (outcome === "sent" ? 1 : 0), invites_today: x.invites_today + (outcome === "sent" && cur.kind === "invite" ? 1 : 0) } : x)); } else await load();
     } catch (e) { setNote(errMsg(e, "Not saved. Try again.")); } finally { setBusy(false); }
-  }, [cur, busy, url, i, s, load]);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Enter" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); void mark("sent"); } };
-    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, [mark]);
+  }, [cur, busy, url, i, s, load, allowed]);
   const openLabel = !cur ? "" : cur.kind === "email" ? "Open email" : cur.kind === "inmail" ? "Open in Sales Navigator and copy" : cur.linkedin_url ? (cur.text && cur.kind !== "task" ? "Open profile and copy" : "Open profile") : (cur.text && cur.kind !== "task" ? "Find on LinkedIn and copy" : "Find on LinkedIn");
   return (
     <div style={{ ...box, borderColor: "#0a66c2" }} data-testid="li-session">
@@ -374,10 +376,11 @@ function Runner({ onClose }: { onClose: () => void }) {
         {s && <span style={muted}>{s.done_today} of {s.daily_limit} today · {s.invites_today} of {s.invites_daily_limit} invitations today · {s.invites_this_week} of {s.weekly_invite_limit} this week</span>}
         <button type="button" style={btn} onClick={onClose}>Close</button>
       </div>
-      {!s ? <p style={muted}>Loading...</p> : !s.open ? <p style={{ fontSize: 13 }}>Sessions run {s.hours}. Come back then.</p>
+      {!s ? <p role="status" style={muted}>{note || "Loading..."}</p> : !s.open ? <p style={{ fontSize: 13 }}>Sessions run {s.hours}. Come back then.</p>
         : !s.sequences ? <p style={{ fontSize: 13 }}>Start a sequence and join its team first.</p>
         : !cur ? <p style={{ fontSize: 13 }}>{s.done_today >= s.daily_limit ? "That's today's limit. Well done." : "Nobody is due right now. Tick accepted invitations and replies below to move people on."}</p> : (
         <div style={{ marginTop: 8 }}>
+          {!allowed() && <p role="status">Invitations closed by Mountain hours or daily limit.</p>}
           <div style={muted}>{cur.sequence} · {LABEL[cur.kind]} · {i + 1} of {s.items.length} loaded</div>
           <div style={{ fontWeight: 700, fontSize: 18, marginTop: 4 }}>{cur.name}</div>
           <div style={muted}>{[cur.job_title, cur.company_name].filter(Boolean).join(" · ")}</div>
@@ -389,7 +392,7 @@ function Runner({ onClose }: { onClose: () => void }) {
           </div>
           {note && <p role="status" style={{ ...muted, margin: "6px 0" }}>{note}</p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-            <button type="button" style={{ ...primary, background: "#15803d", borderColor: "#15803d" }} disabled={busy} onClick={() => void mark("sent")}>{DONE[cur.kind] ?? "Done"} (Enter)</button>
+            <button type="button" style={{ ...primary, background: "#15803d", borderColor: "#15803d" }} disabled={busy || !allowed()} onClick={() => void mark("sent")}>Confirm manually · {DONE[cur.kind] ?? "Done"}</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("replied")}>They replied</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("not_found")}>Not found</button>
             <button type="button" style={btn} disabled={busy} onClick={() => void mark("skipped")}>Skip</button>
@@ -402,6 +405,17 @@ function Runner({ onClose }: { onClose: () => void }) {
 
 function Waiting({ reload }: { reload: number }) {
   const [rows, setRows] = useState<Pending[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function record(path: string, body: Record<string, boolean>) {
+    setBusy(true); setError("");
+    try {
+      if (body.verified_pgi_reply && !window.confirm("I verified a substantive human PGI reply in the assigned account. This may qualify the firm for registration.")) return;
+      await api.post(path, body);
+      load();
+    } catch { setError("Update unconfirmed. Check ownership and refresh."); }
+    finally { setBusy(false); }
+  }
   const load = useCallback(() => { api.get(`${BASE}/pending-accepts`).then((r) => setRows(unwrap<Pending[]>(r) ?? [])).catch(() => setRows([])); }, []);
   useEffect(() => { load(); }, [load, reload]);
   if (!rows?.length) return null;
@@ -414,15 +428,21 @@ function Waiting({ reload }: { reload: number }) {
         <div key={r.enrollment_id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "4px 0", borderTop: "1px solid var(--ui-border)", flexWrap: "wrap" }}>
           <span style={{ flex: "1 1 200px", fontSize: 13 }}><strong>{r.name}</strong> <span style={muted}>{r.company ?? ""} · {r.sequence}</span></span>
           {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer" style={btn}>Profile</a>}
-          <button type="button" style={primary} onClick={() => { void api.post(path(r), {}).then(load); }}>{label}</button>
+          <button type="button" style={primary} disabled={busy} onClick={() => void record(path(r), {})}>{label}</button>
+          {r.waiting_for === "reply" && <>
+            <button type="button" style={btn} disabled={busy} onClick={()=>void record(path(r), {verified_pgi_reply:true})}>Verified PGI reply</button>
+            <button type="button" style={btn} disabled={busy} onClick={()=>void record(path(r), {automated:true})}>Automated response</button>
+          </>}
+          <button type="button" style={btn} disabled={busy} onClick={()=>void record(`${BASE}/enrollments/${r.enrollment_id}/replied`, {opt_out:true})}>Record opt-out</button>
         </div>
       ))}
     </div>
   ) : null;
   return (
     <>
-      {list("Waiting to accept", "Check My Network > Manage invitations > Sent on LinkedIn and tick the ones that accepted. Their Yes path starts straight away.", acc, "Accepted", (r) => `${BASE}/pending-accepts/${r.enrollment_id}`, "li-pending")}
-      {list("Waiting for a reply", "Tick the ones who answered on LinkedIn. Their \"If they replied\" takes Yes.", rep, "They replied", (r) => `${BASE}/enrollments/${r.enrollment_id}/replied`, "li-replies")}
+      {error && <p role="alert">{error}</p>}
+      {list("Waiting to accept", "Acceptance is CRM only and does not qualify for registration. Check My Network > Manage invitations > Sent on LinkedIn and tick the ones that accepted. Their Yes path starts straight away.", acc, "Accepted", (r) => `${BASE}/pending-accepts/${r.enrollment_id}`, "li-pending")}
+      {list("Waiting for a reply", "Verify in the assigned account. A notification alone is insufficient. They replied records an unqualified reply. Their \"If they replied\" takes Yes.", rep, "They replied", (r) => `${BASE}/enrollments/${r.enrollment_id}/replied`, "li-replies")}
     </>
   );
 }
@@ -464,6 +484,7 @@ function ImportConnections({ sequences, onDone }: { sequences: Sequence[]; onDon
       for (let i = 0; i < rows.length; i += 500) {
         setMsg(`Importing ${Math.min(i + 500, rows.length)} of ${rows.length}...`);
         const r = unwrap<{ added: number; updated: number; skipped: number; enrolled: number }>(await api.post(`${BASE}/connections/import`, { rows: rows.slice(i, i + 500), ...(seq ? { sequence_id: seq } : {}) }));
+        if (![r?.added,r?.updated,r?.skipped,r?.enrolled].every(Number.isInteger)) throw new Error("Unconfirmed batch");
         tot.added += r.added ?? 0; tot.updated += r.updated ?? 0; tot.skipped += r.skipped ?? 0; tot.enrolled += r.enrolled ?? 0;
       }
       setMsg(`Done: ${tot.added} new contacts, ${tot.updated} already in the CRM${tot.skipped ? `, ${tot.skipped} skipped (no link or email)` : ""}${seq ? `. ${tot.enrolled} added to the sequence` : ""}.`);
@@ -474,7 +495,7 @@ function ImportConnections({ sequences, onDone }: { sequences: Sequence[]; onDon
   return (
     <div style={box} data-testid="li-import-connections">
       <strong>Import my LinkedIn connections</strong>{count !== null && <span style={muted}> · {count} imported so far</span>}
-      <p style={{ ...muted, margin: "4px 0 8px" }}>On LinkedIn: Me &gt; Settings &gt; Data privacy &gt; Get a copy of your data &gt; Connections. LinkedIn emails you a file within about 10 minutes; choose Connections.csv here. They're added to the Insurance CRM as your connections (tagged linkedin_connection) and only ever come up in your own sessions.</p>
+      <p style={{ ...muted, margin: "4px 0 8px" }}>Use only your own permitted export. Import does not grant marketing consent. On LinkedIn: Me &gt; Settings &gt; Data privacy &gt; Get a copy of your data &gt; Connections. LinkedIn emails you a file within about 10 minutes; choose Connections.csv here. They're added to the Insurance CRM as your connections (tagged linkedin_connection) and only ever come up in your own sessions.</p>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <select aria-label="Add them to" style={{ ...input, width: "auto" }} value={seq} onChange={(e) => setSeq(e.target.value)}>
           <option value="">Just add them to the CRM</option>
@@ -501,14 +522,16 @@ function MyLimits({ onSaved }: { onSaved: () => void }) {
         const r = unwrap<{ name: string | null; invites_per_day: number; actions_per_day: number }>(myName ? await api.put(`${BASE}/me`, { name: myName }) : await api.get(`${BASE}/me`));
         setLim({ invites_per_day: r?.invites_per_day ?? 20, actions_per_day: r?.actions_per_day ?? 40 });
         if (myName && r?.name === myName) onSaved();
-      } catch { setLim({ invites_per_day: 20, actions_per_day: 40 }); }
+      } catch { setNote("Personal limits unavailable."); }
     };
     void go();
   }, [myName]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!lim) return null;
+  if (!lim) return note ? <span role="alert">{note}</span> : null;
   const save = async (patch: Partial<{ invites_per_day: number; actions_per_day: number }>) => {
-    setLim({ ...lim, ...patch });
-    try { await api.put(`${BASE}/me`, patch); setNote("Saved"); setTimeout(() => setNote(null), 1500); } catch (e) { setNote(errMsg(e, "Not saved")); }
+    try {
+      const profile=unwrap<{invites_per_day:number;actions_per_day:number}>(await api.put(`${BASE}/me`, patch));
+      if(!Number.isInteger(profile?.invites_per_day)||!Number.isInteger(profile?.actions_per_day)) throw Error();
+      setLim(profile); setNote("Saved"); setTimeout(() => setNote(null), 1500); } catch (e) { setNote(errMsg(e, "Not saved")); }
   };
   return (
     <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }} data-testid="li-my-limits">
@@ -530,7 +553,7 @@ export function LinkedInSequences() {
   const [running, setRunning] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const load = useCallback(() => { api.get(`${BASE}/sequences`).then((r) => setList(unwrap<Sequence[]>(r) ?? [])).catch(() => setList([])); setTick((t) => t + 1); }, []);
+  const load = useCallback(() => { api.get(`${BASE}/sequences`).then((r) => setList(unwrap<Sequence[]>(r) ?? [])).catch(() => setMsg("Sequences unavailable. Check your permissions.")); setTick((t) => t + 1); }, []);
   useEffect(() => { load(); }, [load]);
   const setStatus = async (s: Sequence, status: string) => { try { await api.patch(`${BASE}/sequences/${s.id}`, { status }); load(); } catch (e) { setMsg(errMsg(e, "Could not change that.")); } };
   const setCap = async (s: Sequence, v: string) => {
@@ -547,7 +570,7 @@ export function LinkedInSequences() {
     <section data-testid="linkedin-sequences">
       <div style={{ ...box, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <strong style={{ fontSize: 15 }}>LinkedIn sequences</strong>
-        <span style={muted}>Monday to Friday, 9 am to 4 pm</span>
+        <span style={muted}>{invitationPlan.users.join(" and ")} · intended Monday–Friday, 8 am–4 pm Mountain · maximum 20 invitations each daily. Server sessions start at 9 am. Schedule changes and automatic LinkedIn sends unavailable. Email automation requires an approved graph. Confirm only actions you personally completed.</span>
         <MyLimits onSaved={() => load()} />
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
           <button type="button" style={primary} onClick={() => { setRunning(true); setEdit(null); }}>Start session</button>

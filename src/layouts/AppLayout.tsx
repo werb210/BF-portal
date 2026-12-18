@@ -227,7 +227,7 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
 
         <NavContent />
 
-        {/* Maya toggle */}
+        {activeSilo !== "BI" && (
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", marginTop: 8, flexShrink: 0 }}>
           <button
             type="button"
@@ -249,6 +249,7 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
             </div>
           )}
         </div>
+        )}
         {/* BF_PORTAL_BLOCK_v478 - build stamp: which build this browser is running */}
         <div data-testid="build-stamp" style={{ fontSize: 10, color: "var(--ui-text-muted)", opacity: 0.7, padding: "4px 4px max(8px, env(safe-area-inset-bottom))", flexShrink: 0 }}>
           {buildStampLabel()}
