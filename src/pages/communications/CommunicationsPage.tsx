@@ -1,8 +1,7 @@
 import { ScheduledEmails } from "@/components/crm/ScheduledEmails"; // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1
 import { humanizeCode } from "@/utils/labels";
 import { Capacitor } from "@capacitor/core"; // BF_PORTAL_ONEDRIVE_ATTACHMENTS_v648
-import SiloContext from "@/context/SiloContext";
-import { useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { UserAvatar } from "@/components/ui/UserAvatar"; // BF_PORTAL_v909_AVATARS
 import { api } from "@/api";
 import { contactDisplayName } from "@/utils/contactName";
@@ -2680,9 +2679,7 @@ export default function CommunicationsPage({ initialTab }: { initialTab?: Tab } 
   const initialParams = new URLSearchParams(window.location.search);
   const urlTab = initialParams.get("tab");
   const validUrlTab = TABS.some((candidate) => candidate.id === urlTab) ? urlTab as Tab : null;
-  const isBi=useContext(SiloContext)?.silo==="bi";
-  const [selectedTab, setTabState] = useState<Tab>(initialTab ?? validUrlTab ?? "inbox");
-  const tab = isBi && selectedTab==="maya" ? "inbox" : selectedTab;
+  const [tab, setTabState] = useState<Tab>(initialTab ?? validUrlTab ?? "inbox");
   const [unreadOnly, setUnreadOnly] = useState((initialTab ?? validUrlTab ?? "inbox") === "inbox" && initialParams.get("filter") === "unread");
   const setTab = (next: Tab) => {
     setTabState(next);
@@ -2780,7 +2777,7 @@ export default function CommunicationsPage({ initialTab }: { initialTab?: Tab } 
           padding: "0 4px",
         }}
       >
-        {TABS.filter(t=>!isBi||t.id!=="maya").map((t) => (
+        {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}

@@ -9,7 +9,6 @@ import SavedCopyNotice from "@/offline/SavedCopyNotice"; // BF_PORTAL_OFFLINE_RE
 import OfflineBanner from "@/offline/OfflineBanner"; // BF_PORTAL_OFFLINE_OUTBOX_v251
 import ShortcutHelp from "@/components/ShortcutHelp";
 // BF_PORTAL_BLOCK_v90_REVERT_LENDER_SPA_v1
-import SiloContext from "@/context/SiloContext";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry"; // BF_PORTAL_LAZY_RETRY_v784
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -121,9 +120,6 @@ import MeetingHost from "@/features/teamsMeetings/MeetingHost"; // BF_PORTAL_FLO
 // was ripped in v224; the no-op bootstrap stub had no remaining purpose.
 // A future dialer should hang a new component here under a clear spec.
 
-function HumanOnly({children}: {children: React.ReactNode}) {
-  return React.useContext(SiloContext)?.silo === "bi" ? <p role="alert">BI communications require a human. Use Outreach for follow-up.</p> : <>{children}</>;
-}
 function AppShell() {
   return (
     <>
@@ -248,7 +244,7 @@ const AppRoutes = () => {
         <Route path="/library" element={<Navigate to="/settings/content?section=library" replace />} /> {/* BF_PORTAL_LIBRARY_IN_SETTINGS_v764, BF_PORTAL_v864_CONTENT_TAB - Settings > Content > Library */}
         <Route path="/revenue" element={<ProtectedRoute><RequireRole roles={["Admin", "Staff"]}><RevenuePage /></RequireRole></ProtectedRoute>} /> {/* BF_PORTAL_v878_NAV_REVENUE */}
         <Route path="/reports" element={<ProtectedRoute><RequireRole roles={["Admin", "Staff", "Marketing", "Ops"]}><div style={{ padding: 16 }}><h1 style={{ fontSize: 20, margin: "0 0 12px", color: "var(--ui-text)" }}>Reports</h1><ReportsBoard /></div></RequireRole></ProtectedRoute>} /> {/* BF_PORTAL_REPORTS_SECTION_v714 */}
-        <Route path="/maya" element={<ProtectedRoute><HumanOnly><MayaPage /></HumanOnly></ProtectedRoute>} />
+        <Route path="/maya" element={<ProtectedRoute><MayaPage /></ProtectedRoute>} />
         <Route
           path="/bi"
           element={
@@ -328,7 +324,7 @@ const AppRoutes = () => {
         <Route path="/admin/conversions" element={<ProtectedRoute><RequireRole roles={["Admin"]}><ConversionDashboardPage /></RequireRole></ProtectedRoute>} />
         <Route path="/admin/operations" element={<ProtectedRoute><RequireRole roles={["Admin"]}><Operations /></RequireRole></ProtectedRoute>} />
         <Route path="/admin/maya" element={<ProtectedRoute><RequireRole roles={["Admin"]}><MayaIntelligence /></RequireRole></ProtectedRoute>} />
-        <Route path="/portal/ai" element={<ProtectedRoute><RequireRole roles={["Admin", "Staff", "Marketing"]}><HumanOnly><AiLiveChatPage /></HumanOnly></RequireRole></ProtectedRoute>} />
+        <Route path="/portal/ai" element={<ProtectedRoute><RequireRole roles={["Admin", "Staff", "Marketing"]}><AiLiveChatPage /></RequireRole></ProtectedRoute>} />
         <Route path="/continuations" element={<ProtectedRoute><RequireRole roles={["Admin", "Staff", "Marketing"]}><CreditReadiness /></RequireRole></ProtectedRoute>} />
         </Route>
       </Routes>

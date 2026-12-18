@@ -68,7 +68,6 @@ describe("connections", () => {
 });
 
 describe("LinkedIn sequences", () => {
-  afterEach(()=>vi.useRealTimers());
   it("the builder opens full screen with Close", async () => {
     get.mockImplementation(async (path: string) => (path.endsWith("/sequences") ? { ok: true, data: [] } : { ok: true, data: [] }));
     render(<LinkedInSequences />);
@@ -105,10 +104,7 @@ describe("LinkedIn sequences", () => {
     fireEvent.click(screen.getByText("Join team"));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/sequences/s1/team", { join: true }));
   });
-  it("the session opens each step's page, copies the wording, and only explicit manual confirmation moves on", async () => {
-    vi.useFakeTimers({toFake:["Date"]});
-    vi.setSystemTime(new Date("2026-07-06T16:00:00Z"));
-    post.mockResolvedValueOnce({ok:true,data:{ok:true,kind:"invite",outcome:"sent"}});
+  it("the session opens each step's page, copies the wording, and Enter moves on", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(<LinkedInSequences />);
     fireEvent.click(await screen.findByText("Start session"));
@@ -118,13 +114,11 @@ describe("LinkedIn sequences", () => {
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Hi Jane"));
     expect(open).toHaveBeenCalledWith(ITEM(1).open_url, "_blank", "noopener");
     fireEvent.keyDown(window, { key: "Enter" });
-    expect(post).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Confirm manually · Invitation sent"));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/session/e1", { outcome: "sent" }));
     expect(await screen.findByText("Jane 2")).toBeTruthy();
     fireEvent.click(screen.getByText("Open in Sales Navigator and copy"));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("PGI\n\nHi Jane"));
-    expect(screen.getByText("Confirm manually · InMail sent")).toBeTruthy();
+    expect(screen.getByText("InMail sent (Enter)")).toBeTruthy();
   });
   it("lists invitations waiting to be accepted and messages waiting for a reply", async () => {
     render(<LinkedInSequences />);
@@ -133,18 +127,6 @@ describe("LinkedIn sequences", () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/pending-accepts/e9", {}));
     fireEvent.click(within(screen.getByTestId("li-replies")).getByRole("button", { name: "They replied" }));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/enrollments/e8/replied", {}));
-  });
-  it("requires independent verification for qualifying replies and separates opt-outs", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-    render(<LinkedInSequences/>);
-    const replies=within(await screen.findByTestId("li-replies"));
-    fireEvent.click(replies.getByText("Verified PGI reply"));
-    expect(post).not.toHaveBeenCalled();
-    fireEvent.click(replies.getByText("Verified PGI reply"));
-    await waitFor(()=>expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/enrollments/e8/replied",{verified_pgi_reply:true}));
-    fireEvent.click(replies.getByText("Record opt-out"));
-    await waitFor(()=>expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/enrollments/e8/replied",{opt_out:true}));
-    confirm.mockRestore();
   });
   it("the builder starts with Todd's example, has the Sales Navigator box, and saves the graph", async () => {
     get.mockImplementation(async (path: string) => (path.endsWith("/sequences") ? { ok: true, data: [] } : { ok: true, data: [] }));

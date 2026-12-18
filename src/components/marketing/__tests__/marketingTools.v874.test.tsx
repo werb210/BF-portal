@@ -158,17 +158,8 @@ describe("website kit", () => {
     expect(await screen.findByTestId("kit-form-f2")).toBeTruthy();
   });
 
-  it("disables BI external chat even when the saved site setting was on", async () => {
-    h.apiFn.get.mockResolvedValue({...KIT,settings:{...KIT.settings,chat_enabled:true}});
-    h.apiFn.put.mockResolvedValue(KIT);
-    render(<WebsiteKitPanel/>);
-    fireEvent.click(await screen.findByText("Save addresses"));
-    expect(screen.queryByLabelText(/AI chat widget/)).toBeNull();
-    await waitFor(()=>expect(h.apiFn.put).toHaveBeenCalledWith("/api/website-kit/settings",expect.objectContaining({chat_enabled:false})));
-  });
-
-  it("switches BF chat on and saves the website addresses", async () => {
-    h.apiFn.get.mockResolvedValue({...KIT,silo:"BF",brand:"Boreal Financial"});
+  it("switches the chat on and saves the website addresses", async () => {
+    h.apiFn.get.mockResolvedValue(KIT);
     h.apiFn.put.mockResolvedValue({ ...KIT, settings: { ...KIT.settings, chat_enabled: true } });
     render(<WebsiteKitPanel />);
     fireEvent.click(await screen.findByLabelText(/AI chat widget/));

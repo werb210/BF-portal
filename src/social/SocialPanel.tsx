@@ -1,4 +1,3 @@
-import { getActiveSilo } from "@/config/api";
 // BF_PORTAL_v937_SOCIAL_POSTING - Marketing > Social: connect the business's social accounts, write one post and publish
 // it now or schedule it to any of them, and see how each one went.
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -195,7 +194,7 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
       {setup ? null : <>
       <section className="ui-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
         <h3 style={{ margin: 0 }}>New post</h3>
-        {getActiveSilo() !== "BI" && <div data-testid="maya-drafts" style={{ border: "1px dashed var(--ui-border)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div data-testid="maya-drafts" style={{ border: "1px dashed var(--ui-border)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
             <label style={{ display: "flex", flexDirection: "column", fontSize: 13 }}>Draft with Maya
               <select value={maya.kind} onChange={(e) => setMaya((m) => ({ ...m, kind: e.target.value, drafts: [] }))} aria-label="What the post is about">
@@ -217,7 +216,7 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
             </div>
           ))}
           {maya.drafts.length ? <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>Check every draft before posting. Maya can get facts wrong.</span> : null}
-        </div>}
+        </div>
         <label style={{ display: "flex", flexDirection: "column", fontSize: 13 }}>{link ? "Your message (shows above the article)" : "Post"}
           <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} data-testid="social-body" />
         </label>
