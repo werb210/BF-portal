@@ -110,20 +110,7 @@ function parsePayload<T>(json: any): T {
   return json as T;
 }
 
-// Browser guard complements the channel restrictions on BI and BF servers.
-export function guardBiChannels(path: string, silo: string, body?: unknown) {
-  if (silo.toUpperCase() !== "BI") return;
-  const route = new URL(path, "https://portal.invalid").pathname;
-  if (route === "/api/website-kit/settings" && body) {
-    const settings = typeof body === "string" ? JSON.parse(body) : body;
-    if (settings.chat_enabled) throw new Error("BI website chat is disabled.");
-  }
-  if (/^\/api\/(?:maya\/(?:message|escalate|pending-actions)|ai\/ai|social\/drafts|settings\/maya-tts|v1\/(?:bi\/)?(?:chat|voice|maya(?:-chat|-voice)?|linkedin-connect\/capture(?:-list)?))(?:\/|$)/i.test(route))
-    throw new Error("Unavailable in BI. Use approved templates or human follow-up.");
-}
 export async function rawApiFetch(path: string, options: RequestOptions = {}) {
-  guardBiChannels(path, getActiveSilo(path), options.body);
-  guardBiChannels(path, explicitSiloHeader(options.headers) ?? "", options.body);
   const token = getAuthToken();
 
   // BF_PORTAL_LENDER_PORTAL_AUTH_HEADER_v1
@@ -184,7 +171,7 @@ export function explicitSiloHeader(headers: RequestOptions["headers"]): string |
 export async function apiFetch<T = any>(path: string, options: RequestOptions = {}): Promise<T> {
   const requestedSilo = explicitSiloHeader(options.headers) ?? getActiveSilo(path);
   // BF_PORTAL_OFFLINE_READ_CACHE_v252 - saved copies for a few read-only GETs.
-  const offlineKey = String(options.method ?? "GET").toUpperCase() === "GET" && options.cache !== "no-store" && !options.params
+  const offlineKey = String(options.method ?? "GET").toUpperCase() === "GET" && !options.params
     ? cacheKeyFor(path, requestedSilo)
     : null;
   let res: Response;
@@ -287,7 +274,7 @@ export async function apiGetEnvelope<T = any>(path: string, options: RequestOpti
   if (!res.ok) throw new Error(API_ERROR);
   const envelope = await res.json();
   // BF_PORTAL_v850_KS_CRM - the reused paged lists keep meta.total and must still reject non-KS rows.
-  if (requestedSilo === "KS" || requestedSilo === "BI") {
+  if (requestedSilo === "KS") {
     assertSiloScoped(path, envelope, requestedSilo);
     assertSiloScoped(path, parsePayload(envelope), requestedSilo);
   }
@@ -332,7 +319,6 @@ export const api = apiImpl;
 export function apiForSilo(silo: "BF" | "BI" | "SLF"): ApiFn {
   const wrap = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
     const requestPath = withQuery(path, options.params);
-    guardBiChannels(path, silo, options.body);
     const fullUrl = buildUrl(requestPath, silo);
     const token = getAuthToken();
 

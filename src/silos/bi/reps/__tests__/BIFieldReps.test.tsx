@@ -44,7 +44,7 @@ describe("Insurance: reps", () => {
   it("sending the sign-in link, switching a rep off, and the rep's contacts", async () => {
     answer((path, init) => {
       if (path === "/api/v1/bi/field-reps/r1/sign-in-link") return { ok: true, sent: ["email", "text"], url: "https://www.boreal.insure/rep" };
-      if (path === "/api/v1/bi/field-reps/r1/contacts") return { ok: true, contacts: [{ id: "c1", pgi_control: "handoff", rep_stage: "meeting_booked", contact_id: "verified", full_name: "Pat Example", company_name: "First Bank", title: "VP", email: "pat@example.com", phone_e164: null, source: "card", status: "Opened the information", created_at: "2026-11-14T12:00:00Z", notes: "Wants a call" }] };
+      if (path === "/api/v1/bi/field-reps/r1/contacts") return { ok: true, contacts: [{ id: "c1", full_name: "Pat Example", company_name: "First Bank", title: "VP", email: "pat@example.com", phone_e164: null, source: "card", status: "Opened the information", created_at: "2026-11-14T12:00:00Z", notes: "Wants a call" }] };
       return undefined;
     });
     render(<BIFieldReps />);
@@ -56,8 +56,6 @@ describe("Insurance: reps", () => {
     fireEvent.click(screen.getByRole("button", { name: "Contacts" }));
     expect(await screen.findByText("Pat Example")).toBeTruthy();
     expect(screen.getByText("Opened the information")).toBeTruthy();
-    expect(screen.getByText(/Firm outreach delegated to staff/)).toBeTruthy();
-    expect(screen.getByText("CRM history")).toHaveAttribute("href","/silo/bi/crm/contacts/verified");
     expect(screen.getByText(/Business card/)).toBeTruthy();
     expect(screen.getByText("Note: Wants a call")).toBeTruthy();
   });

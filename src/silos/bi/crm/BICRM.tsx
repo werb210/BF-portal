@@ -50,7 +50,6 @@ export default function BICRM() {
         {tabBtn("duplicates", "Find duplicates")}
         {tabBtn("cleanup", "Clean up data")}
         {tabBtn("deleted", "Recently deleted")}
-        <a style={btn(false)} href="/silo/bi/marketing?tab=acquisition">PGI acquisition</a>
       </div>
 
       {tab === "contacts" && <BIContactsList onUnfilteredTotal={(n) => setCounts((p) => ({ ...p, contacts: n }))} />}

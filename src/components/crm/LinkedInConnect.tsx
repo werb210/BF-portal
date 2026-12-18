@@ -4,8 +4,8 @@
 //   LinkedInConnectButton  on a contact: open their profile (or a LinkedIn search), then mark Invited / Connected / Skip
 //   LinkedInInviteList     on Tasks: today's list (about 15 a day, never past LinkedIn's ~100 a week)
 // Server: BF-Server /api/linkedin-connect/* (BF_SERVER_LINKEDIN_CONNECT_QUEUE_v1).
-import { useCallback, useContext, useEffect, useState, type CSSProperties } from "react";
-import { invitationPlan, invitationWindow } from "./pgiSchedule"; // BF_PORTAL_LINKEDIN_CAPTURE_v1
+import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
+import { bookmarkletHref } from "@/pages/linkedin/bookmarklet"; // BF_PORTAL_LINKEDIN_CAPTURE_v1
 import SiloContext from "@/context/SiloContext"; // BF_PORTAL_LINKEDIN_PGI_LIST_v1 - defensive silo read
 import { api } from "@/api";
 
@@ -108,6 +108,19 @@ export function LinkedInConnectButton(props: {
 // BF_PORTAL_LINKEDIN_PGI_LIST_v1 (Todd 2026-12-09) - in the Insurance silo the list is Boreal Risk Management's PGI
 // contacts (BI-Server, lenders and banks first); "No email only" shows the people email cannot reach. In BI, marking
 // someone Connected shows the first message to copy (BI contacts are not on BF's task list).
+// BF_PORTAL_LINKEDIN_CAPTURE_v1 - the "Save to Boreal CRM" bookmark to drag to the bookmarks bar. React does not
+// render javascript: links, so the href is set after mount.
+export function SaveToCrmBookmark(): JSX.Element {
+  const ref = useRef<HTMLAnchorElement | null>(null);
+  useEffect(() => { ref.current?.setAttribute("href", bookmarkletHref(window.location.origin)); }, []);
+  return (
+    <div data-testid="save-to-crm-bookmark" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12, margin: "4px 0 8px" }}>
+      <a ref={ref} draggable onClick={(e) => e.preventDefault()} style={{ padding: "4px 10px", borderRadius: 6, background: "#0a66c2", color: "#fff", fontWeight: 600, textDecoration: "none", cursor: "grab" }}>Save to Boreal CRM</a>
+      <span style={{ color: "var(--ui-text-muted)" }}>Drag this button up to your bookmarks bar once. Then, on a LinkedIn profile you have open, click it to add or update that person and their company here.</span>
+    </div>
+  );
+}
+
 export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; alwaysShow?: boolean } = {}) {
   const siloCtx = useContext(SiloContext);
   const isBi = silo === "BI" || String((siloCtx as any)?.silo ?? "").toUpperCase() === "BI";
@@ -123,11 +136,8 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
   const [rowNote, setRowNote] = useState<{ id: string; text: string } | null>(null);
   const [wording, setWording] = useState<{ note: string; message: string; open: boolean; saving: boolean; msg: string | null } | null>(null);
   const load = useCallback(() => {
-    const filters=new URLSearchParams();
-    if(noEmail) filters.set("no_email","1");
-    if(isBi) filters.set("limit",String(invitationPlan.max));
-    api.get(`${base}/queue${filters.size ? "?"+filters : ""}`).then((r) => { const q = unwrap<Queue>(r); if (q && Array.isArray(q.items)) { setQueue(q); setFailed(false); } else setFailed(true); }).catch(() => setFailed(true));
-  }, [base, isBi, noEmail]);
+    api.get(`${base}/queue${noEmail ? "?no_email=1" : ""}`).then((r) => { const q = unwrap<Queue>(r); if (q && Array.isArray(q.items)) { setQueue(q); setFailed(false); } else setFailed(true); }).catch(() => setFailed(true));
+  }, [base, noEmail]);
   useEffect(() => { load(); }, [load]);
   if (failed || !queue) return alwaysShow ? <p style={{ color: "var(--ui-text-muted)" }}>{failed ? "The LinkedIn invite list could not be loaded." : "Loading..."}</p> : null;
   if (!queue.items.length && queue.remaining === 0 && !noEmail && !alwaysShow) return null;
@@ -146,24 +156,20 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
   // page, the server refused it, and the error showed at the bottom of the list. Now a link that is not a profile
   // (linkedin.com/in/...) is left out, the status still saves, and the row says so.
   const mark = async (it: QueueItem, status: LinkedInStatusValue) => {
-    if (isBi && status === "invited" && !invitationWindow(queue.invitedToday, queue.daily)) return;
     setErr(null); setRowNote(null);
     try {
       const typed = urls[it.id]?.trim() || "";
       const isProfile = /linkedin\.com\/in\/[^/?#\s]+/i.test(typed);
       const url = isProfile ? typed : undefined;
-      const invalidLink = typed && !isProfile;
-      if (!isBi && invalidLink) setRowNote({ id: it.id, text: "Saved. That link was LinkedIn's search page, not their profile, so it was not kept. Open their profile and copy that link (linkedin.com/in/...) next time." });
+      if (typed && !isProfile) setRowNote({ id: it.id, text: "Saved. That link was LinkedIn's search page, not their profile, so it was not kept. Open their profile and copy that link (linkedin.com/in/...) next time." });
       const r = await api.post(`${base}/contacts/${it.id}/status`, url ? { status, linkedin_url: url } : { status });
       const d = unwrap<{ message?: string | null; open_url?: string }>(r);
-      if (isBi && invalidLink) setRowNote({id:it.id,text:"Status recorded without the invalid profile link."});
       if (status === "connected" && d?.message) setFirstMessage({ name: it.name, message: d.message, open_url: d.open_url ?? it.open_url });
       load();
     }
     catch (e) { setRowNote({ id: it.id, text: e instanceof Error && e.message ? `Not saved: ${e.message}` : "Not saved. Try again." }); }
   };
   const doneToday = queue.items.length === 0;
-  const canInvite = !isBi || invitationWindow(queue.invitedToday, queue.daily);
 
   return (
     <section data-testid="linkedin-invite-list" style={{ border: "1px solid var(--ui-border)", borderRadius: 8, padding: 12, marginBottom: 12, background: "var(--ui-surface, #fff)" }}>
@@ -172,7 +178,7 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
           {open ? "▾" : "▸"} LinkedIn invites today
         </button>
         <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>
-          {queue.invitedToday} {isBi ? "manually recorded" : "sent"} today · {queue.invitedThisWeek} of {queue.weeklyLimit} this week (LinkedIn's limit) · {queue.remaining} {noEmail ? "contacts with no email" : "contacts"} not yet invited
+          {queue.invitedToday} sent today · {queue.invitedThisWeek} of {queue.weeklyLimit} this week (LinkedIn's limit) · {queue.remaining} {noEmail ? "contacts with no email" : "contacts"} not yet invited
         </span>
         <label style={{ fontSize: 12, display: "flex", gap: 4, alignItems: "center" }}>
           <input type="checkbox" checked={noEmail} onChange={(e) => setNoEmail(e.target.checked)} /> No email only
@@ -180,7 +186,7 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
       </div>
       {open && (
         <div style={{ marginTop: 8 }}>
-          {isBi && <p>Manual invites only. Confirm only after sending in your own account. Acceptance is CRM only. { !canInvite && "Invitations closed by Mountain hours or daily limit." }</p>}
+          {isBi && <SaveToCrmBookmark />}
           {doneToday ? (
             <p style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: 0 }}>
               {queue.invitedThisWeek >= queue.weeklyLimit ? "You've reached LinkedIn's weekly limit. The list starts again as last week's invites age out." : queue.remaining === 0 ? "No one left on this list." : "Done for today. More tomorrow."}
@@ -188,7 +194,7 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
           ) : (
             <>
               <p style={{ fontSize: 12, color: "var(--ui-text-muted)", margin: "0 0 8px" }}>
-                Open each person (your note is copied for you), click Connect on LinkedIn, choose Add a note and paste, then mark it here. Paste their profile link if LinkedIn search found them, so it's saved on the contact. {!isBi && 'Marking someone "Already connected" adds a task with your first message written.'}
+                Open each person (your note is copied for you), click Connect on LinkedIn, choose Add a note and paste, then mark it here. Paste their profile link if LinkedIn search found them, so it's saved on the contact. Marking someone "Already connected" adds a task with your first message written.
               </p>
               {queue.items.map((it) => (
                 <div key={it.id} data-testid="linkedin-invite-row" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "6px 0", borderTop: "1px solid var(--ui-border)" }}>
@@ -196,7 +202,7 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{it.name}</div>
                     <div style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>{[it.job_title, it.company_name].filter(Boolean).join(" · ") || " "} <span style={{ marginLeft: 6, fontSize: 11, border: "1px solid var(--ui-border)", borderRadius: 10, padding: "0 6px" }}>{it.reason}</span></div>
                   </div>
-                  <a href={canInvite ? it.open_url : undefined} aria-disabled={!canInvite} target="_blank" rel="noopener noreferrer" style={{ ...primary, textDecoration: "none" }} onClick={() => { if (!canInvite) return; if (it.note) void copyText(it.note).then((ok) => setCopied(ok ? it.id : null)); }}>{it.linkedin_url ? "Open profile" : "Find on LinkedIn"}</a>
+                  <a href={it.open_url} target="_blank" rel="noopener noreferrer" style={{ ...primary, textDecoration: "none" }} onClick={() => { if (it.note) void copyText(it.note).then((ok) => setCopied(ok ? it.id : null)); }}>{it.linkedin_url ? "Open profile" : "Find on LinkedIn"}</a>
                   {/* LINKEDIN_COPY_NOTE_v1 - copying a name on LinkedIn replaces the note, so it can be copied again here. */}
                   {it.note && <button type="button" style={btn} title={it.note} onClick={() => { void copyText(it.note!).then((ok) => setCopied(ok ? it.id : null)); }}>Copy note</button>}
                   {copied === it.id && <span role="status" style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>Note copied: Connect, Add a note, paste.</span>}
@@ -206,7 +212,7 @@ export function LinkedInInviteList({ silo, alwaysShow = false }: { silo?: "BI"; 
                       onChange={(e) => setUrls((u) => ({ ...u, [it.id]: e.target.value }))}
                       style={{ ...btn, cursor: "text", width: 200 }} />
                   )}
-                  <button type="button" style={btn} disabled={!canInvite} onClick={() => mark(it, "invited")}>{isBi ? "Confirm manual invite" : "Invite sent"}</button>
+                  <button type="button" style={btn} onClick={() => mark(it, "invited")}>Invite sent</button>
                   <button type="button" style={btn} onClick={() => mark(it, "connected")}>Already connected</button>
                   <button type="button" style={btn} onClick={() => mark(it, "skipped")}>Skip</button>
                 </div>

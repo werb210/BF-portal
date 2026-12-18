@@ -36,13 +36,13 @@ describe("the Flows tab", () => {
   it("shows a flow, offers only the flows not created yet, and needs an owner before creating one", async () => {
     render(<FlowsTab />);
     expect(await screen.findByText("Not started")).toBeInTheDocument();
-    expect(screen.getByText(/Digital follow-up goes to Sample Owner/)).toBeInTheDocument();
+    expect(screen.getByText(/Call tasks go to Sample Owner/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lenders - Canada" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Lenders - United States" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Lenders - Canada" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Pick who gets digital follow-up");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Pick who gets the call task");
     expect(calls()).not.toContain("POST /api/v1/bi/flows");
-    fireEvent.change(screen.getByLabelText("Digital follow-up owner"), { target: { value: "u-1" } });
+    fireEvent.change(screen.getByLabelText("Call task owner"), { target: { value: "u-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Lenders - Canada" }));
     await waitFor(() => expect(calls()).toContain("POST /api/v1/bi/flows"));
     const body = JSON.parse(String((h.api.mock.calls.find((c) => c[0] === "/api/v1/bi/flows" && (c[1] as any)?.method === "POST")![1] as any).body));

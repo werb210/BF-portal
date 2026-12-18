@@ -74,14 +74,14 @@ describe("PGI invite list", () => {
     post.mockResolvedValue({ ok: true, data: { message: "Thanks for connecting, Jane.", open_url: "https://www.linkedin.com/in/jane/" } });
     render(<SiloContext.Provider value={{ silo: "BI" } as any}><LinkedInInviteList /></SiloContext.Provider>);
     expect(await screen.findByText("Jane Doe")).toBeTruthy();
-    expect(get).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/queue?limit=20");
+    expect(get).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/queue");
     // LINKEDIN_COPY_NOTE_v1 - the note can be copied again
     const writeText = vi.fn(() => Promise.resolve());
     Object.assign(navigator, { clipboard: { writeText } });
     fireEvent.click(screen.getByText("Copy note"));
     expect(writeText).toHaveBeenCalledWith("Hi Jane");
     fireEvent.click(screen.getByLabelText("No email only"));
-    await waitFor(() => expect(get).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/queue?no_email=1&limit=20"));
+    await waitFor(() => expect(get).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/queue?no_email=1"));
     fireEvent.click(await screen.findByText("Already connected"));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/contacts/b1/status", { status: "connected" }));
     expect(await screen.findByText("Thanks for connecting, Jane.")).toBeTruthy();
