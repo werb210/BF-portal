@@ -1,4 +1,5 @@
 import Acquisition from "./Acquisition";
+import HeyReachReport from "./HeyReachReport";
 import { useState } from "react";
 import LinkClicksPanel from "@/components/marketing/LinkClicksPanel"; // BF_PORTAL_LINK_CLICKS_PANEL_v9
 import FlowsTab from "./tabs/FlowsTab"; // BF_PORTAL_BI_EMAIL_FLOWS_v1
@@ -32,7 +33,7 @@ export default function BIMarketing() {
       </div>
     </div>
     <div className="max-w-7xl mx-auto px-6">
-      {channel === "acquisition" ? <Acquisition navigate={setChannel} /> : channel === "outreach" ? <OutreachPanel backend={PGI_OUTREACH} /> : channel === "flows" ? <FlowsTab /> : channel === "email" ? <BrandedEmailComposer apiBase="/api/v1/bi/marketing" /> : channel === "links" ? <LinkClicksPanel apiBase="/api/v1/bi/marketing" /> : channel === "register" ? <RegisterTab /> : channel === "events" ? <EventsTab /> : channel === "kb" ? <KnowledgeBaseTab /> : channel === "linkedin" ? <><LinkedInSequences /><LinkedInInviteList silo="BI" alwaysShow /></> : <SharedContactsPanel />}
+      {channel === "acquisition" ? <Acquisition navigate={setChannel} /> : channel === "outreach" ? <OutreachPanel backend={PGI_OUTREACH} /> : channel === "flows" ? <FlowsTab /> : channel === "email" ? <BrandedEmailComposer apiBase="/api/v1/bi/marketing" /> : channel === "links" ? <LinkClicksPanel apiBase="/api/v1/bi/marketing" /> : channel === "register" ? <RegisterTab /> : channel === "events" ? <EventsTab /> : channel === "kb" ? <KnowledgeBaseTab /> : channel === "linkedin" ? <><HeyReachReport /><LinkedInSequences /><LinkedInInviteList silo="BI" alwaysShow /></> : <SharedContactsPanel />}
     </div>
   </div>;
 }
