@@ -339,7 +339,7 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
                 <>
                   <textarea aria-label={node.kind === "invite" ? "Invitation note" : node.kind === "task" ? "Task" : "Wording"} rows={node.kind === "invite" ? 4 : 7} style={{ ...input, fontFamily: "inherit" }}
                     value={node.text ?? ""} onChange={(e) => set({ text: e.target.value })} />
-                  <span style={muted}>{node.kind === "invite" ? `${(node.text ?? "").length} / 200 · ` : ""}{"{first_name} {company} {my_name} fill in by themselves."}</span>
+                  <span style={muted}>{node.kind === "invite" ? `${(node.text ?? "").length} / 200 · ` : ""}{"{first_name} {company} {my_name} {booking_link} (PGI team page) {my_booking_link} (your own page) fill in by themselves."}</span>
                 </>
               )}
               <button type="button" style={btn} onClick={() => { setG((x) => removeNode(x, sel!)); setSel(null); }}>Remove step</button>
