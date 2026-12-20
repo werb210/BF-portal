@@ -159,6 +159,7 @@ export default function CardHeader({ applicationId, application, onNavigate }: {
                 ? <button role="menuitem" type="button" style={item} onClick={() => void reactivate()}>↺ Reactivate</button>
                 : <>
                     <button role="menuitem" type="button" style={item} onClick={() => void park("Hold")}>⏸ Hold (with reason)</button>
+                    <div role="separator" style={{ borderTop: "1px solid var(--ui-border)", margin: "4px 0" }} />
                     <button role="menuitem" type="button" style={{ ...item, color: "#b91c1c" }} onClick={() => void park("Fraud")}>⚠ Mark as fraud</button>
                   </>}
               <button role="menuitem" type="button" data-testid="card-reject" style={{ ...item, color: "#b91c1c" }} onClick={() => { setOpen(false); setRejectOpen(true); }}>✕ Reject (with reasons)</button>

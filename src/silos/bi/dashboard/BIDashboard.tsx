@@ -62,7 +62,7 @@ function useBiDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hideDemo, setHideDemo] = useState<boolean>(() => {
-    try { return localStorage.getItem("bi.dashboard.hide_demo") === "1"; } catch { return false; }
+    try { return localStorage.getItem("bi.dashboard.hide_demo") !== "0"; } catch { return true; } // BF_PORTAL_UI_REVIEW_v1 - hidden unless switched off
   });
 
   useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [hideDemo]);
@@ -218,9 +218,7 @@ export default function BIDashboard() {
   ];
   const actions = (
     <>
-      <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-        <input type="checkbox" checked={d.hideDemo} onChange={(e) => d.onHideDemoChange(e.target.checked)} /> Hide demo
-      </label>
+      {/* BF_PORTAL_UI_REVIEW_v1 - demo files are always hidden on the live dashboard; no "Hide demo" box */}
       <button type="button" className="ui-button ui-button--secondary" onClick={() => void d.load()}>Refresh</button>
     </>
   );
@@ -229,7 +227,7 @@ export default function BIDashboard() {
       {d.loading ? <p style={{ fontSize: 13 }}>Loading…</p> : null}
       {d.error ? <div role="alert" style={{ marginBottom: 12, border: "1px solid #DC2626", borderRadius: 8, padding: 10, color: "#B91C1C", background: "#FEF2F2" }}>{d.error}</div> : null}
       {d.allDemoHidden ? <div style={{ marginBottom: 12, border: "1px solid #D97706", borderRadius: 8, padding: 10, background: "#FFFBEB", color: "#92400E" }}>All applications are currently demos. Untick Hide demo to fill the dashboard.</div> : null}
-      <SiloBoard silo="BI" title="BI Dashboard" sections={sections} actions={actions} />
+      <SiloBoard silo="BI" title="Boreal Risk Management" sections={sections} actions={actions} />
     </div>
   );
 }

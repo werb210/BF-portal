@@ -86,7 +86,7 @@ export default function SiloBoard({ silo, title, sections, actions }: { silo: "B
             onClick={async () => { if (!gridNode) return; setExporting(true); try { await exportElementToPdf(gridNode, title); } catch { setMessage("Could not make the PDF. Please try again."); } finally { setExporting(false); } }}>
             {exporting ? "Making PDF..." : "Download PDF"}
           </button>
-          <button type="button" className="ui-button ui-button--secondary" onClick={async () => { if (await confirmAction("Put the Dashboard back to the standard layout?")) void save(standardCards(sections)); }}>Reset layout</button>
+          <button type="button" style={{ background: "none", border: "none", color: "var(--ui-text-muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer" }} onClick={async () => { if (await confirmAction("Put the Dashboard back to the standard layout?")) void save(standardCards(sections)); }}>Reset layout</button>
         </div>
       </div>
       {message && <p role="status">{message}</p>}

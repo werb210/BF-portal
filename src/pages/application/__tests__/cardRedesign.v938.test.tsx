@@ -178,8 +178,8 @@ describe("Offer tab: three steps", () => {
     render(<OfferTab applicationId="app-1" />);
     expect(await screen.findByTestId("body-Issue")).toHaveAttribute("data-cancel", "false");
     expect(screen.getByTestId("offer-step-1")).toHaveAttribute("data-state", "open");
-    expect(screen.getByTestId("offer-step-2")).toHaveAttribute("data-state", "wait");
-    expect(screen.getByTestId("offer-step-3")).toHaveAttribute("data-state", "wait");
+    expect(screen.queryByTestId("offer-step-2")).toBeNull(); // BF_PORTAL_UI_REVIEW_v1 - no empty steps
+    expect(screen.getByTestId("offer-next-steps")).toBeTruthy();
     expect(screen.queryByTestId("body-Conditions")).toBeNull();
     expect(screen.queryByText(/Read the lender's offer document/)).toBeNull(); // one place to upload, not two
   });

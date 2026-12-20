@@ -44,7 +44,7 @@ export default function CalculatorButton({ requestedAmount, title, onSaveNote, t
       {open && (
         <div role="dialog" aria-modal="true" aria-label="Calculator" data-testid="calculator-dialog"
           onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
-          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "flex-start", justifyContent: "center", zIndex: 1300, padding: "4vh 12px", overflowY: "auto" }}>
+          style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1300, padding: "4vh 12px", overflowY: "auto" }}>
           <div style={{ background: "#ffffff", color: "#0B1F3A", borderRadius: 12, width: "min(980px, 100%)", padding: 20, boxShadow: "0 20px 50px rgba(15,23,42,0.35)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 12 }}>
               <h2 style={{ margin: 0, fontSize: 18, color: "#0B1F3A" }}>{mode === "loan" ? "Loan calculator" : "Calculator"}{title ? " - " + title : ""}</h2>
@@ -52,7 +52,7 @@ export default function CalculatorButton({ requestedAmount, title, onSaveNote, t
                 {(["loan", "basic"] as const).map((m) => (
                   <button key={m} type="button" role="tab" aria-selected={mode === m} data-testid={`calculator-mode-${m}`} onClick={() => setMode(m)}
                     style={{ padding: "5px 12px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: "1px solid #0B1F3A", background: mode === m ? "#0B1F3A" : "#ffffff", color: mode === m ? "#ffffff" : "#0B1F3A" }}>
-                    {m === "loan" ? "Loan" : "Regular"}
+                    {m === "loan" ? "Loan payments" : "Basic maths"}
                   </button>
                 ))}
               </div>
