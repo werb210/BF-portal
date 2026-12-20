@@ -1,5 +1,5 @@
 import { safeInternalPath } from "@/lib/safeInternalPath";
-import { useMemo } from "react";
+import { useMemo , useEffect} from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api";
 import { useNotificationsStore } from "@/state/notifications.store";
@@ -39,6 +39,8 @@ const NotificationCenter = ({ onClose }: NotificationCenterProps) => {
   const { notifications, markAllRead, clearAll, markRead } = useNotificationsStore();
   const navigate = useNavigate();
   const unreadCount = useMemo(() => notifications.filter((item) => !item.read).length, [notifications]);
+  // BF_PORTAL_UI_REVIEW_v1 - Escape closes the panel.
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
 
   // BF_PORTAL_BLOCK_v798_SERVER_NOTIFICATIONS — clicking a row marks it read (persisting
   // to the server for server-sourced items) and follows its link if one is set.

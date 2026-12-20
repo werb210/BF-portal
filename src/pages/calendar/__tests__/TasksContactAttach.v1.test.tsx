@@ -61,7 +61,7 @@ describe("unified task modal contact attachment", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Jane Client/ }));
     expect(h.apiFn.get).toHaveBeenCalledWith("/api/crm/contacts", { params: { q: "jane", limit: 8 } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
     expect(lastTaskPost()).toMatchObject({ title: "Call Jane back", type: "CALL", contact_id: "ct1", company_id: null });
   });
@@ -69,7 +69,7 @@ describe("unified task modal contact attachment", () => {
   it("refuses a call task with no contact", async () => {
     render(<TaskModal onClose={vi.fn()} onCreated={vi.fn()} />);
     fireEvent.change(screen.getByPlaceholderText("Enter your task"), { target: { value: "Call someone" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("need a contact");
     expect(h.postOrQueue).not.toHaveBeenCalled();
   });
@@ -93,7 +93,7 @@ describe("unified task modal contact attachment", () => {
     expect(within(modal).queryByPlaceholderText(/Search contacts/)).not.toBeInTheDocument();
     expect(within(modal).queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
     fireEvent.change(within(modal).getByPlaceholderText("Enter your task"), { target: { value: "Email the quote" } });
-    fireEvent.click(within(modal).getByRole("button", { name: "Create" }));
+    fireEvent.click(within(modal).getByRole("button", { name: "Create task" }));
     await waitFor(() => expect(lastTaskPost()).toMatchObject({ contact_id: "c9", company_id: null }));
   });
 
@@ -102,7 +102,7 @@ describe("unified task modal contact attachment", () => {
     fireEvent.click(screen.getByRole("button", { name: "Task" }));
     const modal = screen.getByTestId("shared-task-modal");
     fireEvent.change(within(modal).getByPlaceholderText("Enter your task"), { target: { value: "Review file" } });
-    fireEvent.click(within(modal).getByRole("button", { name: "Create" }));
+    fireEvent.click(within(modal).getByRole("button", { name: "Create task" }));
     await waitFor(() => expect(lastTaskPost()).toMatchObject({ company_id: "co7", contact_id: null }));
   });
 

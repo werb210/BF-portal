@@ -43,16 +43,16 @@ describe("BusinessUnitSelector", () => {
     const group = screen.getByRole("group", { name: /active silo/i });
     expect(group).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /financial/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /insurance/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /risk management/i })).toBeInTheDocument();
   });
 
   // BF_PORTAL_BLOCK_v_SLF_SELECTOR_TEST_FIX_v1 — SLF is shown again for admins.
-  it("renders BF, BI, and SLF buttons for admins", () => {
+  it("renders BF and BI buttons for admins (SLF shut down Dec 18)", () => {
     mockUseAuth.mockReturnValue({ user: { role: "admin" } });
     renderSelector();
     expect(screen.getByRole("button", { name: /financial/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /insurance/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^slf$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /risk management/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^slf$/i })).toBeNull();
   });
 
   it("marks the active silo with aria-pressed=true and others with aria-pressed=false", () => {
@@ -61,7 +61,7 @@ describe("BusinessUnitSelector", () => {
     });
     renderSelector();
     const financial = screen.getByRole("button", { name: /financial/i });
-    const insurance = screen.getByRole("button", { name: /insurance/i });
+    const insurance = screen.getByRole("button", { name: /risk management/i });
     expect(financial.getAttribute("aria-pressed")).toBe("true");
     expect(insurance.getAttribute("aria-pressed")).toBe("false");
   });
@@ -83,7 +83,7 @@ describe("BusinessUnitSelector", () => {
         <BusinessUnitSelector />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("button", { name: /insurance/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /risk management/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /financial/i })).toHaveAttribute("aria-pressed", "false");
   });
 });

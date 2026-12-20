@@ -15,7 +15,7 @@ import {
 
 const unitLabels: Record<BusinessUnit, { short: string; full: string }> = {
   BF: { short: "Financial", full: "Boreal Financial" },
-  BI: { short: "Insurance", full: "Boreal Risk Management" },
+  BI: { short: "Risk Management", full: "Boreal Risk Management" }, // BF_PORTAL_UI_REVIEW_v1 - never "Insurance"
   SLF: { short: "SLF", full: "Site Level Financial" },
 };
 
@@ -25,7 +25,8 @@ const unitAccents: Record<BusinessUnit, string> = {
   SLF: "#d97706", // matches AppLayout SILO_BRAND.SLF
 };
 
-const ALL_UNITS: BusinessUnit[] = ["BF", "BI", "SLF"];
+// BF_PORTAL_UI_REVIEW_v1 (Todd 2026-12-20) - SLF and Keystone were shut down on Dec 18: not offered any more.
+const ALL_UNITS: BusinessUnit[] = ["BF", "BI"];
 
 // BF_PORTAL_BLOCK_v200_LIVE_TEST_FIXES_v1
 const SILO_HOME: Record<BusinessUnit, string> = {
@@ -44,7 +45,7 @@ const BusinessUnitSelector = () => {
   // BF_PORTAL_v849_KS_SILO - Keystone is a route-level silo for Admins; the BF/BI/SLF silo stays as it was.
   const location = useLocation();
   const onKeystone = isKeystonePath(location.pathname);
-  const showKeystone = canSeeKeystone(user); // BF_PORTAL_v850_KS_CRM
+  const showKeystone = false && canSeeKeystone(user); // BF_PORTAL_v850_KS_CRM; BF_PORTAL_UI_REVIEW_v1 - Keystone shelved
   // BF_PORTAL_SILO_FOLLOWS_PAGE_v1 - a BI page (/silo/bi/...) is the Insurance silo, however it was reached (a link,
   // the back button, a bookmark). The buttons showed Financial over BI's CRM; now the silo follows the page.
   const onBiPage = location.pathname.startsWith("/silo/bi/");
@@ -60,7 +61,7 @@ const BusinessUnitSelector = () => {
     role === "admin"
       ? ALL_UNITS
       : validSilos.length > 0
-        ? validSilos
+        ? validSilos.filter((u) => u !== "SLF")
         : [DEFAULT_BUSINESS_UNIT];
 
   // Single-silo: static label, no toggle.
