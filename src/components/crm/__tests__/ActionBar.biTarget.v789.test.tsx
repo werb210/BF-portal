@@ -31,7 +31,8 @@ function everyCalledPath(): string[] {
 
 function expectNoBfCrmCall() {
   for (const p of everyCalledPath()) {
-    expect(p.startsWith("/api/v1/bi/")).toBe(true);
+    // BF_PORTAL_BI_MEETING_INVITES_v1 - the one BF-Server call allowed: sending the BI meeting's Outlook invite.
+    expect(p.startsWith("/api/v1/bi/") || p === "/api/crm/bi-meetings").toBe(true);
   }
   expect(h.postOrQueue).not.toHaveBeenCalled();
 }
@@ -94,13 +95,17 @@ describe("ActionBar target=bi on a contact", () => {
     fireEvent.change(screen.getByLabelText("Meeting description"), { target: { value: "Walk through the quote" } });
     fireEvent.click(screen.getByRole("button", { name: /starts/i }));
     fireEvent.click(screen.getByRole("button", { name: "Today" }));
-    fireEvent.click(screen.getByRole("button", { name: "Log meeting" }));
+    fireEvent.click(screen.getByRole("button", { name: /ends/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Today" }).slice(-1)[0]);
+    h.apiFn.post.mockResolvedValueOnce({ data: { join_url: "https://teams.microsoft.com/l/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    await waitFor(() => expect(h.apiFn.post).toHaveBeenCalledWith("/api/crm/bi-meetings", expect.objectContaining({ title: "Renewal review", online: true, attendees: [{ address: "jane@example.com" }] })));
     await waitFor(() => expect(lastPost()).toBeDefined());
     const [path, init] = lastPost();
     expect(path).toBe(CONTACT_PATH);
     expect(init.body.event_type).toBe("meeting");
     expect(init.body.body).toBe("Walk through the quote");
-    expect(init.body.meta).toMatchObject({ title: "Renewal review", meeting_type: "teams", attendees: ["jane@example.com"] });
+    expect(init.body.meta).toMatchObject({ title: "Renewal review", meeting_type: "teams", attendees: ["jane@example.com"], invite_sent: true, join_url: "https://teams.microsoft.com/l/x" });
     expectNoBfCrmCall();
   });
 
