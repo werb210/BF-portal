@@ -5,6 +5,7 @@ import { crmApi, type Scope } from "@/api/crm";
 // BF_PORTAL_MEETING_DATETIME_PICKER_v1 - same picker as TaskModal.
 import DateTimePicker from "@/components/ui/DateTimePicker";
 import { api } from "@/api"; // BF_PORTAL_MEETING_CONFERENCE_v745
+import { withO365Refresh } from "@/api/o365Interceptor"; // BF_PORTAL_BI_MEETING_INVITES_v1
 import { describeMeetingDelivery, type MeetingDelivery } from "@/pages/calendar/MeetingRoomsPanel";
 // BF_PORTAL_v786_CRM_FIXES - attendees are picked by name or email instead of typed blind.
 import PeoplePicker, { type Person } from "@/components/meetings/PeoplePicker";
@@ -74,6 +75,23 @@ export function MeetingPopup({ scope, onClose, onCreated, defaultPhone, defaultE
     setSaving(true); setErr(null);
     try {
       if (isBi) {
+        // BF_PORTAL_BI_MEETING_INVITES_v1 (Todd 2026-12-20) - a BI meeting sends a real Outlook invite (Teams link when
+        // chosen) from the staff member's Microsoft account, like BF, then is logged on the BI record with the link.
+        const list = attendees.split(",").map((a) => a.trim()).filter(Boolean);
+        if (!list.length) { setErr("Add the attendee's email so the invite can be sent."); return; }
+        if (!end) { setErr("Choose when the meeting ends."); return; }
+        const sent = await withO365Refresh(() => api.post<{ data?: { join_url?: string | null; graph_id?: string | null } }>("/api/crm/bi-meetings", {
+          title: title.trim(),
+          start_at: new Date(start).toISOString(),
+          end_at: new Date(end).toISOString(),
+          location: meetingType === "phone" ? (phone.trim() ? `Phone call: ${phone.trim()}` : "") : meetingType === "inperson" ? location : "",
+          meeting_type: meetingType,
+          online: meetingType === "teams",
+          attendees: list.map((address) => ({ address })),
+          attendee_description: description,
+          internal_note: internalNote,
+          reminder_minutes: 60,
+        }));
         await logBiActivity(scope, {
           event_type: "meeting",
           body: description.trim() || title.trim(),
@@ -83,8 +101,10 @@ export function MeetingPopup({ scope, onClose, onCreated, defaultPhone, defaultE
             end_at: end ? new Date(end).toISOString() : null,
             meeting_type: meetingType,
             location: meetingType === "phone" ? phone.trim() : meetingType === "inperson" ? location : "",
-            attendees: attendees.split(",").map((a) => a.trim()).filter(Boolean),
+            attendees: list,
             internal_note: internalNote,
+            invite_sent: true,
+            join_url: (sent as any)?.data?.join_url ?? null,
           },
         });
         onCreated();
@@ -119,12 +139,12 @@ export function MeetingPopup({ scope, onClose, onCreated, defaultPhone, defaultE
 
   return (
     <PopupShell
-      title={isBi ? "Log meeting" : "Meeting"}
+      title="Meeting"
       onClose={onClose}
       width={640}
       primaryAction={roomResult ? { label: "Done", disabled: false, onClick: onClose } : {
-        label: saving ? (isBi ? "Saving..." : "Scheduling\u2026") : isBi ? "Log meeting" : "Schedule",
-        disabled: !title.trim() || !start || (!end && !isBi) || saving,
+        label: saving ? "Scheduling\u2026" : "Schedule",
+        disabled: !title.trim() || !start || !end || saving,
         onClick: save,
       }}
     >
@@ -177,7 +197,7 @@ export function MeetingPopup({ scope, onClose, onCreated, defaultPhone, defaultE
         {!isBi && <option value="conference">Conference call (dial-in code, up to 10 people)</option>}
         <option value="inperson">In person / other</option>
       </select>
-      {meetingType === "teams" && !isBi && (
+      {meetingType === "teams" && (
         <div style={{ fontSize: 12, color: "var(--ui-text-muted)", marginBottom: 8 }}>A Microsoft Teams join link is created automatically and included in the invite to attendees.</div>
       )}
       {meetingType === "phone" && (
