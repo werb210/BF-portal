@@ -1,6 +1,7 @@
 // BF_PORTAL_UNIPILE_v1 (Todd 2026-12-20) - LinkedIn through Unipile: link my account, paste a Sales Navigator search,
 // the video library for video-message steps, and the webhook set-up. Server: BI-Server /api/v1/bi/unipile/...
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useContext, useEffect, useState, type CSSProperties } from "react";
+import { AuthContext } from "@/auth/AuthContext";
 import { api, rawApiFetch } from "@/api";
 
 const BASE = "/api/v1/bi/unipile";
@@ -62,6 +63,9 @@ export function VideoPreview({ id }: { id: string }) {
 }
 
 export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string; name: string; connected_only?: boolean }> }) {
+  const auth = useContext(AuthContext);
+  const u = auth?.user as { name?: string; first_name?: string; last_name?: string } | null | undefined;
+  const myName = u?.name || [u?.first_name, u?.last_name].filter(Boolean).join(" ") || "";
   const [st, setSt] = useState<Status | null>(null);
   const [acc, setAcc] = useState("");
   const [url, setUrl] = useState("");
@@ -77,7 +81,7 @@ export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (!intakes.some((i) => i.status === "running")) return; const t = setTimeout(load, 5000); return () => clearTimeout(t); }, [intakes, load]);
 
-  const link = async () => { try { await api.put(`${BASE}/my-account`, { account_id: acc.trim() }); setMsg("Your LinkedIn account is linked."); setAcc(""); load(); } catch (e) { setMsg(errMsg(e, "Could not link it.")); } };
+  const link = async () => { try { await api.put(`${BASE}/my-account`, { account_id: acc.trim(), user_name: myName || undefined }); setMsg("Your LinkedIn account is linked."); setAcc(""); load(); } catch (e) { setMsg(errMsg(e, "Could not link it.")); } };
   const intake = async () => {
     try { await api.post(`${BASE}/intake`, { url: url.trim(), sequence_id: seq }); setMsg("Bringing them in. People with an email go to the email flow; everyone else to the LinkedIn sequence."); setUrl(""); load(); }
     catch (e) { setMsg(errMsg(e, "Could not start that.")); }
