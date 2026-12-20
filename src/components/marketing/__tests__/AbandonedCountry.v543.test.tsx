@@ -31,7 +31,7 @@ describe("v543 country filter", () => {
   });
   it("dashboard labels say what the numbers are", () => {
     const d = fs.readFileSync("src/pages/dashboard/DashboardHome.tsx", "utf8"); // BF_PORTAL_DASHBOARD_CLEANUP_v732
-    expect(d).toContain("Commission Earned (all time)");
-    expect(d).toContain("New CRM Contacts Today");
+    expect(d).toContain("Commission earned, all time");
+    expect(d).toContain("New CRM contacts today");
   });
 });
