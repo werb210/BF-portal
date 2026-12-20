@@ -8,7 +8,7 @@
 import FollowUpPrompt from "@/settingsPack/FollowUpPrompt"; // BF_PORTAL_v869_SETTINGS_PACK_TASK_DEFAULTS
 import StrongSignInGate from "@/settingsPack/StrongSignInGate"; // BF_PORTAL_v869_SETTINGS_PACK_SECURITY
 import { can, usePermissions, usePermissionsBootstrap, type Area } from "@/roles/permissionStore"; // BF_PORTAL_v870_CRM_DATA_MODEL
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { canSeeKeystone, isKeystonePath, KS_ACCENT, ksNavFor } from "@/silos/ks/ksAccess"; // BF_PORTAL_v849_KS_SILO + BF_PORTAL_v850_KS_CRM
 import { useAuth } from "@/auth/AuthContext";
@@ -97,7 +97,7 @@ const SILO_BRAND: Record<string, { label: string; accent: string }> = {
 export default function AppLayout({ children }: { children?: React.ReactNode }) {
   // BF_PORTAL_v823_KEYBOARD - the shortcuts and their help panel are mounted once, in App.tsx (AppRoutes). Mounting
   // them here too ran every shortcut twice and opened two help panels.
-  const [mayaOpen, setMayaOpen] = useState(true);
+  const [mayaOpen, setMayaOpen] = useState(false); // BF_PORTAL_UI_REVIEW_v1 - one line until opened
   // BF_PORTAL_BLOCK_v637_INAPP_MSG_ALERTS_v1 — global new-message alerts.
   useInboundMessageWatcher();
   useServerNotifications(); // BF_PORTAL_BLOCK_v798_SERVER_NOTIFICATIONS
@@ -115,6 +115,8 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
   const activeSilo = (silo ?? "BF").toUpperCase() as "BF" | "BI" | "SLF";
   // BF_PORTAL_v849_KS_SILO - on /silo/ks/* an Admin sees the Keystone nav; the BF/BI/SLF silo itself is unchanged.
   const location = useLocation();
+  const mainRef = useRef<HTMLElement | null>(null);
+  useEffect(() => { const m = mainRef.current; if (m) m.scrollTop = 0; try { window.scrollTo(0, 0); } catch { /* jsdom */ } }, [location.pathname]);
   const onKeystone = isKeystonePath(location.pathname) && canSeeKeystone(user); // BF_PORTAL_v850_KS_CRM
   const brand = onKeystone ? { label: "Keystone", accent: KS_ACCENT } : (SILO_BRAND[activeSilo] ?? SILO_BRAND.BF!);
   const roleUpper = role.toUpperCase();
@@ -240,7 +242,7 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
               fontWeight: 600, cursor: "pointer", letterSpacing: "0.04em",
             }}
           >
-            <span>MAYA</span>
+            <span>Ask Maya</span>
             <span>{mayaOpen ? "▼" : "▲"}</span>
           </button>
           {mayaOpen && (
@@ -258,7 +260,8 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
       {/* ── Main ── */}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ position: "sticky", top: 0, zIndex: 30, flexShrink: 0 }}><Topbar onToggleSidebar={() => setMobileNavOpen((prev) => !prev)} /></div>
-        <main style={{ height: `calc(100dvh - ${TOPBAR_HEIGHT}px)`, overflowY: "auto", padding: 24, background: "var(--bg-primary)" }}>
+        {/* BF_PORTAL_UI_REVIEW_v1 - every page opens at the top; room at the bottom so the phone button covers nothing */}
+        <main ref={mainRef} style={{ height: `calc(100dvh - ${TOPBAR_HEIGHT}px)`, overflowY: "auto", padding: "24px 24px 96px", background: "var(--bg-primary)" }}>
           <UpdatePromptBanner />{/* BF_PORTAL_BLOCK_v478 - was built but never rendered */}
           <FollowUpPrompt /><StrongSignInGate />{/* BF_PORTAL_v869_SETTINGS_PACK - follow-up prompt, strong sign-in */}
           {children ?? <Outlet />}

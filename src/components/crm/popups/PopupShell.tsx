@@ -58,15 +58,16 @@ const panel: CSSProperties = {
 };
 const header: CSSProperties = {
   display: "flex", justifyContent: "space-between", alignItems: "center",
-  padding: "12px 16px", background: "#33475b", color: "#fff",
+  padding: "12px 16px", background: "var(--ui-surface-strong)", color: "var(--ui-text)", // BF_PORTAL_UI_REVIEW_v1 - one popup look
+  borderBottom: "1px solid var(--ui-border)", fontSize: 16,
 };
 const body: CSSProperties = { padding: 16, overflow: "auto", flex: 1 };
-const footer: CSSProperties = { padding: 12, borderTop: "1px solid #eee", textAlign: "right" };
+const footer: CSSProperties = { padding: 12, borderTop: "1px solid var(--ui-border)", textAlign: "right" };
 const closeBtn: CSSProperties = {
-  background: "transparent", border: "none", color: "#fff",
+  background: "transparent", border: "none", color: "var(--ui-text-muted)",
   cursor: "pointer", fontSize: 20, lineHeight: 1,
 };
 const primaryBtn: CSSProperties = {
-  background: "#00738a", color: "#fff", border: "none", // BF_PORTAL_v789_CONTRAST - 5.5:1 (was #0091ae, 3.7:1)
-  padding: "8px 16px", borderRadius: 4, cursor: "pointer",
+  background: "var(--accent)", color: "#fff", border: "none", // BF_PORTAL_UI_REVIEW_v1 - the silo's own colour, like every other main button
+  padding: "8px 16px", borderRadius: 6, cursor: "pointer", fontWeight: 600,
 };

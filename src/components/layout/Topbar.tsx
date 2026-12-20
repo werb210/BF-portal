@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getAuthToken } from "@/lib/authToken";
 import { useMyAvatar } from "@/components/ui/UserAvatar"; // BF_PORTAL_v909_AVATARS
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotificationsStore } from "@/state/notifications.store";
 import BusinessUnitSelector from "@/components/BusinessUnitSelector";
@@ -23,6 +23,17 @@ const getInitials = (fullName?: string | null) => {
     .join("") || "U";
 };
 
+const PAGE_TITLES: Array<[RegExp, string]> = [
+  [/^\/(portal|dashboard)\/?$/, "Dashboard"], [/^\/silo\/bi\/dashboard/, "Dashboard"],
+  [/^\/pipeline/, "Pipeline"], [/^\/silo\/bi\/pipeline/, "Pipeline"], [/^\/applications\//, "Application"],
+  [/^\/crm\/contacts\/[^/]+/, "Contact"], [/^\/silo\/bi\/crm\/contacts\/[^/]+/, "Contact"], [/^\/crm\/companies\/[^/]+/, "Company"],
+  [/^\/crm/, "CRM"], [/^\/silo\/bi\/crm/, "CRM"], [/^\/revenue/, "Revenue"], [/^\/communications/, "Communications"],
+  [/^\/calendar/, "Calendar"], [/^\/marketing/, "Marketing"], [/^\/silo\/bi\/marketing/, "Marketing"],
+  [/^\/partners|^\/lenders/, "Partners"], [/^\/silo\/bi\/(partners|lenders)/, "Partners"], [/^\/reports/, "Reports"],
+  [/^\/silo\/bi\/reports/, "Reports"], [/^\/settings/, "Settings"], [/^\/silo\/bi\/settings/, "Settings"],
+];
+export const pageTitle = (path: string): string => PAGE_TITLES.find(([re]) => re.test(path))?.[1] ?? "";
+
 const Topbar = ({ onToggleSidebar }: TopbarProps) => {
   const { user, logout } = useAuth();
   const unreadCount = useNotificationsStore((state) => state.notifications.filter((item) => !item.read).length);
@@ -36,7 +47,9 @@ const Topbar = ({ onToggleSidebar }: TopbarProps) => {
   const firstName = (user as { first_name?: string; firstName?: string; name?: string } | null)?.first_name
     ?? (user as { firstName?: string } | null)?.firstName
     ?? ((user as { name?: string } | null)?.name?.split(" ")[0] ?? "");
-  const greeting = firstName ? `Hello, ${firstName}` : "Hello";
+  // BF_PORTAL_UI_REVIEW_v1 (Todd 2026-12-20) - the top bar names the page you are on, not "Hello, Todd".
+  const location = useLocation();
+  const greeting = pageTitle(location.pathname) || (firstName ? `Hello, ${firstName}` : "Hello");
 
   // BF_PORTAL_v909_AVATARS - the photo saved on My Profile (the signed-in user object does not carry it).
   const myAvatar = useMyAvatar();
