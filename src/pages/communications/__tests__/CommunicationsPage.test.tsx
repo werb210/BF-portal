@@ -53,7 +53,7 @@ describe("CommunicationsPage", () => {
 
     render(<CommunicationsPage />);
 
-    fireEvent.click(screen.getByRole("button", { name: /^Messages$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Client portal$/ }));
     expect((await screen.findAllByText("Jordan Lee"))[0]).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Select" }));

@@ -139,6 +139,7 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
   const rightImageRef = useRef<HTMLInputElement>(null);
   const previewPaneRef = useRef<HTMLDivElement>(null);
   const [previewScale, setPreviewScale] = useState(1);
+  const [loadedDraft, setLoadedDraft] = useState(false); // BF_PORTAL_UI_REVIEW_v1 - say when the last draft was reloaded
   useEffect(() => {
     api.get<{ data?: Seg } & Partial<Seg>>(`${apiBase}/email/segments`)
       .then((r) => setSeg((r?.data ?? r) as Seg))
@@ -146,7 +147,7 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
     api.get<any>(`${apiBase}/email/template`)
       .then((r) => {
         const t = (r?.data?.template ?? r?.template) as Tpl | undefined;
-        if (t && (t.headline || t.body || t.heroUrl || t.ctaLabel)) setTpl({ ...DEFAULTS, ...t });
+        if (t && (t.headline || t.body || t.heroUrl || t.ctaLabel)) { setTpl({ ...DEFAULTS, ...t }); setLoadedDraft(true); }
       })
       .catch(() => {});
   }, [apiBase]);
@@ -412,7 +413,7 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
 
     return (
       <div className="space-y-2 rounded border p-3" style={{ borderColor: "var(--ui-border)" }}>
-        <div className="text-sm font-semibold" style={labelStyle}>{isLeft ? "Left side" : "Right side"}</div>
+        <div className="text-sm font-semibold" style={labelStyle}>{isLeft ? "Left column" : "Right column"}</div>
         <label className={labelCls} style={labelStyle}>Headline
           <input value={tpl[headlineKey as keyof Tpl] as string} onChange={(e) => set(headlineKey as keyof Tpl, e.target.value)} className={fieldCls} style={inputStyle} />
         </label>
@@ -449,6 +450,12 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
   return (
     <section className="drawer-section">
       <div className="drawer-section__title mb-2">Email campaign</div>
+      {loadedDraft && (
+        <div data-testid="email-loaded-draft" role="status" style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 12px", marginBottom: 10, border: "1px solid #f59e0b", background: "#fffbeb", borderRadius: 8, fontSize: 13 }}>
+          <span>This is your last saved email. Check it before sending, or start a new one.</span>
+          <button type="button" className="ui-button ui-button--secondary" onClick={() => { setTpl(DEFAULTS); setSubject(""); setCurrentTemplateId(null); setLoadedDraft(false); }}>Start blank</button>
+        </div>
+      )}
 
       {/* Audience first - you choose who before you write. */}
       <div className="text-sm" style={labelStyle}>Audience

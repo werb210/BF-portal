@@ -61,9 +61,9 @@ describe("communications tab order", () => {
     const { container } = render(<CommunicationsPage />);
     expect(tabButtons(container).map((b) => b.textContent)).toEqual([
       "Inbox",
-      "SMS",
-      "Messages",
-      "Team",
+      "Texts",
+      "Client portal",
+      "Team chat",
       "Phone",
       "Issues",
       "Scheduled", // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1
@@ -81,7 +81,7 @@ describe("communications tab order", () => {
   it("opens a valid ?tab= deep link", async () => {
     window.history.replaceState(null, "", "/communications?tab=sms");
     const { container } = render(<CommunicationsPage />);
-    expect(activeTab(container)).toBe("SMS");
+    expect(activeTab(container)).toBe("Texts");
     expect(await screen.findByText(/No CRM contacts with phone numbers yet/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "+ Compose" })).not.toBeInTheDocument();
   });
@@ -96,7 +96,7 @@ describe("communications tab order", () => {
   it("an explicit initialTab wins over the URL tab", async () => {
     window.history.replaceState(null, "", "/communications?tab=inbox");
     const { container } = render(<CommunicationsPage initialTab="sms" />);
-    expect(activeTab(container)).toBe("SMS");
+    expect(activeTab(container)).toBe("Texts");
     expect(await screen.findByText(/No CRM contacts with phone numbers yet/i)).toBeInTheDocument();
   });
 });

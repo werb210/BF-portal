@@ -248,7 +248,7 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
         {needsPicture ? <p role="alert" style={{ margin: 0, color: "#b45309", fontSize: 13 }}>Instagram needs a picture.</p> : null}
         <div>
           <button type="button" className="ui-button ui-button--primary" data-testid="social-send" disabled={busy || !body.trim() || picked.size === 0 || needsPicture} onClick={() => void send()}>
-            {busy ? "Working…" : when ? `Schedule to ${picked.size} account${picked.size === 1 ? "" : "s"}` : `Post to ${picked.size} account${picked.size === 1 ? "" : "s"}`}
+            {busy ? "Working…" : picked.size === 0 ? "Tick an account to post" : when ? `Schedule to ${picked.size} account${picked.size === 1 ? "" : "s"}` : `Post to ${picked.size} account${picked.size === 1 ? "" : "s"}`}
           </button>
           {picked.size === 0 ? <span style={{ marginLeft: 10, fontSize: 13, color: "var(--ui-text-muted)" }}>Tick the accounts to post to above.</span> : null}
         </div>
