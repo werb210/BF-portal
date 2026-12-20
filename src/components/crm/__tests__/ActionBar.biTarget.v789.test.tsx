@@ -96,7 +96,7 @@ describe("ActionBar target=bi on a contact", () => {
     fireEvent.click(screen.getByRole("button", { name: /starts/i }));
     fireEvent.click(screen.getByRole("button", { name: "Today" }));
     fireEvent.click(screen.getByRole("button", { name: /ends/i }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Today" }).slice(-1)[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Today" }).slice(-1)[0]!);
     h.apiFn.post.mockResolvedValueOnce({ data: { join_url: "https://teams.microsoft.com/l/x" } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
     await waitFor(() => expect(h.apiFn.post).toHaveBeenCalledWith("/api/crm/bi-meetings", expect.objectContaining({ title: "Renewal review", online: true, attendees: [{ address: "jane@example.com" }] })));
