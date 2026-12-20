@@ -9,7 +9,6 @@ import { api } from "@/api";
 import TaskRunner, { type RunTask } from "./TaskRunner"; // BF_PORTAL_TASKS_M2_M3_v1
 import ManageQueuesModal from "./ManageQueuesModal"; // BF_PORTAL_TASKS_M2_M3_v1
 import TaskModal from "@/components/tasks/TaskModal";
-import { LinkedInInviteList } from "@/components/crm/LinkedInConnect"; // BF_PORTAL_LINKEDIN_CONNECT_QUEUE_v1
 import { useSearchParams } from "react-router-dom";
 
 type Queue = { id: string; name: string; access_type: string; open_count: number };
@@ -136,7 +135,7 @@ export default function TasksPage() {
         </div>
       </div>
 
-      <LinkedInInviteList />{/* BF_PORTAL_LINKEDIN_CONNECT_QUEUE_v1 - today's LinkedIn connection invites */}
+      {/* BF_PORTAL_UI_REVIEW_v1 - manual LinkedIn invite list removed; Unipile sends invites by itself */}
 
       <div className="flex gap-2 flex-wrap items-center mb-3">
         {VIEWS.map((v) => (
