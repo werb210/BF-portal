@@ -9,6 +9,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { api } from "@/api";
 import { AuthContext } from "@/auth/AuthContext";
+import { LinkedInAutopilot, VideoPreview, VideoUpload, useVideos } from "./LinkedInAutopilot"; // BF_PORTAL_UNIPILE_v1
 
 const BASE = "/api/v1/bi/linkedin-connect";
 const unwrap = <T,>(r: unknown): T => ((r as { data?: unknown })?.data ?? r) as T;
@@ -20,22 +21,22 @@ const muted: CSSProperties = { fontSize: 12, color: "var(--ui-text-muted)" };
 const errMsg = (e: unknown, f: string) => { const d = e as { data?: { message?: string }; message?: string }; return d?.data?.message || d?.message || f; };
 async function copyText(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
 
-export type NodeKind = "visit" | "follow" | "invite" | "message" | "inmail" | "email" | "task" | "wait" | "if_accepted" | "if_replied" | "if_has_email" | "end";
+export type NodeKind = "visit" | "follow" | "invite" | "message" | "video" | "inmail" | "email" | "task" | "wait" | "if_accepted" | "if_replied" | "if_has_email" | "end";
 type Unit = "minutes" | "hours" | "days";
-export type GNode = { kind: NodeKind; text?: string; subject?: string; value?: number; unit?: Unit; timeout_days?: number; next?: string | null; yes?: string | null; no?: string | null };
+export type GNode = { kind: NodeKind; text?: string; subject?: string; video_id?: string | null; value?: number; unit?: Unit; timeout_days?: number; next?: string | null; yes?: string | null; no?: string | null };
 export type Graph = { start: string; nodes: Record<string, GNode>; connected_only?: boolean };
 type Member = { id: string; name: string | null };
-type Sequence = { id: string; name: string; status: string; graph: Graph; connected_only?: boolean; invites_per_day?: number | null; team: Member[]; search_url: string | null; enrolled: number; active: number; replied: number; finished: number; from_search: number; accepted: number; invites_sent: number; messages_sent: number; today: number; acceptance_rate: number };
+type Sequence = { id: string; name: string; status: string; autopilot?: boolean; after_email?: boolean; graph: Graph; connected_only?: boolean; invites_per_day?: number | null; team: Member[]; search_url: string | null; enrolled: number; active: number; replied: number; finished: number; from_search: number; accepted: number; invites_sent: number; messages_sent: number; today: number; acceptance_rate: number };
 type Item = { enrollment_id: string; contact_id: string; sequence: string; kind: NodeKind; name: string; company_name: string | null; job_title: string | null; email: string | null; linkedin_url: string | null; open_url: string; subject: string | null; text: string };
 type Session = { open: boolean; hours: string; done_today: number; daily_limit: number; invites_today: number; invites_daily_limit: number; invites_this_week: number; weekly_invite_limit: number; sequences: number; items: Item[] };
 type Pending = { enrollment_id: string; name: string; company: string | null; linkedin_url: string | null; sequence: string; waiting_for: "accept" | "reply" };
 
 export const LABEL: Record<NodeKind, string> = {
-  visit: "View profile", follow: "Follow", invite: "Connection invitation", message: "Message (connections)", inmail: "InMail (Sales Navigator)",
+  visit: "View profile", follow: "Follow", invite: "Connection invitation", message: "Message (connections)", video: "Video message (connections)", inmail: "InMail (Sales Navigator)",
   email: "Email (if we have it)", task: "Task for me", wait: "Wait", if_accepted: "If accepted invitation", if_replied: "If they replied", if_has_email: "If has email", end: "End",
 };
 const GROUPS: Array<[string, NodeKind[]]> = [
-  ["Actions", ["visit", "follow", "invite", "message", "inmail", "email", "task"]],
+  ["Actions", ["visit", "follow", "invite", "message", "video", "inmail", "email", "task"]],
   ["Timing", ["wait"]],
   ["If / then", ["if_accepted", "if_replied", "if_has_email"]],
   ["Finish", ["end"]],
@@ -43,13 +44,14 @@ const GROUPS: Array<[string, NodeKind[]]> = [
 const HELP: Partial<Record<NodeKind, string>> = {
   visit: "Opens their profile so LinkedIn shows them you looked.", follow: "You click Follow on their profile.",
   invite: "Connect, Add a note, paste. One per sequence, 200 characters at most.", message: "Only reaches connections: put it after If accepted -> Yes.",
+  video: "A short video in a LinkedIn message, with optional words. Only reaches connections: put it after If accepted -> Yes.",
   inmail: "Opens them in Sales Navigator; uses an InMail credit. Reaches people who haven't accepted.", email: "Opens your email with the wording filled in.",
   task: "A reminder for you, e.g. phone them.", wait: "How long before the next step.",
   if_accepted: "Yes as soon as you tick Accepted; No if they haven't after the days set.", if_replied: "Yes when you tick They replied; No after the days set.",
   if_has_email: "Yes if we have their email address.",
 };
 const isCheck = (k: NodeKind) => k === "if_accepted" || k === "if_replied" || k === "if_has_email";
-const hasText = (k: NodeKind) => ["invite", "message", "inmail", "email", "task"].includes(k);
+const hasText = (k: NodeKind) => ["invite", "message", "video", "inmail", "email", "task"].includes(k);
 const COLOR: Partial<Record<NodeKind, string>> = { wait: "#64748b", if_accepted: "#b45309", if_replied: "#b45309", if_has_email: "#b45309", end: "#334155" };
 let uid = 0;
 const newId = (k: NodeKind) => `${k}-${Date.now().toString(36)}-${uid++}`;
@@ -102,11 +104,12 @@ export function problemsOf(g: Graph): Record<string, string> {
   if (invites.length > 1) for (const [id] of invites.slice(1)) out[id] = "Only one invitation per sequence";
   for (const [id, n] of Object.entries(g.nodes)) {
     if (n.kind === "invite" && (n.text ?? "").length > 200) out[id] = "LinkedIn allows 200 characters";
-    else if (hasText(n.kind) && !(n.text ?? "").trim()) out[id] = n.kind === "task" ? "Say what the task is" : "Needs its wording";
+    else if (hasText(n.kind) && n.kind !== "video" && !(n.text ?? "").trim()) out[id] = n.kind === "task" ? "Say what the task is" : "Needs its wording";
   }
   const walk = (id: string | null | undefined, invited: boolean, connected: boolean, seen: Set<string>) => {
     if (!id || seen.has(id)) return; const n = g.nodes[id]; if (!n) return; const s2 = new Set(seen).add(id);
-    if (n.kind === "message" && !connected) out[id] = "Messages only reach connections: put it under If accepted -> Yes";
+    if ((n.kind === "message" || n.kind === "video") && !connected) out[id] = "Messages only reach connections: put it under If accepted -> Yes";
+    if (n.kind === "video" && !n.video_id) out[id] = "Choose the video to send";
     if (n.kind === "invite" && connected) out[id] ??= "They're already connected on this path";
     if (n.kind === "if_accepted" && !invited) out[id] ??= "Needs the invitation before it";
     if (n.kind === "invite") return walk(n.next, true, false, s2);
@@ -199,6 +202,23 @@ function FlowFrom({ g, id, sel, setSel, problems, onDrop, onPick, depth }: { g: 
       {card}
       <Drop slot={{ parent: id, port: "next" }} onDrop={onDrop} onPick={onPick} />
       <FlowFrom g={g} id={n.next} sel={sel} setSel={setSel} problems={problems} onDrop={onDrop} onPick={onPick} depth={depth + 1} />
+    </div>
+  );
+}
+
+/** BF_PORTAL_UNIPILE_v1 - pick (or upload) the video a video step sends, with a preview. */
+function VideoPick({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const [videos, load] = useVideos();
+  const [adding, setAdding] = useState(false);
+  useEffect(() => { if (!value) { const d = videos.find((v) => v.is_default); if (d) onChange(d.id); } }, [videos]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div style={{ display: "grid", gap: 6 }} data-testid="li-video-pick">
+      <select aria-label="Video to send" style={input} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+        <option value="">Choose a video...</option>
+        {videos.map((v) => <option key={v.id} value={v.id}>{v.name}{v.owner_name ? ` (${v.owner_name})` : ""}</option>)}
+      </select>
+      {value && <VideoPreview id={value} />}
+      {adding ? <VideoUpload onUploaded={(v) => { load(); onChange(v.id); setAdding(false); }} /> : <button type="button" style={btn} onClick={() => setAdding(true)}>Upload a new video</button>}
     </div>
   );
 }
@@ -313,6 +333,7 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
                   <input aria-label="Days to wait" type="number" min={0} max={60} style={{ ...input, width: 70, display: "inline-block" }} value={node.timeout_days ?? 4} onChange={(e) => set({ timeout_days: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })} /> days
                 </label>
               )}
+              {node.kind === "video" && <VideoPick value={node.video_id ?? null} onChange={(v) => set({ video_id: v })} />}
               {(node.kind === "email" || node.kind === "inmail") && <input aria-label="Subject" placeholder="Subject" style={input} value={node.subject ?? ""} onChange={(e) => set({ subject: e.target.value })} />}
               {hasText(node.kind) && (
                 <>
@@ -330,7 +351,7 @@ function Editor({ seq: existing, onDone }: { seq: Sequence | null; onDone: (save
   );
 }
 
-const DONE: Record<string, string> = { visit: "Viewed", follow: "Followed", invite: "Invitation sent", message: "Message sent", inmail: "InMail sent", email: "Email sent", task: "Done" };
+const DONE: Record<string, string> = { visit: "Viewed", follow: "Followed", invite: "Invitation sent", message: "Message sent", video: "Video sent", inmail: "InMail sent", email: "Email sent", task: "Done" };
 const HOWTO: Record<string, string> = {
   visit: "Opened. Have a look at their profile, then press Enter.", follow: "Opened. Click Follow (under More if you don't see it), then press Enter.",
   invite: "Copied. On LinkedIn: Connect, Add a note, paste, Send.", message: "Copied. On LinkedIn: Message, paste, Send.",
@@ -542,6 +563,10 @@ export function LinkedInSequences() {
     try { const r = unwrap<{ added: number }>(await api.post(`${BASE}/sequences/${s.id}/enroll`, { audience, limit: audience === "connections" ? 5000 : 500 })); setMsg(`Added ${r.added} ${audience === "connections" ? "of your connections" : audience === "no_email" ? "lenders and banks with no email" : "lenders and banks"} to ${s.name}.`); load(); }
     catch (e) { setMsg(errMsg(e, "Could not add people.")); }
   };
+  const setFlag = async (s: Sequence, patch: { autopilot?: boolean; after_email?: boolean }) => {
+    try { await api.put(`/api/v1/bi/unipile/sequences/${s.id}`, patch); setMsg(patch.autopilot !== undefined ? `${s.name}: ${patch.autopilot ? "LinkedIn steps now run by themselves through Unipile (email and task steps stay with you)." : "back to doing the steps yourself."}` : `${s.name}: ${patch.after_email ? "people whose email flow ends without a click, reply or booking move here." : "no longer takes people from the email flow."}`); load(); }
+    catch (e) { setMsg(errMsg(e, "Could not change that.")); }
+  };
   const team = async (s: Sequence, join: boolean) => { try { await api.post(`${BASE}/sequences/${s.id}/team`, { join }); load(); } catch (e) { setMsg(errMsg(e, "Could not change the team.")); } };
   return (
     <section data-testid="linkedin-sequences">
@@ -568,7 +593,11 @@ export function LinkedInSequences() {
                 <td style={{ padding: "6px 4px", fontWeight: 600 }}>{s.name}
                   <div style={muted}>{Object.keys(s.graph?.nodes ?? {}).length} steps{s.search_url ? <> · <a href={s.search_url} target="_blank" rel="noopener noreferrer">Sales Navigator search</a></> : null}</div>
                 </td>
-                <td>{s.status === "active" ? "Running" : "Paused"}</td>
+                <td>{s.status === "active" ? "Running" : "Paused"}
+                  {/* BF_PORTAL_UNIPILE_v1 */}
+                  <label style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" aria-label={`${s.name} runs by itself`} checked={!!s.autopilot} onChange={(e) => void setFlag(s, { autopilot: e.target.checked })} /> Runs by itself</label>
+                  {!s.connected_only && <label style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" aria-label={`${s.name} after email`} checked={!!s.after_email} onChange={(e) => void setFlag(s, { after_email: e.target.checked })} /> After the email flow</label>}
+                </td>
                 <td>{(s.team ?? []).map((t) => t.name ?? "Staff").join(", ") || "-"}</td>
                 <td>{s.enrolled}{s.from_search ? <div style={muted}>{s.from_search} from search</div> : null}</td>
                 <td>{s.invites_sent}</td>
@@ -598,6 +627,7 @@ export function LinkedInSequences() {
         </div>
       )}
       {list && list.length === 0 && !edit && <p style={{ ...muted, margin: "0 0 12px" }}>No sequences yet. Click New sequence: the flow and wording are filled in for you to change.</p>}
+      <LinkedInAutopilot sequences={list ?? []} />
       <ImportConnections sequences={(list ?? []).filter((s) => s.connected_only)} onDone={load} />
       <Waiting reload={tick} />
     </section>

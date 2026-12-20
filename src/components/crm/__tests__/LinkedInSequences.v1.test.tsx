@@ -95,7 +95,7 @@ describe("LinkedIn sequences", () => {
   });
   it("shows each sequence's numbers, its team and search, and adds lenders and banks", async () => {
     render(<LinkedInSequences />);
-    expect(await screen.findByText("PGI lenders")).toBeTruthy();
+    expect((await screen.findAllByText("PGI lenders")).length).toBeGreaterThan(0);
     expect(screen.getByText("18 (45%)")).toBeTruthy();
     expect(screen.getByText("Todd W, Andrew P")).toBeTruthy();
     expect(screen.getByText("75 from search")).toBeTruthy();
@@ -156,5 +156,17 @@ describe("LinkedIn sequences", () => {
     fireEvent.click(screen.getAllByTestId("li-drop")[0]!);
     expect(screen.getAllByTestId("li-flow-step").length).toBe(before + 1);
     expect(screen.getByLabelText("Task")).toBeTruthy(); // the new step is selected
+  });
+});
+
+// BF_PORTAL_UNIPILE_v1
+describe("video steps", () => {
+  it("a video step needs a video and only reaches connections", () => {
+    const g = defaultGraph();
+    const r = insertAt(g, { parent: "acc", port: "no" }, "video");
+    expect(problemsOf(r.graph)[r.id]).toBeTruthy();
+    const ok = insertAt(g, { parent: "acc", port: "yes" }, "video");
+    ok.graph.nodes[ok.id]!.video_id = "11111111-1111-4111-8111-111111111111";
+    expect(problemsOf(ok.graph)[ok.id]).toBeUndefined();
   });
 });
