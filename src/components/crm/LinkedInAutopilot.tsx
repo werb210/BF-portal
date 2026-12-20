@@ -64,7 +64,12 @@ export function VideoPreview({ id }: { id: string }) {
 
 export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string; name: string; connected_only?: boolean }> }) {
   const auth = useContext(AuthContext);
-  const u = auth?.user as { name?: string; first_name?: string; last_name?: string } | null | undefined;
+  const u = auth?.user as { name?: string; first_name?: string; last_name?: string; role?: string } | null | undefined;
+  // BF_PORTAL_UNIPILE_LINK_FOR_STAFF_v1 (Todd 2026-12-20) - an admin can link a LinkedIn account for another staff member.
+  const isAdmin = String(u?.role ?? "").toLowerCase() === "admin";
+  const [staff, setStaff] = useState<Array<{ id: string; name: string }>>([]);
+  const [forUser, setForUser] = useState("");
+  useEffect(() => { if (!isAdmin) return; api.get<{ users?: Array<{ id: string; name: string }> }>("/api/team/users").then((r) => setStaff(Array.isArray(r?.users) ? r.users : [])).catch(() => setStaff([])); }, [isAdmin]);
   const myName = u?.name || [u?.first_name, u?.last_name].filter(Boolean).join(" ") || "";
   const [st, setSt] = useState<Status | null>(null);
   const [acc, setAcc] = useState("");
@@ -81,7 +86,7 @@ export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (!intakes.some((i) => i.status === "running")) return; const t = setTimeout(load, 5000); return () => clearTimeout(t); }, [intakes, load]);
 
-  const link = async () => { try { await api.put(`${BASE}/my-account`, { account_id: acc.trim(), user_name: myName || undefined }); setMsg("Your LinkedIn account is linked."); setAcc(""); load(); } catch (e) { setMsg(errMsg(e, "Could not link it.")); } };
+  const link = async () => { const other = staff.find((p) => p.id === forUser); try { await api.put(`${BASE}/my-account`, other ? { account_id: acc.trim(), for_user_id: other.id, user_name: other.name } : { account_id: acc.trim(), user_name: myName || undefined }); setMsg(other ? `${other.name}'s LinkedIn account is linked.` : "Your LinkedIn account is linked."); setForUser(""); setAcc(""); load(); } catch (e) { setMsg(errMsg(e, "Could not link it.")); } };
   const intake = async () => {
     try { await api.post(`${BASE}/intake`, { url: url.trim(), sequence_id: seq }); setMsg("Bringing them in. People with an email go to the email flow; everyone else to the LinkedIn sequence."); setUrl(""); load(); }
     catch (e) { setMsg(errMsg(e, "Could not start that.")); }
@@ -106,6 +111,12 @@ export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string
           <div style={{ fontWeight: 600, fontSize: 13 }}>Linked accounts</div>
           {(st?.accounts ?? []).length ? (st!.accounts.map((a) => <div key={a.user_id} style={muted}>{a.user_name ?? a.user_id}: {a.account_id}{a.checked ? " ✓" : " (not checked yet)"}</div>)) : <div style={muted}>None yet.</div>}
           <p style={{ ...muted, margin: "6px 0 4px" }}>In Unipile, open Accounts, copy your LinkedIn account's id (acc_...), and paste it here.</p>
+          {isAdmin && staff.length > 0 && (
+            <select aria-label="Link for" data-testid="unipile-link-for" style={{ ...input, marginBottom: 6 }} value={forUser} onChange={(e) => setForUser(e.target.value)}>
+              <option value="">For me</option>
+              {staff.filter((p) => p.name !== myName).map((p) => <option key={p.id} value={p.id}>For {p.name}</option>)}
+            </select>
+          )}
           <div style={{ display: "flex", gap: 6 }}>
             <input aria-label="My Unipile account id" placeholder="acc_..." style={input} value={acc} onChange={(e) => setAcc(e.target.value)} />
             <button type="button" style={primary} disabled={!acc.trim()} onClick={() => void link()}>Link</button>
