@@ -50,9 +50,13 @@ describe("tags", () => {
     const onChange = vi.fn();
     wrap(<CrmTagViewBy backend={BF} entity="contact" value={["lender"]} onChange={onChange} catalogue={catalogue} />);
     const bar = screen.getByTestId("crm-view-by");
-    for (const name of ["All", "Untagged", "Lender (3)", "Broker (0)", "Lawyer (0)", "Accountant/Bookkeeper (0)", "Referrer (0)", "Active (0)", "VIP (0)", "Application started (9)"]) {
+    // BF_PORTAL_UI_REVIEW_v1 - tags not in use are hidden; automatic tags sit behind "More tags".
+    for (const name of ["All", "Untagged", "Lender (3)"]) {
       expect(within(bar).getByRole("button", { name })).toBeInTheDocument();
     }
+    expect(within(bar).queryByRole("button", { name: "Broker (0)" })).toBeNull();
+    fireEvent.click(within(bar).getByRole("button", { name: /More tags/ }));
+    expect(within(bar).getByRole("button", { name: "Application started (9)" })).toBeInTheDocument();
     fireEvent.click(within(bar).getByRole("button", { name: "Untagged" }));
     expect(onChange).toHaveBeenLastCalledWith(["lender", "__none__"]);
     fireEvent.click(within(bar).getByRole("button", { name: "All" }));

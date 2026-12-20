@@ -57,8 +57,10 @@ describe("BI company activity (item 89)", () => {
   it("a note from the ActionBar posts to the company activity path and reloads the list", async () => {
     renderPage();
     await screen.findByText("Acme Inc");
+    fireEvent.click(screen.getByTestId("crm-more"));
     expect(screen.getByTestId("bi-company-edit-button")).toBeInTheDocument();
     expect(screen.getByTestId("bi-company-delete-button")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("crm-more"));
     fireEvent.click(screen.getByRole("button", { name: "Note" }));
     fireEvent.change(screen.getByPlaceholderText(/leave a note/i), { target: { value: "Signed the broker agreement" } });
     fireEvent.click(screen.getByRole("button", { name: "Create note" }));

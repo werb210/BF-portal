@@ -69,7 +69,7 @@ describe("ActionBar target=bi on a contact", () => {
 
   it("Log call posts event_type call with the outcome and the other fields in meta", async () => {
     renderBar();
-    fireEvent.click(screen.getByTestId("crm-log-call"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("crm-log-call"));
     fireEvent.change(screen.getByLabelText("Call outcome"), { target: { value: "left_voicemail" } });
     fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "No answer, left a message" } });
     fireEvent.change(screen.getByPlaceholderText(/duration/i), { target: { value: "45" } });
@@ -121,7 +121,7 @@ describe("ActionBar target=bi on a contact", () => {
 
   it("Log email opens the log form and posts event_type email", async () => {
     renderBar();
-    fireEvent.click(screen.getByTestId("crm-log-email"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("crm-log-email"));
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Quote attached" } });
     fireEvent.change(screen.getByLabelText("Email text"), { target: { value: "Here is the quote." } });
     const btns = screen.getAllByRole("button", { name: "Log email" });

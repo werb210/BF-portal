@@ -218,7 +218,7 @@ describe("BF_PORTAL_BLOCK_v211 — Inline Edit", () => {
     apiMock.mockResolvedValue(detailFixture());
     renderAtId("co-1");
     await waitFor(() => screen.getByText("Acme Inc"));
-    fireEvent.click(screen.getByTestId("bi-company-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-company-edit-button"));
     expect(screen.getByTestId("bi-company-edit-form")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
     expect(screen.queryByTestId("bi-company-edit-form")).toBeNull();
@@ -231,7 +231,7 @@ describe("BF_PORTAL_BLOCK_v211 — Inline Edit", () => {
     });
     renderAtId("co-1");
     await waitFor(() => screen.getByText("Acme Inc"));
-    fireEvent.click(screen.getByTestId("bi-company-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-company-edit-button"));
     fireEvent.change(screen.getByLabelText(/^industry$/i), {
       target: { value: "Logistics" },
     });
@@ -249,7 +249,7 @@ describe("BF_PORTAL_BLOCK_v211 — Inline Edit", () => {
     apiMock.mockResolvedValue(detailFixture());
     renderAtId("co-1");
     await waitFor(() => screen.getByText("Acme Inc"));
-    fireEvent.click(screen.getByTestId("bi-company-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-company-edit-button"));
     fireEvent.change(screen.getByLabelText(/^legal name$/i), {
       target: { value: "" },
     });
@@ -264,7 +264,7 @@ describe("BF_PORTAL_BLOCK_v211 — Inline Edit", () => {
     });
     renderAtId("co-1");
     await waitFor(() => screen.getByText("Acme Inc"));
-    fireEvent.click(screen.getByTestId("bi-company-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-company-edit-button"));
     fireEvent.change(screen.getByLabelText(/^industry$/i), {
       target: { value: "x" },
     });
@@ -278,7 +278,7 @@ describe("BF_PORTAL_BLOCK_v211 — Inline Edit", () => {
     apiMock.mockResolvedValue(detailFixture());
     renderAtId("co-1");
     await waitFor(() => screen.getByText("Acme Inc"));
-    fireEvent.click(screen.getByTestId("bi-company-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-company-edit-button"));
     // Don't change anything
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => {

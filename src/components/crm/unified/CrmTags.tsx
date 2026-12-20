@@ -40,7 +40,7 @@ export function CrmTagChip({ tag, catalogue, onRemove }: { tag: string; catalogu
   const slug = normalizeTag(tag);
   // Shared and silo tags show their label; older free-text tags show as they were written.
   // v884: a free-text tag stays as typed unless it is a code (application_started -> Application started).
-  const text = kind === "other" ? (/_/.test(tag) ? humanizeCode(tag) : tag) : tagLabel(tag, catalogue);
+  const text = kind === "other" ? (/_/.test(tag) ? humanizeCode(tag) : tag) : niceTag(tagLabel(tag, catalogue)); // BF_PORTAL_UI_REVIEW_v1 - free text stays as typed
   const style = kind === "system" ? STYLE.system : slug === "active" ? STYLE.active : STYLE.staff;
   return (
     <span style={style} data-testid="crm-tag-chip" data-kind={kind} title={kind === "system" ? "Set automatically" : "Staff tag"}>
@@ -62,9 +62,17 @@ export function CrmTagChips({ tags, catalogue }: { tags: string[] | null | undef
   const system = list.filter((t) => tagKindOf(t, catalogue) === "system");
   return (
     <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4 }}>
-      {[...staff, ...system].map((t) => <CrmTagChip key={t} tag={t} catalogue={catalogue} />)}
+      {/* BF_PORTAL_UI_REVIEW_v1 - three chips and a count, so a row stays one line tall */}
+      {[...staff, ...system].slice(0, 3).map((t) => <CrmTagChip key={t} tag={t} catalogue={catalogue} />)}
+      {list.length > 3 && <span style={{ fontSize: 11, color: "var(--ui-text-muted)", alignSelf: "center" }} title={[...staff, ...system].slice(3).join(", ")}>+{list.length - 3}</span>}
     </span>
   );
+}
+
+/** BF_PORTAL_UI_REVIEW_v1 - "ed list 2 fl" -> "Ed list 2 FL", "applicant_otp" -> "Applicant OTP": one casing everywhere. */
+export function niceTag(label: string): string {
+  const words = String(label ?? "").replace(/[_]+/g, " ").trim().split(/\s+/);
+  return words.map((w, i) => (/^(us|ca|ny|wa|fl|pgi|slf|otp|gc|ar|ed)$/i.test(w) ? w.toUpperCase() : i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(" ");
 }
 
 const viewChip = (active: boolean, system = false): CSSProperties => ({
@@ -92,23 +100,32 @@ export function CrmTagViewBy({ backend, entity, value, onChange, catalogue, onCa
     const u = catalogue?.inUse.find((x) => x.tag === t);
     return u ? (entity === "contact" ? u.contacts : u.companies) : 0;
   };
-  const staff = staffTagOptions(catalogue);
-  const system = (catalogue?.inUse ?? []).filter((t) => t.kind === "system" && count(t.tag) > 0).map((t) => t.tag);
+  // BF_PORTAL_UI_REVIEW_v1 (Todd 2026-12-20) - no wall of chips: only tags in use (and never test tags), biggest first,
+  // one casing, the first 8 shown and the rest behind "More tags".
+  const isTest = (slug: string) => /^(test|testing|demo)$/i.test(slug.trim());
+  const staff = staffTagOptions(catalogue).filter((t) => selected.has(t.slug) || (!isTest(t.slug) && (!catalogue || count(t.slug) > 0)))
+    .sort((a, b) => count(b.slug) - count(a.slug));
+  const system = (catalogue?.inUse ?? []).filter((t) => t.kind === "system" && count(t.tag) > 0 && !isTest(t.tag)).map((t) => t.tag);
+  const [allTags, setAllTags] = useState(false);
+  const shownStaff = allTags ? staff : staff.filter((t, i) => i < 8 || selected.has(t.slug));
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 0 10px", alignItems: "center" }} data-testid="crm-view-by">
       <span style={{ fontSize: 12, color: "var(--ui-text-muted)", marginRight: 2 }}>View by:</span>
       <button type="button" onClick={() => onChange([])} style={viewChip(selected.size === 0)} aria-pressed={selected.size === 0}>All</button>
       <button type="button" onClick={() => toggle(UNTAGGED)} style={viewChip(selected.has(UNTAGGED))} aria-pressed={selected.has(UNTAGGED)}
         title="No staff tags (automatic tags alone still count as untagged)">Untagged</button>
-      {staff.map((t) => (
+      {shownStaff.map((t) => (
         <button key={t.slug} type="button" onClick={() => toggle(t.slug)} style={viewChip(selected.has(t.slug))} aria-pressed={selected.has(t.slug)}>
-          {t.label}{catalogue ? ` (${count(t.slug)})` : ""}
+          {niceTag(t.label)}{catalogue ? ` (${count(t.slug).toLocaleString()})` : ""}
         </button>
       ))}
-      {system.length > 0 && <span style={{ fontSize: 11, color: "var(--ui-text-muted)", margin: "0 2px 0 8px" }}>Automatic:</span>}
-      {system.map((t) => (
+      {!allTags && (staff.length > shownStaff.length || system.length > 0) && (
+        <button type="button" onClick={() => setAllTags(true)} style={{ ...viewChip(false), borderStyle: "dotted" }}>More tags ({staff.length - shownStaff.length + system.length})</button>
+      )}
+      {allTags && system.length > 0 && <span style={{ fontSize: 11, color: "var(--ui-text-muted)", margin: "0 2px 0 8px" }}>Automatic:</span>}
+      {(allTags ? system : system.filter((t) => selected.has(t))).map((t) => (
         <button key={t} type="button" onClick={() => toggle(t)} style={viewChip(selected.has(t), true)} aria-pressed={selected.has(t)} title="Set automatically">
-          {tagLabel(t, catalogue)} ({count(t)})
+          {niceTag(tagLabel(t, catalogue))} ({count(t).toLocaleString()})
         </button>
       ))}
       {isAdmin && (

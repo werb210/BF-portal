@@ -8,17 +8,10 @@ import { FILES_READWRITE_SCOPES } from "@/auth/o365Scopes";
 
 type DriveFile = { id: string; name: string; webUrl?: string | null; isFolder?: boolean };
 
+// BF_PORTAL_UI_REVIEW_v1 - a quiet secondary button: making a folder is rare, it shouldn't be the loudest thing on the card.
 const btn: CSSProperties = {
-  padding: "8px 12px",
-  borderRadius: 6,
-  border: "none",
-  background: "var(--ui-accent-blue, #1f5eff)",
-  color: "#fff",
-  fontSize: 13,
-  fontWeight: 600,
-  cursor: "pointer",
-  width: "100%",
-  boxSizing: "border-box",
+  padding: "6px 10px", borderRadius: 6, border: "1px solid var(--ui-border)", background: "transparent",
+  color: "var(--ui-text)", fontSize: 13, cursor: "pointer",
 };
 
 export function ContactOneDrive({ contactId }: { contactId: string }) {

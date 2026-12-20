@@ -34,46 +34,19 @@ export function ActionBar({ scope, contactEmail, contactPhone, contactName, goog
   deleteTestId?: string;
 }): JSX.Element {
   const [open, setOpen] = useState<Action | null>(null);
+  const [more, setMore] = useState(false);
   const close = (): void => setOpen(null);
 
   return (
     <>
+      {/* BF_PORTAL_UI_REVIEW_v1 (Todd 2026-12-20) - the everyday actions in one row; Edit, logging and Delete under
+          "More", so Delete is never one click from Email. Google and Clarity removed. */}
       <div style={row}>
-        {onEdit && <ActionBtn label="Edit" onClick={onEdit} testId={editTestId} />}
-        {onDelete && <ActionBtn label={deleting ? "Deleting\u2026" : "Delete"} onClick={onDelete} disabled={deleting} danger testId={deleteTestId} />}
-        {/* BF_PORTAL_BLOCK_v751_CRM_GOOGLE_BUTTON */}
-        {(googleQuery ?? contactName) && (
-          <ActionBtn
-            label="Google"
-            onClick={() => {
-              const q = (googleQuery ?? contactName ?? "").trim();
-              if (q) window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, "_blank", "noopener,noreferrer");
-            }}
-            testId="crm-google-search"
-          />
-        )}
-        {/* BF_PORTAL_CLARITY_REVERT_v172 - Clarity has no working per-session
-            playback deep link (the /player/<project>/<user>/<session> URL renders
-            blank even when correctly formed), so the v170 "open the exact
-            recording" path is dropped. Back to the v163 behaviour: open the
-            project's recordings dashboard and copy the phone digits so the staffer
-            can filter/search for this contact's session. */}
-        {contactPhone && (
-          <ActionBtn
-            label="Clarity"
-            testId="crm-clarity-recordings"
-            onClick={() => {
-              const digits = String(contactPhone ?? "").replace(/[^0-9]/g, "");
-              try { if (digits && navigator.clipboard) void navigator.clipboard.writeText(digits); } catch { /* clipboard optional */ }
-              window.open("https://clarity.microsoft.com/projects/view/x8jrwbuviw/impressions", "_blank", "noopener,noreferrer");
-            }}
-          />
-        )}
-        <ActionBtn label="Note" onClick={() => setOpen("note")} />
-        <ActionBtn label="Email" onClick={() => setOpen("email")} />
-        {target === "bi" && <ActionBtn label="Log email" onClick={() => setOpen("logemail")} testId="crm-log-email" />}
+        <ActionBtn label="Email" onClick={() => setOpen("email")} disabled={scope.kind === "contact" && !String(contactEmail ?? "").trim()} title={scope.kind === "contact" && !String(contactEmail ?? "").trim() ? "No email address on this contact" : undefined} />
         <ActionBtn
           label="Call"
+          disabled={scope.kind === "contact" && !String(contactPhone ?? "").trim()}
+          title={scope.kind === "contact" && !String(contactPhone ?? "").trim() ? "No phone number on this contact" : undefined}
           onClick={() => {
             if (scope.kind === "contact") {
               if (!contactPhone) { window.alert("No phone number on this contact"); return; }
@@ -89,14 +62,25 @@ export function ActionBar({ scope, contactEmail, contactPhone, contactName, goog
             setOpen("call");
           }}
         />
-        {target === "bi" && scope.kind === "contact" && (
-          <ActionBtn label="Log call" onClick={() => setOpen("call")} testId="crm-log-call" />
-        )}
         {scope.kind === "contact" && (
-          <ActionBtn label="SMS" onClick={() => setOpen("sms")} />
+          <ActionBtn label="SMS" onClick={() => setOpen("sms")} disabled={!String(contactPhone ?? "").trim()} title={!String(contactPhone ?? "").trim() ? "No phone number on this contact" : undefined} />
         )}
-        <ActionBtn label="Task" onClick={() => setOpen("task")} />
         <ActionBtn label="Meeting" onClick={() => setOpen("meeting")} />
+        <ActionBtn label="Task" onClick={() => setOpen("task")} />
+        <ActionBtn label="Note" onClick={() => setOpen("note")} />
+        {(onEdit || onDelete || target === "bi") && (
+          <span style={{ position: "relative" }}>
+            <ActionBtn label="More \u25BE" onClick={() => setMore((m) => !m)} testId="crm-more" />
+            {more && (
+              <span role="menu" style={menu} onMouseLeave={() => setMore(false)}>
+                {onEdit && <MenuItem label="Edit" onClick={() => { setMore(false); onEdit(); }} testId={editTestId} />}
+                {target === "bi" && <MenuItem label="Log an email sent elsewhere" onClick={() => { setMore(false); setOpen("logemail"); }} testId="crm-log-email" />}
+                {target === "bi" && scope.kind === "contact" && <MenuItem label="Log a call" onClick={() => { setMore(false); setOpen("call"); }} testId="crm-log-call" />}
+                {onDelete && <MenuItem label={deleting ? "Deleting\u2026" : "Delete"} danger disabled={deleting} onClick={() => { setMore(false); onDelete(); }} testId={deleteTestId} />}
+              </span>
+            )}
+          </span>
+        )}
       </div>
 
       {open === "note" && (
@@ -136,8 +120,13 @@ export function ActionBar({ scope, contactEmail, contactPhone, contactName, goog
   );
 }
 
-function ActionBtn({ label, onClick, testId, danger, disabled }: { label: string; onClick: () => void; testId?: string; danger?: boolean; disabled?: boolean }): JSX.Element {
-  return <button onClick={onClick} disabled={disabled} data-testid={testId} style={danger ? { ...btn, borderColor: "var(--ui-text-danger)", color: "var(--ui-text-danger)" } : btn}>{label}</button>;
+const menu: CSSProperties = { position: "absolute", top: "100%", right: 0, zIndex: 40, marginTop: 4, minWidth: 210, background: "var(--ui-surface-strong, #fff)", border: "1px solid var(--ui-border)", borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.15)", padding: 4, display: "flex", flexDirection: "column" };
+function MenuItem({ label, onClick, testId, danger, disabled }: { label: string; onClick: () => void; testId?: string; danger?: boolean; disabled?: boolean }): JSX.Element {
+  return <button type="button" role="menuitem" data-testid={testId} disabled={disabled} onClick={onClick}
+    style={{ textAlign: "left", background: "none", border: "none", padding: "8px 10px", fontSize: 13, borderRadius: 6, cursor: disabled ? "default" : "pointer", color: danger ? "var(--ui-text-danger, #b91c1c)" : "var(--ui-text)" }}>{label}</button>;
+}
+function ActionBtn({ label, onClick, testId, danger, disabled, title }: { label: string; onClick: () => void; testId?: string; danger?: boolean; disabled?: boolean; title?: string }): JSX.Element {
+  return <button onClick={onClick} disabled={disabled} title={title} data-testid={testId} style={{ ...(danger ? { ...btn, borderColor: "var(--ui-text-danger)", color: "var(--ui-text-danger)" } : btn), ...(disabled ? { opacity: 0.45, cursor: "not-allowed" } : {}) }}>{label}</button>;
 }
 
 const row: CSSProperties = { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 };
