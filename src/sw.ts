@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache } from "workbox-precaching";
+import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache, addPlugins } from "workbox-precaching";
 import { registerRoute, NavigationRoute, setCatchHandler } from "workbox-routing";
 import { NetworkFirst, StaleWhileRevalidate, CacheFirst } from "workbox-strategies";
 import { ExpirationPlugin } from "workbox-expiration";
@@ -14,6 +14,18 @@ const WB_MANIFEST_MARKER = "__WB_MANIFEST";
 // reload, so a merged-and-deployed change (e.g. the Library page) looked missing. With directoryIndex pointed at a name that never exists, "/" goes to
 // the network-first navigation route below like every other page: the newest build whenever the server is reachable,
 // the saved copy only when offline.
+// BF_PORTAL_SW_NO_HTML_AS_JS_v1 (2026-12-20) - mid-deploy, the host answered a not-yet-copied script with index.html
+// (status 200). The precache saved that page as the app's main script, and every later load ran HTML as JavaScript:
+// a blank dark screen until the cache was cleared by hand. A script or style that comes back as HTML is never saved;
+// the install fails and is retried on the next visit, and the old worker keeps serving in the meantime.
+addPlugins([{
+  cacheWillUpdate: async ({ request, response }) => {
+    const path = new URL(request.url).pathname;
+    const type = response.headers.get("content-type") || "";
+    if (/\.(m?js|css)$/.test(path) && type.includes("text/html")) return null;
+    return response;
+  }
+}]);
 precacheAndRoute(self.__WB_MANIFEST || [], { directoryIndex: "__never_serve_saved_index__", cleanURLs: false });
 cleanupOutdatedCaches();
 

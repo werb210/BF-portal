@@ -37,7 +37,9 @@
     "rewrite": "/index.html",
     "exclude": [
       "/api/*",
-      "/.well-known/*"
+      "/.well-known/*",
+      "/assets/*",
+      "*.{js,mjs,css,map,json,png,jpg,jpeg,svg,ico,webp,woff,woff2,txt,webmanifest}"
     ]
   },
   "globalHeaders": {
