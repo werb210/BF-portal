@@ -87,6 +87,9 @@ export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string
   useEffect(() => { if (!intakes.some((i) => i.status === "running")) return; const t = setTimeout(load, 5000); return () => clearTimeout(t); }, [intakes, load]);
 
   const link = async () => { const other = staff.find((p) => p.id === forUser); try { await api.put(`${BASE}/my-account`, other ? { account_id: acc.trim(), for_user_id: other.id, user_name: other.name } : { account_id: acc.trim(), user_name: myName || undefined }); setMsg(other ? `${other.name}'s LinkedIn account is linked.` : "Your LinkedIn account is linked."); setForUser(""); setAcc(""); load(); } catch (e) { setMsg(errMsg(e, "Could not link it.")); } };
+  const [teamSeq, setTeamSeq] = useState("");
+  const [teamUser, setTeamUser] = useState("");
+  const addToTeam = async () => { const p = staff.find((x) => x.id === teamUser); if (!p || !teamSeq) return; try { await api.post(`/api/v1/bi/linkedin-connect/sequences/${teamSeq}/team`, { join: true, for_user_id: p.id, for_user_name: p.name }); setMsg(`${p.name} now sends for that sequence. People not yet contacted are shared between the team.`); setTeamSeq(""); setTeamUser(""); } catch (e) { setMsg(errMsg(e, "Could not add them.")); } };
   const intake = async () => {
     try { await api.post(`${BASE}/intake`, { url: url.trim(), sequence_id: seq }); setMsg("Bringing them in. People with an email go to the email flow; everyone else to the LinkedIn sequence."); setUrl(""); load(); }
     catch (e) { setMsg(errMsg(e, "Could not start that.")); }
@@ -121,6 +124,23 @@ export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string
             <input aria-label="My Unipile account id" placeholder="acc_..." style={input} value={acc} onChange={(e) => setAcc(e.target.value)} />
             <button type="button" style={primary} disabled={!acc.trim()} onClick={() => void link()}>Link</button>
           </div>
+          {isAdmin && staff.length > 0 && (
+            <div data-testid="unipile-team-add" style={{ marginTop: 10 }}>
+              {/* BF_PORTAL_LI_TEAM_FOR_STAFF_v1 - an admin adds someone else as a sender on a sequence */}
+              <div style={{ fontWeight: 600, fontSize: 13 }}>Add a sender to a sequence</div>
+              <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+                <select aria-label="Sender" style={{ ...input, width: "auto", flex: 1 }} value={teamUser} onChange={(e) => setTeamUser(e.target.value)}>
+                  <option value="">Who</option>
+                  {staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <select aria-label="Sequence" style={{ ...input, width: "auto", flex: 1 }} value={teamSeq} onChange={(e) => setTeamSeq(e.target.value)}>
+                  <option value="">Sequence</option>
+                  {sequences.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
+                </select>
+                <button type="button" style={primary} disabled={!teamUser || !teamSeq} onClick={() => void addToTeam()}>Add</button>
+              </div>
+            </div>
+          )}
         </div>
         <div>
           <div style={{ fontWeight: 600, fontSize: 13 }}>Bring in a Sales Navigator search</div>
