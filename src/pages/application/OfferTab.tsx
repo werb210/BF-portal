@@ -266,6 +266,8 @@ export default function OfferTab({ applicationId }: { applicationId: string }) {
         {list.filter((o) => !o.expired && o.has_amount !== false).length > 1 ? <p style={{ fontSize: 12, color: "var(--ui-text-muted)", margin: "6px 0 0" }}>The client sees the ones that are complete and not expired side by side, and picks one.</p> : null}
       </Step>
 
+      {/* BF_PORTAL_UI_REVIEW_v1 - steps 2 and 3 appear once there is a term sheet, not as empty boxes */}
+      {has ? <>
       <Step n={2} title="Send to the client" testId="offer-step-2" state={!has ? "wait" : allSent ? "done" : "open"} summary={!has ? "After step 1" : undefined}>
         {has ? list.map((o) => {
           // OFFER_SENT_MARK - a term sheet that went to the client reads "Sent" until they sign, also after a reload.
@@ -297,6 +299,7 @@ export default function OfferTab({ applicationId }: { applicationId: string }) {
           {has ? <ConditionsChecklist applicationId={applicationId} reloadKey={conditionsKey} /> : null}
         </Step>
       </Gate>
+      </> : <p data-testid="offer-next-steps" style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: "4px 0 0" }}>Once a term sheet is added: send it to the client, then tick off the conditions before funding.</p>}
     </div>
   );
 }

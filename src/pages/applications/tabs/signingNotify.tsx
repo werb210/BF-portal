@@ -83,13 +83,17 @@ export function SigningNotifyCard({ notify }: { notify: SigningNotify }) {
           A new signing document was made: the old one was built with different signer details.
         </div>
       )}
+      {/* BF_PORTAL_UI_REVIEW_v1 - when every signer was reached the per-signer detail folds away; problems stay open. */}
+      <details open={!sum.ok} style={{ marginTop: 4 }}>
+        <summary style={{ cursor: "pointer", fontSize: 12, color: "var(--ui-text-muted)" }}>Who was emailed and texted</summary>
       <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-        {rows.map((r) => (
-          <li key={r.key} data-testid={"signing-notify-" + r.key} style={{ color: TONE[r.tone] }}>
-            <strong>{r.who}:</strong> {r.parts.join("; ")}
-          </li>
-        ))}
-      </ul>
+          {rows.map((r) => (
+            <li key={r.key} data-testid={"signing-notify-" + r.key} style={{ color: TONE[r.tone] }}>
+              <strong>{r.who}:</strong> {r.parts.join("; ")}
+            </li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
 }

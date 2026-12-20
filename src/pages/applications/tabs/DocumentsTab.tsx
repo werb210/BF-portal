@@ -1052,18 +1052,18 @@ export function ReocrToolbar({ applicationId }: { applicationId?: string | null 
 
   return (
     <div style={{
-      display: "flex", alignItems: "center", gap: 12,
-      padding: "8px 12px", marginBottom: 12,
-      background: "var(--ui-surface-muted)", border: "1px solid var(--ui-border)", borderRadius: 6,
+      // BF_PORTAL_UI_REVIEW_v1 - a quiet admin tool at the foot of the list, not the first thing on the tab.
+      display: "flex", alignItems: "center", gap: 12, justifyContent: "flex-end",
+      padding: "4px 0", marginBottom: 12,
     }}>
       <button
         type="button"
         onClick={onClick}
         disabled={busy}
         style={{
-          padding: "6px 12px", fontSize: 13, fontWeight: 500,
-          background: busy ? "var(--ui-border)" : "var(--ui-accent-blue)", color: "white", /* v_BUTTON_ACCENT_v1 — was cyan */
-          border: "none", borderRadius: 4, cursor: busy ? "wait" : "pointer",
+          padding: "2px 4px", fontSize: 12, fontWeight: 400,
+          background: "none", color: "var(--ui-text-muted)", textDecoration: "underline",
+          border: "none", cursor: busy ? "wait" : "pointer",
         }}
       >
         {busy ? "Enqueueing…" : "Re-run OCR on all documents"}

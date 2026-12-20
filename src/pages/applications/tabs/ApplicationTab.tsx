@@ -1,3 +1,4 @@
+import { formatPhone } from "@/utils/format";
 // BF_PORTAL_BLOCK_v174_APPLICATION_TAB_SEMANTIC_GROUPS_v1
 // BF_PORTAL_BLOCK_v175_CALL_CLIENT_BUTTON_v1
 // BF_PORTAL_BLOCK_v176_APPLICATION_TAB_FIELD_COVERAGE_v1
@@ -454,7 +455,8 @@ export default function ApplicationTab({ application }: Props) {
       <div style={{ ...styles.headerRow, justifyContent: "flex-end" }} data-testid="application-actions">
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
           {v817_note && <span style={{ fontSize: 12, color: v817_note.startsWith("Could not") ? "#b00020" : "#16a34a", fontWeight: 600 }} role="status">{v817_note}</span>}
-          <button
+          {/* BF_PORTAL_UI_REVIEW_v1 - nothing to remind once the client's tasks are done */}
+          {(v817_incomplete.length > 0 || v817_note || !v784_tasks) && <button
             type="button"
             onClick={() => void v817_sendReminder()}
             disabled={!v817_canRemind}
@@ -469,7 +471,7 @@ export default function ApplicationTab({ application }: Props) {
               <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"/>
             </svg>
             <span>{v817_sending ? "Sending…" : v817_note === "Reminder sent ✓" ? "Reminder sent ✓" : "Remind Client"}</span>
-          </button>
+          </button>}
           {v_sign && v_sign.reason !== "signed" && v_sign.reason !== "started" && (
             <button
               type="button"
@@ -631,7 +633,7 @@ export default function ApplicationTab({ application }: Props) {
           <Field label="Firm" value={fmt(v_cpa.firm)} />
           <Field label="Name" value={fmt(v_cpa.contact)} />
           <Field label="Email" value={fmt(v_cpa.email)} />
-          <Field label="Phone" value={fmt(v_cpa.phone)} />
+          <Field label="Phone" value={fmtPhone(v_cpa.phone)} />
         </SectionGroup>
       )}
 
@@ -642,7 +644,7 @@ export default function ApplicationTab({ application }: Props) {
         <Field label="City" value={fmt(business.city)} />
         <Field label="Province / State" value={fmt(business.state ?? business.province ?? business.region)} />
         <Field label="Postal / ZIP" value={fmt(business.postalCode ?? business.zip ?? business.zipCode)} />
-        <Field label="Phone" value={fmt(business.phone ?? business.phoneNumber)} />
+        <Field label="Phone" value={fmtPhone(business.phone ?? business.phoneNumber)} />
         {/* BF_PORTAL_BLOCK_v608_THREE_FIXES_v1 — Business Email removed per Todd. */}
         <Field label="Website" value={business.website ? <Anchor href={String(business.website)} /> : "—"} />
         {/* BF_PORTAL_CARD_TIDY_v1 - the Step 1 answer is the current one; business.industry could be a returning client's old value. */}
@@ -677,7 +679,7 @@ export default function ApplicationTab({ application }: Props) {
             : fmt(joinName(applicant) || "—")
         } />
         <Field label="Title" value={fmt(applicant.title || fdApplicant.title)} />
-        <Field label="Phone" value={fmt(applicant.phone ?? applicant.phoneNumber)} />
+        <Field label="Phone" value={fmtPhone(applicant.phone ?? applicant.phoneNumber)} />
         <Field label="Email" value={applicant.email ? <Email value={String(applicant.email)} /> : "—"} />
         <Field label="Date of Birth" value={maskDob(applicant.dateOfBirth ?? applicant.dob)} />
         <Field label="SSN / SIN" value={maskSsn(applicant.ssn ?? applicant.sin ?? applicant.socialSecurityNumber)} />
@@ -697,7 +699,7 @@ export default function ApplicationTab({ application }: Props) {
               : fmt(joinName(partner) || "—")
           } />
           <Field label="Title" value={fmt(partner.title)} />
-          <Field label="Phone" value={fmt(partner.phone ?? partner.phoneNumber)} />
+          <Field label="Phone" value={fmtPhone(partner.phone ?? partner.phoneNumber)} />
           <Field label="Email" value={partner.email ? <Email value={String(partner.email)} /> : "—"} />
           <Field label="Date of Birth" value={maskDob(partner.dateOfBirth ?? partner.dob)} />
           <Field label="SSN / SIN" value={maskSsn(partner.ssn ?? partner.sin)} />
@@ -727,6 +729,14 @@ function joinName(p: any): string {
   return full || p.fullName || p.full_name || p.name || "";
 }
 
+// BF_PORTAL_UI_REVIEW_v1 - one phone format on the page: (403) 555-0100. Non-North-American numbers stay as typed.
+function fmtPhone(v: unknown): string {
+  const raw = v == null ? "" : String(v).trim();
+  if (!raw) return "—";
+  const d = raw.replace(/\D/g, "");
+  if (d.length === 10 || (d.length === 11 && d.startsWith("1"))) return formatPhone(raw);
+  return raw;
+}
 function fmt(v: unknown, fallback = "—"): string {
   if (v === null || v === undefined || v === "") return fallback;
   return String(v);

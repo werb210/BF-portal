@@ -131,9 +131,9 @@ function docProgressLabel(p: DocProgress | undefined): { text: string; color: st
   }
   if (p.accepted === p.total) {
     // BF_PORTAL_BLOCK_v743_DOC_PILL — show received (uploaded) vs accepted explicitly.
-    return { text: `${p.total} received \u00b7 ${p.accepted} accepted`, color: "#166534", bg: "#dcfce7" };
+    return { text: `All ${p.total} docs accepted`, color: "#166534", bg: "#dcfce7" };
   }
-  return { text: `${p.total} received \u00b7 ${p.accepted} accepted`, color: "#92400e", bg: "#fef3c7" };
+  return { text: `Docs: ${p.accepted} of ${p.total} accepted`, color: "#92400e", bg: "#fef3c7" };
 }
 
 // BF_PORTAL_CALL_FAILS_VISIBLY_v752
@@ -332,12 +332,13 @@ export default function PipelinePage() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Escape") setSearchInput(""); }}
-            placeholder="Search deals: business, contact, email, phone or ID"
+            placeholder="Search deals"
+            title="Search by business, contact, email, phone or ID"
             style={{ width: 320, maxWidth: "100%", padding: "7px 10px", borderRadius: 8, border: "1px solid var(--ui-border)", fontSize: 13 }}
           />
         </div>
         <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }} data-testid="pipeline-count">
-          {search ? `${cards.length} match${cards.length === 1 ? "" : "es"} for "${search}"` : `${cards.length} applications`}
+          {/* BF_PORTAL_UI_REVIEW_v1 - count what the board shows */}{(() => { const shown = cards.filter((c) => boardStages.includes(effectiveStage(c))).length; return search ? `${shown} match${shown === 1 ? "" : "es"} for "${search}"` : `${shown} on the board`; })()}
         </span>
       </div>
       <CustomFieldFilters fields={appFields} value={cfFilters} onChange={setCfFilters} />{/* BF_PORTAL_v870_CRM_DATA_MODEL */}
@@ -356,7 +357,8 @@ export default function PipelinePage() {
               onDragLeave={() => setDragOver((cur) => (cur === stage ? null : cur))}
               onDrop={(e) => { e.preventDefault(); setDragOver(null); void handleDrop(stage); }}
               style={{
-                minWidth: 260, maxWidth: 260, flexShrink: 0,
+                // BF_PORTAL_UI_REVIEW_v1 - an empty stage takes a narrow column; it still takes drops.
+                minWidth: col.length ? 260 : 130, maxWidth: col.length ? 260 : 130, flexShrink: 0,
                 borderRadius: 10,
                 outline: isTarget ? `2px dashed ${COLORS[stage]}` : "2px dashed transparent",
                 outlineOffset: 4,
@@ -372,6 +374,7 @@ export default function PipelinePage() {
                 </span>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {col.length === 0 && <div data-testid={`pipeline-empty-${stage}`} style={{ fontSize: 11, color: "var(--ui-text-soft)", padding: "8px 2px" }}>No files</div>}
                 {col.map((card) => (
                   <div
                     key={card.id}
@@ -433,7 +436,9 @@ function PipeCard({ card, stage, busy, onOpen, onMove, onDelete, onRefresh }: {
   const [fundVal, setFundVal] = useState<string>(""); // blank on purpose: never prefill with requested_amount
   // BF_PORTAL_FUNDED_CURRENCY_v2
   const [fundCurrency, setFundCurrency] = useState("CAD");
-  const cardName = card.business_legal_name ?? card.name ?? "Unnamed";
+  // BF_PORTAL_UI_REVIEW_v1 - a name typed in ALL CAPS reads as Title Case on the card.
+  const rawName = card.business_legal_name ?? card.name ?? "Unnamed";
+  const cardName = /[a-z]/.test(rawName) ? rawName : rawName.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\b(Ltd|Inc|Llc|Corp)\b/g, (m) => m === "Llc" ? "LLC" : m);
   const navigate = useNavigate();
   // BF_PORTAL_BLOCK_v225_DIALER_CLEAN_SLATE_v1 -- look up phone via API,
   // then hand off to the OS dialer with a tel: link.
@@ -556,7 +561,7 @@ function PipeCard({ card, stage, busy, onOpen, onMove, onDelete, onRefresh }: {
                 <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/>
               </svg>
             </button>
-            <button type="button" aria-label="Delete card" onClick={(e) => { e.stopPropagation(); onDelete(card.id); }} disabled={busy}
+            <button type="button" aria-label="Delete card" title="Delete this file" onClick={(e) => { e.stopPropagation(); onDelete(card.id); }} disabled={busy}
               style={{ border: 0, background: "transparent", color: "var(--ui-text-muted)", cursor: busy ? "default" : "pointer", fontSize: 18, lineHeight: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 44, minHeight: 44 }}>×</button>
           </div>
         </div>
@@ -565,7 +570,7 @@ function PipeCard({ card, stage, busy, onOpen, onMove, onDelete, onRefresh }: {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "var(--ui-text-muted)", marginBottom: 6 }}>
           <span style={{ fontWeight: 600, color: "var(--ui-text)" }}>{amount ?? "—"}</span>
           {hasOwner && (
-            <span title={ownerTitle || "Owner"} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 20, height: 20, borderRadius: 999, background: "#334155", color: "#fff", fontSize: 9, fontWeight: 700 }}>{ownerInitials}</span>
+            <span title={ownerTitle ? `Owner: ${ownerTitle}` : "Owner"} data-testid="pipeline-owner" style={{ fontSize: 11, color: "var(--ui-text-muted)" }}>{/* BF_PORTAL_UI_REVIEW_v1 - the owner's name, not a lone initial */}{ownerTitle ? `Owner: ${card.owner_first_name ?? ownerTitle}` : ownerInitials}</span>
           )}
         </div>
 
