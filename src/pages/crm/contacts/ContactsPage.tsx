@@ -445,7 +445,11 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
       {/* BF_PORTAL_v958_MARKETING_CONTACTS - who gets marketing. Pick them here: tick rows, or filter by a tag and mark everyone with it. */}
       {mkSummary && (
         <div data-testid="marketing-summary" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", padding: "10px 12px", border: "1px solid var(--ui-border)", borderRadius: 8, marginBottom: 12, fontSize: 13, background: "var(--ui-surface-strong)" }}>
-          <span><strong>{mkSummary.marketing.toLocaleString()}</strong> of {mkSummary.total.toLocaleString()} contacts are marketing contacts ({mkSummary.emailable.toLocaleString()} can get campaign emails{mkSummary.noEmail > 0 ? `; ${mkSummary.noEmail.toLocaleString()} have no email address` : ""}{mkSummary.blocked ? blockedText(mkSummary.blocked) : mkSummary.unsubscribed > 0 ? `; ${mkSummary.unsubscribed.toLocaleString()} unsubscribed` : ""}).</span>
+          {/* BF_PORTAL_UI_REVIEW_v1 - figures, not a sentence */}
+          <span><strong>{mkSummary.emailable.toLocaleString()}</strong> can be emailed</span>
+          {mkSummary.noEmail > 0 && <span style={{ color: "var(--ui-text-muted)" }}><strong>{mkSummary.noEmail.toLocaleString()}</strong> have no email</span>}
+          {mkSummary.unsubscribed > 0 && <span style={{ color: "var(--ui-text-muted)" }}><strong>{mkSummary.unsubscribed.toLocaleString()}</strong> unsubscribed</span>}
+          <span style={{ color: "var(--ui-text-muted)" }} title={mkSummary.blocked ? blockedText(mkSummary.blocked).replace(/^;\s*/, "") : undefined}>{mkSummary.marketing.toLocaleString()} of {mkSummary.total.toLocaleString()} are marketing contacts</span>
           {mkSummary.budget && (
             <span style={{ color: mkSummary.budget.remaining !== null && mkSummary.emailable > mkSummary.budget.remaining ? "#b45309" : "var(--ui-text-muted)" }}>
               {mkSummary.budget.addon
@@ -486,7 +490,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
         <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>
           {total === 0 ? "No contacts" : `${rangeStart}-${rangeEnd} of ${total.toLocaleString()}`}
         </span>
-        <button type="button" disabled={crmPage <= 1} onClick={() => setCrmPage((p) => Math.max(1, p - 1))} style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ui-border)", background: crmPage <= 1 ? "var(--ui-surface-muted)" : "#fff", color: "var(--ui-accent-blue)", fontWeight: 600, cursor: crmPage <= 1 ? "default" : "pointer" }}>Prev</button>
+        <button type="button" disabled={crmPage <= 1} onClick={() => setCrmPage((p) => Math.max(1, p - 1))} style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ui-border)", background: crmPage <= 1 ? "var(--ui-surface-muted)" : "#fff", color: "var(--ui-accent-blue)", fontWeight: 600, cursor: crmPage <= 1 ? "default" : "pointer", opacity: crmPage <= 1 ? 0.4 : 1 }}>Prev</button>
         <button type="button" disabled={!hasNext} onClick={() => setCrmPage((p) => p + 1)} style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ui-border)", background: !hasNext ? "var(--ui-surface-muted)" : "#fff", color: "var(--ui-accent-blue)", fontWeight: 600, cursor: !hasNext ? "default" : "pointer" }}>Next</button>
       </div>
       <table style={table}>
@@ -542,7 +546,7 @@ export default function ContactsPage({ onUnfilteredTotal }: { onUnfilteredTotal?
         <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>
           {total === 0 ? "No contacts" : `${rangeStart}-${rangeEnd} of ${total.toLocaleString()}`}
         </span>
-        <button type="button" disabled={crmPage <= 1} onClick={() => setCrmPage((p) => Math.max(1, p - 1))} style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ui-border)", background: crmPage <= 1 ? "var(--ui-surface-muted)" : "#fff", color: "var(--ui-accent-blue)", fontWeight: 600, cursor: crmPage <= 1 ? "default" : "pointer" }}>Prev</button>
+        <button type="button" disabled={crmPage <= 1} onClick={() => setCrmPage((p) => Math.max(1, p - 1))} style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ui-border)", background: crmPage <= 1 ? "var(--ui-surface-muted)" : "#fff", color: "var(--ui-accent-blue)", fontWeight: 600, cursor: crmPage <= 1 ? "default" : "pointer", opacity: crmPage <= 1 ? 0.4 : 1 }}>Prev</button>
         <button type="button" disabled={!hasNext} onClick={() => setCrmPage((p) => p + 1)} style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid var(--ui-border)", background: !hasNext ? "var(--ui-surface-muted)" : "#fff", color: "var(--ui-accent-blue)", fontWeight: 600, cursor: !hasNext ? "default" : "pointer" }}>Next</button>
       </div>
 

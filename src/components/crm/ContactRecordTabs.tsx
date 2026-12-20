@@ -37,8 +37,8 @@ export default function ContactRecordTabs({ analytics, timeline, contracts, hist
   return (
     <div data-testid="contact-record-tabs">
       <div role="tablist" aria-label="Contact record" style={{ display: "flex", borderBottom: "1px solid var(--ui-border-soft)", marginBottom: 4 }}>
-        {analytics !== undefined ? <button type="button" role="tab" id="contact-tab-analytics" aria-selected={tab === "analytics"} aria-controls="contact-panel-analytics" onClick={() => choose("analytics")} style={button("analytics", "Analytics")}>Analytics</button> : null}
         <button type="button" role="tab" id="contact-tab-timeline" aria-selected={tab === "timeline"} aria-controls="contact-panel-timeline" onClick={() => choose("timeline")} style={button("timeline", "Timeline")}>Timeline</button>
+        {analytics !== undefined ? <button type="button" role="tab" id="contact-tab-analytics" aria-selected={tab === "analytics"} aria-controls="contact-panel-analytics" onClick={() => choose("analytics")} style={button("analytics", "Analytics")}>Analytics</button> : null}
         {contracts ? <button type="button" role="tab" id="contact-tab-contracts" aria-selected={tab === "contracts"} aria-controls="contact-panel-contracts" onClick={() => choose("contracts")} style={button("contracts", "Active Contracts")}>Active Contracts</button> : null}
         {history ? <button type="button" role="tab" id="contact-tab-history" aria-selected={tab === "history"} aria-controls="contact-panel-history" onClick={() => choose("history")} style={button("history", "History")}>History</button> : null}
       </div>

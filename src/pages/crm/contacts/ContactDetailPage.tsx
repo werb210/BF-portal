@@ -32,6 +32,16 @@ import { refusedDeleteMessage, useRetention } from "@/retention/retention";
 import { confirmAction } from "@/lib/confirmAction";
 import { LinkedInConnectButton } from "@/components/crm/LinkedInConnect"; // BF_PORTAL_LINKEDIN_CONNECT_QUEUE_v1
 
+/** BF_PORTAL_UI_REVIEW_v1 (Todd 2026-12-20) - say what really reaches them: emails need an address, texts need consent. */
+function marketingReach(c: Record<string, unknown>): string {
+  const email = String(c.email ?? "").trim() !== "";
+  const texts = String(c.phone ?? c.mobile_phone ?? "").trim() !== "" && c.sms_consent === true && c.sms_opt_out !== true;
+  if (email && texts) return "Yes - gets campaign emails and texts";
+  if (email) return "Yes - gets campaign emails (no texts: no texting consent)";
+  if (texts) return "Yes - gets campaign texts (no email address)";
+  return "Yes, but nothing reaches them: no email address and no texting consent";
+}
+
 export default function ContactDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -105,24 +115,6 @@ export default function ContactDetailPage() {
         )}
         {/* BF_PORTAL_v786_CRM_FIXES - action row wraps so buttons never overflow the card */}
         <div data-testid="contact-action-row" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-          <button type="button" onClick={() => setEditOpen(true)} style={actionBtn}>Edit</button>
-          {retention?.locked ? <RetentionLock status={retention} /> : (
-          <button
-            type="button"
-            onClick={async () => {
-              if (!(await confirmAction("Delete this contact? This cannot be undone."))) return;
-              try {
-                await api.delete(`/api/crm/contacts/${id}`);
-                navigate(`${crmBase}/contacts`);
-              } catch (error: any) {
-                setErr(refusedDeleteMessage(error) ?? error?.message ?? "Could not delete contact.");
-              }
-            }}
-            style={{ ...actionBtn, borderColor: "#fecaca", color: "#b91c1c" }}
-          >
-            Delete
-          </button>
-          )}
           <NotifyContactButton contactId={id} contactName={contact.name} buttonStyle={actionBtn} onSent={() => setRefreshKey(k => k + 1)} />
           {id && <LinkedInConnectButton contactId={id} name={contact.name} companyName={(contact as any).company_name ?? null} linkedinUrl={contact.linkedin_url ?? null} email={contact.email ?? null} status={(contact.linkedin_status ?? null) as any} buttonStyle={actionBtn} />}
         </div>
@@ -132,7 +124,20 @@ export default function ContactDetailPage() {
           contactPhone={contact.phone}
           contactName={contact.name}
           onChanged={() => setRefreshKey(k => k + 1)}
+          onEdit={() => setEditOpen(true)}
+          onDelete={retention?.locked ? undefined : async () => {
+            if (!(await confirmAction("Delete this contact? This cannot be undone."))) return;
+            try {
+              await api.delete(`/api/crm/contacts/${id}`);
+              navigate(`${crmBase}/contacts`);
+            } catch (error: any) {
+              setErr(refusedDeleteMessage(error) ?? error?.message ?? "Could not delete contact.");
+            }
+          }}
+          editTestId="contact-edit"
+          deleteTestId="contact-delete"
         />
+        {retention?.locked && <RetentionLock status={retention} />}
         <CrmContactApplications backend={crmBackend} contactId={id} />{/* BF_PORTAL_v856_CRM_UNIFY - business, amount, product, stage, submitted, partners */}
         <ContactApplicantFields applicationIds={contact.applicationIds} />
         <div style={fieldsBlock}>
@@ -156,7 +161,7 @@ export default function ContactDetailPage() {
                   try { await api.patch(`/api/crm/contacts/${id}`, { marketing_contact: next }); }
                   catch (err) { setContact((c) => (c ? { ...c, marketing_contact: !next } : c)); window.alert(`Could not save: ${err instanceof Error ? err.message : String(err)}`); }
                 }} />
-              {contact.marketing_opt_out === true ? "Unsubscribed - they asked not to get marketing, so they cannot be marketed to" : contact.marketing_contact !== false ? "Yes - gets campaign emails and texts" : "No - kept in the CRM, not marketed to"}
+              {contact.marketing_opt_out === true ? "Unsubscribed - they asked not to get marketing, so they cannot be marketed to" : contact.marketing_contact !== false ? marketingReach(contact) : "No - kept in the CRM, not marketed to"}
             </label>
           </div>
           <Field label="Created" value={contact.created_at ? formatDateTimeShort(contact.created_at) : null} />

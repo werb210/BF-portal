@@ -63,7 +63,7 @@ describe("BF_PORTAL_BLOCK_v208 — Edit", () => {
     apiMock.mockImplementation(makeApi());
     renderAtId("c1");
     await waitFor(() => screen.getByText("Jane Doe"));
-    fireEvent.click(screen.getByTestId("bi-contact-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-contact-edit-button"));
     expect(screen.getByTestId("bi-contact-edit-form")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
     expect(screen.queryByTestId("bi-contact-edit-form")).toBeNull();
@@ -73,7 +73,7 @@ describe("BF_PORTAL_BLOCK_v208 — Edit", () => {
     apiMock.mockImplementation(makeApi());
     renderAtId("c1");
     await waitFor(() => screen.getByText("Jane Doe"));
-    fireEvent.click(screen.getByTestId("bi-contact-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-contact-edit-button"));
     fireEvent.change(screen.getByLabelText(/^title$/i), {
       target: { value: "VP Finance" },
     });
@@ -92,7 +92,7 @@ describe("BF_PORTAL_BLOCK_v208 — Edit", () => {
     apiMock.mockImplementation(makeApi());
     renderAtId("c1");
     await waitFor(() => screen.getByText("Jane Doe"));
-    fireEvent.click(screen.getByTestId("bi-contact-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-contact-edit-button"));
     fireEvent.change(screen.getByLabelText(/^title$/i), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() => {
@@ -109,7 +109,7 @@ describe("BF_PORTAL_BLOCK_v208 — Edit", () => {
     );
     renderAtId("c1");
     await waitFor(() => screen.getByText("Jane Doe"));
-    fireEvent.click(screen.getByTestId("bi-contact-edit-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-contact-edit-button"));
     fireEvent.change(screen.getByLabelText(/^email$/i), {
       target: { value: "broken" },
     });
@@ -130,7 +130,7 @@ describe("BF_PORTAL_BLOCK_v208 — Delete", () => {
     apiMock.mockImplementation(makeApi());
     renderAtId("c1");
     await waitFor(() => screen.getByText("Jane Doe"));
-    fireEvent.click(screen.getByTestId("bi-contact-delete-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-contact-delete-button"));
     await waitFor(() => {
       const deleteCall = apiMock.mock.calls.find(
         ([, init]) => init?.method === "DELETE",
@@ -147,7 +147,7 @@ describe("BF_PORTAL_BLOCK_v208 — Delete", () => {
     apiMock.mockImplementation(makeApi());
     renderAtId("c1");
     await waitFor(() => screen.getByText("Jane Doe"));
-    fireEvent.click(screen.getByTestId("bi-contact-delete-button"));
+    fireEvent.click(screen.getByTestId("crm-more")); fireEvent.click(screen.getByTestId("bi-contact-delete-button"));
     await new Promise((r) => setTimeout(r, 0));
     const deleteCall = apiMock.mock.calls.find(
       ([, init]) => init?.method === "DELETE",
