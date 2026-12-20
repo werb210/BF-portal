@@ -6,7 +6,7 @@
 // Andrew): each person in it is worked by one of them only. 40 actions and 20 invitations a day each.
 // The person clicks Connect / Send on LinkedIn; the portal never acts on LinkedIn by itself.
 // Server: BI-Server /api/v1/bi/linkedin-connect/... (BI_SERVER_LI_IF_THEN_v1).
-import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type DragEvent, Fragment } from "react";
 import { api } from "@/api";
 import { AuthContext } from "@/auth/AuthContext";
 import { LinkedInAutopilot, VideoPreview, VideoUpload, useVideos } from "./LinkedInAutopilot"; // BF_PORTAL_UNIPILE_v1
@@ -583,13 +583,14 @@ export function LinkedInSequences() {
       {running && <Runner onClose={() => { setRunning(false); load(); }} />}
       {edit && <Editor seq={edit === "new" ? null : edit} onDone={(saved) => { setEdit(null); if (saved) load(); }} />}
       {list && list.length > 0 && (
-        <div style={{ ...box, overflowX: "auto" }}>
+        <div style={{ ...box }}>
           <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
             <thead><tr style={{ textAlign: "left", ...muted }}>
-              <th>Sequence</th><th>Status</th><th>Team</th><th>People</th><th>Invitations sent</th><th>Accepted</th><th>Messages sent</th><th>Replied</th><th>Today</th><th />
+              <th>Sequence</th><th>Status</th><th>Team</th><th>People</th><th>Invitations sent</th><th>Accepted</th><th>Messages sent</th><th>Replied</th><th>Today</th>
             </tr></thead>
-            <tbody>{list.map((s) => (
-              <tr key={s.id} style={{ borderTop: "1px solid var(--ui-border)" }}>
+            {/* BF_PORTAL_UI_REVIEW_v1 (Todd 2026-12-20) - the buttons sit on their own line under each sequence, so the table fits an iPad without scrolling sideways. */}
+            <tbody>{list.map((s) => (<Fragment key={s.id}>
+              <tr style={{ borderTop: "1px solid var(--ui-border)" }}>
                 <td style={{ padding: "6px 4px", fontWeight: 600 }}>{s.name}
                   <div style={muted}>{Object.keys(s.graph?.nodes ?? {}).length} steps{s.search_url ? <> · <a href={s.search_url} target="_blank" rel="noopener noreferrer">Sales Navigator search</a></> : null}</div>
                 </td>
@@ -605,7 +606,9 @@ export function LinkedInSequences() {
                 <td>{s.messages_sent}</td>
                 <td>{s.replied}</td>
                 <td>{s.today}</td>
-                <td style={{ whiteSpace: "nowrap" }}>
+              </tr>
+              <tr>
+                <td colSpan={9} style={{ padding: "2px 4px 10px" }}><div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                   <button type="button" style={btn} onClick={() => void setStatus(s, s.status === "active" ? "paused" : "active")}>{s.status === "active" ? "Pause" : "Start"}</button>{" "}
                   <button type="button" style={btn} onClick={() => setEdit(s)}>Edit</button>{" "}
                   <button type="button" style={btn} onClick={() => void team(s, true)}>Join team</button>{" "}
@@ -620,9 +623,9 @@ export function LinkedInSequences() {
                         onBlur={(e) => void setCap(s, e.target.value)} />
                     </label>
                   </>)}
-                </td>
+                </div></td>
               </tr>
-            ))}</tbody>
+            </Fragment>))}</tbody>
           </table>
         </div>
       )}
