@@ -1484,7 +1484,8 @@ export default function LendersPage() {
                       )}
                     </td>
                     <td style={{ padding: "10px 12px" }}>
-                      <StatusBadge active={l.active} status={l.status} />
+                      {/* BF_PORTAL_UI_REVIEW_v1 - an active lender with nothing to sell says so */}
+                      {l.active && (productCountByLender.get(l.id) ?? 0) === 0 ? <span data-testid="lender-no-products" style={{ fontSize: 12, color: "#92400e" }}>No products</span> : <StatusBadge active={l.active} status={l.status} />}
                     </td>
                     <td style={{ padding: "10px 12px" }}>
                       <button

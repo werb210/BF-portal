@@ -66,6 +66,8 @@ export default function CampaignReportPanel() {
       {report && report.campaigns.length === 0 && <p style={{ color: "var(--ui-text-muted)" }}>No campaigns in this period yet.</p>}
       {report && report.campaigns.length > 0 && (
         <div style={{ overflowX: "auto" }}>
+          {/* BF_PORTAL_UI_REVIEW_v1 */}
+          <p data-testid="campaign-opens-caveat" style={{ fontSize: 12, color: "var(--ui-text-muted)", margin: "0 0 6px" }}>Opens are inflated: Apple Mail opens every email automatically. Clicks are the reliable number.</p>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
             <thead>
               <tr>

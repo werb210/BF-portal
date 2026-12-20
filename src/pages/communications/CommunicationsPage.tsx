@@ -74,9 +74,10 @@ type Tab = "messages" | "sms" | "inbox" | "issues" | "maya" | "team" | "phone" |
 // where staff start; the default tab below must stay in step with it.
 const TABS: { id: Tab; label: string }[] = [
   { id: "inbox", label: "Inbox" },
-  { id: "sms", label: "SMS" },
-  { id: "messages", label: "Messages" },
-  { id: "team", label: "Team" }, // BF_PORTAL_BLOCK_v752_TEAM_TAB
+  // BF_PORTAL_UI_REVIEW_v1 - names say who is on the other end.
+  { id: "sms", label: "Texts" },
+  { id: "messages", label: "Client portal" },
+  { id: "team", label: "Team chat" }, // BF_PORTAL_BLOCK_v752_TEAM_TAB
   { id: "phone", label: "Phone" }, // BF_PORTAL_PHONE_TAB_v1 (was Voicemail + Recents)
   { id: "issues", label: "Issues" },
   { id: "scheduled", label: "Scheduled" }, // BF_PORTAL_SCHEDULED_EMAIL_CANCEL_v1
@@ -1572,7 +1573,7 @@ function InboxTab({ unreadOnly = false, sharedOnly = false }: { unreadOnly?: boo
   const [attNotice, setAttNotice] = useState<{ text: string; url?: string | null; reconnect?: boolean } | null>(null);
   const [selected, setSelected] = useState<{ subject: string; from?: { emailAddress?: { address: string; name?: string } }; toRecipients?: Array<{ emailAddress?: { address?: string } }>; ccRecipients?: Array<{ emailAddress?: { address?: string } }>; body?: { content: string; contentType: "html" | "text" }; receivedDateTime?: string } | null>(null); // BF_PORTAL_BLOCK_v835_INBOX_REPLY_ALL_FORWARD
   const [err, setErr] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true); // BF_PORTAL_UI_REVIEW_v1 - the first paint says Loading, not "Nothing in this inbox"
 
   // BF_PORTAL_BLOCK_v213_INBOX_RECONNECT_M365_v2
   const [needsReconnect, setNeedsReconnect] = useState(false);
@@ -2527,6 +2528,7 @@ function IssuesTab() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Issue | null>(null);
   const [resolving, setResolving] = useState(false);
+  const [showResolved, setShowResolved] = useState(false); // BF_PORTAL_UI_REVIEW_v1 - resolved reports are archived out of the list
   // v700: PATCH status=resolved so the issue clears from the open-count badge.
   const resolveIssue = async (issue: Issue) => {
     setResolving(true);
@@ -2570,7 +2572,10 @@ function IssuesTab() {
             color: "var(--ui-text)",
           }}
         >
-          Reported Issues
+          Reported issues
+          <label style={{ display: "block", fontWeight: 400, fontSize: 12, color: "var(--ui-text-muted)", marginTop: 4 }}>
+            <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} data-testid="issues-show-resolved" /> Show resolved ({issues.filter((i) => i.status === "resolved").length})
+          </label>
         </div>
         {loading && <div style={{ padding: 16, color: "var(--ui-text-muted)", fontSize: 13 }}>Loading…</div>}
         {!loading && issues.length === 0 && (
@@ -2578,7 +2583,7 @@ function IssuesTab() {
             No issues yet. Client portal "Report an Issue" submissions appear here.
           </div>
         )}
-        {issues.map((issue) => (
+        {issues.filter((issue) => showResolved || issue.status !== "resolved").map((issue) => (
           <div
             key={issue.id}
             onClick={() => setSelected(issue)}
@@ -2892,14 +2897,12 @@ function MayaTab() {
             onClick={() => setSelected(s.id)}
             style={{ display: "block", width: "100%", textAlign: "left", padding: "12px 14px", border: 0, borderBottom: "1px solid var(--ui-surface-muted)", background: selected === s.id ? "rgba(47, 168, 106, 0.12)" : "var(--ui-surface-strong)", cursor: "pointer" }}
           >
-            <div style={{ fontWeight: 600, fontSize: 13, color: "var(--ui-text)" }}>
-              {mayaSessionLabel(s.source, s.status)}
-            </div>
-            <div style={{ fontSize: 12, color: "var(--ui-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {s.last_message || `${s.message_count} messages`}
+            {/* BF_PORTAL_UI_REVIEW_v1 - the row is named by what was said and when, so conversations can be told apart */}
+            <div style={{ fontWeight: 600, fontSize: 13, color: "var(--ui-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {s.last_message || mayaSessionLabel(s.source, s.status)}
             </div>
             <div style={{ fontSize: 11, color: "var(--ui-text-muted)" }}>
-              {s.message_count} messages{s.last_message_at ? ` · ${new Date(s.last_message_at).toLocaleString()}` : ""}
+              {s.last_message_at ? `${new Date(s.last_message_at).toLocaleString()} · ` : ""}{s.message_count} messages · {mayaSessionLabel(s.source, s.status)}
             </div>
           </button>
         ))}
@@ -3782,9 +3785,11 @@ function PhoneTab() {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0, width: "100%", minHeight: 0, overflow: "hidden" }}>
       <div style={{ borderRight: "1px solid var(--ui-border)", minHeight: 0, overflowY: "auto" }}>
+        <h3 style={{ margin: 0, padding: "12px 16px 4px", fontSize: 13, fontWeight: 700, color: "var(--ui-text)" }}>Recent calls</h3>{/* BF_PORTAL_UI_REVIEW_v1 */}
         <RecentsTab />
       </div>
       <div style={{ minHeight: 0, overflowY: "auto" }}>
+        <h3 style={{ margin: 0, padding: "12px 16px 4px", fontSize: 13, fontWeight: 700, color: "var(--ui-text)" }}>Voicemail</h3>
         <VoicemailTab />
       </div>
     </div>

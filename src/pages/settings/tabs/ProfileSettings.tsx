@@ -446,9 +446,8 @@ const ProfileSettings = () => {
       <ThemeToggle />
       <div className="profile-summary">
         <div>
-          <p className="ui-field__label">Signed in as</p>
           <div className="profile-summary__name">{displayName || user?.name || "—"}</div>
-          <div className="profile-summary__email">{localProfile.email}</div>
+          <div className="profile-summary__email">{String(localProfile.email ?? "").toLowerCase()}</div>
           {localProfile.lastLogin ? (
             <div className="profile-summary__email">
               Last login: {new Date(localProfile.lastLogin).toLocaleString()}
@@ -511,7 +510,9 @@ const ProfileSettings = () => {
         <h3>Connected accounts</h3>
         <p>Connect optional services. OAuth prompts open in a new window.</p>
         <div className="connected-accounts__actions">
-          <Button
+          {/* BF_PORTAL_UI_REVIEW_v1 - connected reads as a status line, with Reconnect and Disconnect beside it */}
+          {profile.microsoftConnected && <span data-testid="ms-connected" style={{ fontSize: 14, color: "var(--ui-text-success, #166534)", fontWeight: 600 }}>✓ Microsoft 365 connected: {String(profile.microsoftAccountEmail ?? localProfile.email ?? "").toLowerCase()}</span>}
+          {!profile.microsoftConnected && <Button
             type="button"
             variant="secondary"
             onClick={handleMicrosoftConnect}
@@ -522,8 +523,8 @@ const ProfileSettings = () => {
                 : undefined
             }
           >
-            {profile.microsoftConnected ? `✓ Connected: ${profile.microsoftAccountEmail ?? localProfile.email}` : "Connect Microsoft 365"}
-          </Button>
+            Connect Microsoft 365
+          </Button>}
           {/* v_O365_OAUTH_v1 - durable server-side connect: captures a refresh token so
               email stays connected (no more daily reconnects). */}
           <Button
@@ -540,7 +541,7 @@ const ProfileSettings = () => {
             }}
             title="Connect once and stay connected (recommended)"
           >
-            Stay connected (recommended)
+            {profile.microsoftConnected ? "Reconnect" : "Stay connected (recommended)"}
           </Button>
           {!isMicrosoftConfigured && (
             <span className="text-xs text-slate-500">Microsoft OAuth is not configured.</span>

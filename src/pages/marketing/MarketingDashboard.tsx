@@ -48,7 +48,7 @@ const ADS_TABS: Array<[AdsTab, string]> = [
 
 const MARKETING_TABS: { id: MarketingTab; label: string }[] = [
   { id: "analytics", label: "Analytics" },
-  { id: "contacts", label: "Contacts" }, // BF_PORTAL_SHARED_CONTACTS_v1 - brokers, lenders and banks across every brand
+  // BF_PORTAL_UI_REVIEW_v1 - the shared Contacts list duplicated the CRM; it is off the tab row (?tab=contacts still opens it).
   // BF_PORTAL_SAME_MENU_v1 - Referrers moved to Partners (old ?tab=referrers links still open them here)
   // BF_PORTAL_CRM_FLOWS_v1 - Flows are the one way to email a list; they replace the Email and Sequences tabs.
   { id: "flows", label: "Flows" },
@@ -1514,12 +1514,14 @@ const MarketingDashboard = () => {
   if (q.get("tab") === "social" && q.get("social")) return <Navigate to={`/settings/social-accounts?${q.toString()}`} replace />;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+      {/* BF_PORTAL_UI_REVIEW_v1 - underline tabs, like every other page */}
+      <div className="flex flex-wrap" style={{ gap: 4, borderBottom: "1px solid var(--ui-border)" }} data-testid="marketing-tabs">
         {tabs.map((entry) => (
           <button
             key={entry.id}
             type="button"
-            className={`ui-button ${tab === entry.id ? "ui-button--primary" : "ui-button--secondary"}`}
+            aria-pressed={tab === entry.id}
+            style={{ background: "none", border: "none", borderBottom: tab === entry.id ? "2px solid var(--ui-accent-blue)" : "2px solid transparent", marginBottom: -1, padding: "8px 12px", fontSize: 14, fontWeight: tab === entry.id ? 700 : 500, color: tab === entry.id ? "var(--ui-text)" : "var(--ui-text-muted)", cursor: "pointer" }}
             onClick={() => setTab(entry.id)}
           >
             {entry.label}

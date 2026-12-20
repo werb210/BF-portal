@@ -335,11 +335,16 @@ function CalendarContent() {
       {/* BF_PORTAL_O365_FINDTIME_PLACEMENT_v1 - right rail column: Find-a-time on top
           (it was wrapping to the bottom of the page as a stray 3rd grid child), tasks below. */}
       <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-        <FindATimePanel />
-        {/* BF_PORTAL_CAL_TASKS_HUBSPOT_v1 - full HubSpot-style Tasks panel. */}
-        {/* BF_PORTAL_TASKS_ABOVE_ROOMS_v739 - Tasks first, Conference rooms below */}
+        {/* BF_PORTAL_UI_REVIEW_v1 - tasks stay open; Find a time and Conference rooms fold away until needed */}
         <CalendarTasksPanel currentUserId={(user as { id?: string } | null)?.id ?? ""} />
-        <Fragment key={roomsVersion}><MeetingRoomsPanel /></Fragment>{/* BF_PORTAL_MEETING_ROOMS_v736 */}
+        <details data-testid="cal-findtime-fold" style={{ border: "1px solid var(--ui-border)", borderRadius: 10, padding: "8px 12px" }}>
+          <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>Find a time with the team</summary>
+          <FindATimePanel />
+        </details>
+        <details data-testid="cal-rooms-fold" style={{ border: "1px solid var(--ui-border)", borderRadius: 10, padding: "8px 12px" }}>
+          <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>Conference rooms</summary>
+          <Fragment key={roomsVersion}><MeetingRoomsPanel /></Fragment>{/* BF_PORTAL_MEETING_ROOMS_v736 */}
+        </details>
       </div>
 
       {selectedEvent && (

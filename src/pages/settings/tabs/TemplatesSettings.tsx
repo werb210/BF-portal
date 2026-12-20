@@ -1,3 +1,4 @@
+import { confirmAction } from "@/lib/confirmAction";
 // BF_PORTAL_BLOCK_v694_COMMS — Message Templates tab.
 // CRUD over /api/templates (server v693). Channels: email | message | sms.
 // Tokens {{first_name}} and {{meeting_link}} are substituted at compose time.
@@ -102,6 +103,7 @@ export default function TemplatesSettings() {
   }
 
   async function remove(id: string) {
+    if (!(await confirmAction("Delete this template? This cannot be undone."))) return; // BF_PORTAL_UI_REVIEW_v1
     setError(null);
     try {
       await api.delete(`/api/templates/${id}`);
@@ -288,7 +290,7 @@ export default function TemplatesSettings() {
                   <button
                     type="button"
                     onClick={() => void remove(t.id)}
-                    style={{ padding: "4px 10px", border: "1px solid #f0c4c4", borderRadius: 6, background: "var(--ui-surface-strong)", color: "#b00020", cursor: "pointer", fontSize: 13 }}
+                    title="Delete" style={{ padding: "4px 6px", border: 0, background: "none", color: "var(--ui-text-muted)", textDecoration: "underline", cursor: "pointer", fontSize: 12, marginLeft: 6 }} /* BF_PORTAL_UI_REVIEW_v1 - a quiet text link, not a red button on every row */
                   >
                     Delete
                   </button>

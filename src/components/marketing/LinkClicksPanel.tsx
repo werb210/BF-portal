@@ -19,6 +19,20 @@ export function shortLink(url: string): string {
   }
 }
 
+// BF_PORTAL_UI_REVIEW_v1 - campaign first (what it was for), then the page. Short-code redirects (/w/2f4b…) read as "Tracked link".
+export function linkParts(url: string): { campaign: string | null; page: string } {
+  try {
+    const u = new URL(url);
+    const c = u.searchParams.get("utm_campaign");
+    const path = u.pathname.replace(/\/+$/, "");
+    const coded = /^\/(w|l|r|t)\/[0-9a-f-]{6,}/i.test(path);
+    const page = coded ? "Tracked link" : `${u.hostname.replace(/^www\./, "")}${path || "/"}`;
+    return { campaign: c ? c.replace(/[_-]+/g, " ") : null, page };
+  } catch {
+    return { campaign: null, page: url };
+  }
+}
+
 type LinkRow = { url: string; clicks: number; contacts: number; last_clicked: string | null };
 type ClickerRow = {
   id?: string; first_name?: string | null; last_name?: string | null;
@@ -114,7 +128,7 @@ export default function LinkClicksPanel({ apiBase = "/api/marketing" }: { apiBas
                       className="w-full text-left"
                       style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px 120px", gap: 0, padding: "6px", background: "transparent", color: "inherit" }}
                     >
-                      <span style={{ overflowWrap: "anywhere" }} title={r.url}>{shortLink(r.url)}</span>
+                      <span style={{ overflowWrap: "anywhere" }} title={r.url}>{(() => { const p = linkParts(r.url); return p.campaign ? <><strong>{p.campaign}</strong><br /><span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>{p.page}</span></> : p.page; })()}</span>
                       <span>{r.clicks}</span>
                       <span>{r.contacts}</span>
                       <span>{when(r.last_clicked)}</span>

@@ -1,3 +1,4 @@
+import { confirmAction } from "@/lib/confirmAction";
 // BF_PORTAL_BLOCK_v694_COMMS — Collateral library tab.
 // All staff can view/list; admins upload (multipart) and delete.
 // Server: /api/collateral (GET list, POST upload [admin], DELETE /:id [admin]),
@@ -122,6 +123,7 @@ export default function CollateralSettings() {
   }
 
   async function remove(id: string) {
+    if (!(await confirmAction("Delete this file? This cannot be undone."))) return; // BF_PORTAL_UI_REVIEW_v1
     setError(null);
     try {
       await api.delete(`/api/collateral/${id}`);
@@ -212,7 +214,7 @@ export default function CollateralSettings() {
                   <button
                     type="button"
                     onClick={() => void remove(a.id)}
-                    style={{ padding: "4px 10px", border: "1px solid #f0c4c4", borderRadius: 6, background: "var(--ui-surface-strong)", color: "#b00020", cursor: "pointer", fontSize: 13 }}
+                    title="Delete" style={{ padding: "4px 6px", border: 0, background: "none", color: "var(--ui-text-muted)", textDecoration: "underline", cursor: "pointer", fontSize: 12, marginLeft: 6 }} /* BF_PORTAL_UI_REVIEW_v1 - a quiet text link, not a red button on every row */
                   >
                     Delete
                   </button>
