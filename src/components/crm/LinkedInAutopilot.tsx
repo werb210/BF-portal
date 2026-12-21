@@ -13,7 +13,7 @@ const input: CSSProperties = { ...btn, cursor: "text", width: "100%", boxSizing:
 const muted: CSSProperties = { fontSize: 12, color: "var(--ui-text-muted)" };
 const errMsg = (e: unknown, f: string) => { const d = e as { data?: { message?: string }; message?: string }; return d?.data?.message || d?.message || f; };
 
-type Status = { configured: boolean; webhook_secret_set: boolean; webhook_url: string; accounts: Array<{ user_id: string; user_name: string | null; account_id: string; enabled: boolean; checked: boolean }> };
+type Status = { configured: boolean; webhook_secret_set: boolean; webhook_url: string; accounts: Array<{ user_id: string; user_name: string | null; account_id: string; enabled: boolean; checked: boolean; disconnected_at?: string | null }> };
 type Intake = { id: string; url: string; status: string; found: number; matched: number; created: number; to_email: number; to_linkedin: number; error: string | null; created_at: string; sequence: string | null;
   email_tracked?: number; email_before?: number; email_since?: number; email_waiting?: number; email_none?: number };
 
@@ -126,7 +126,9 @@ export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginTop: 8 }}>
         <div>
           <div style={{ fontWeight: 600, fontSize: 13 }}>Linked accounts</div>
-          {(st?.accounts ?? []).length ? (st!.accounts.map((a) => <div key={a.user_id} style={muted}>{a.user_name ?? a.user_id}: {a.account_id}{a.checked ? " ✓" : " (not checked yet)"}</div>)) : <div style={muted}>None yet.</div>}
+          {(st?.accounts ?? []).length ? (st!.accounts.map((a) => <div key={a.user_id} style={muted}>{a.user_name ?? a.user_id}: {a.account_id}{a.disconnected_at
+              ? <strong style={{ color: "var(--ui-danger, #dc2626)" }}> · Disconnected since {new Date(a.disconnected_at).toLocaleString()}. Reconnect it in Unipile &gt; Accounts; steps resume by themselves.</strong>
+              : a.checked ? " ✓" : " (not checked yet)"}</div>)) : <div style={muted}>None yet.</div>}
           <p style={{ ...muted, margin: "6px 0 4px" }}>In Unipile, open Accounts, copy your LinkedIn account's id (acc_...), and paste it here.</p>
           {isAdmin && staff.length > 0 && (
             <select aria-label="Link for" data-testid="unipile-link-for" style={{ ...input, marginBottom: 6 }} value={forUser} onChange={(e) => setForUser(e.target.value)}>
