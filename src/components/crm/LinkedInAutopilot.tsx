@@ -15,7 +15,7 @@ const errMsg = (e: unknown, f: string) => { const d = e as { data?: { message?: 
 
 type Status = { configured: boolean; webhook_secret_set: boolean; webhook_url: string; accounts: Array<{ user_id: string; user_name: string | null; account_id: string; enabled: boolean; checked: boolean; disconnected_at?: string | null }> };
 type Intake = { id: string; url: string; status: string; found: number; matched: number; created: number; to_email: number; to_linkedin: number; error: string | null; created_at: string; sequence: string | null;
-  email_tracked?: number; email_before?: number; email_since?: number; email_waiting?: number; email_none?: number };
+  email_tracked?: number; next_offset?: number; max_people?: number; email_before?: number; email_since?: number; email_waiting?: number; email_none?: number };
 
 // BF_PORTAL_INTAKE_EMAIL_STATUS_v1 - "30 to email" told nobody where those 30 went; say it plainly.
 export function emailPart(i: Intake): string {
@@ -171,7 +171,7 @@ export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string
           </div>
           {intakes.slice(0, 5).map((i) => (
             <div key={i.id} style={{ ...muted, marginTop: 4 }} data-testid="li-intake-row">
-              {new Date(i.created_at).toLocaleString()} · {i.status === "running" ? "Working..." : i.status === "failed" ? `Stopped: ${i.error ?? ""}` : "Done"} · {i.found} found, {i.matched} already in the CRM, {i.created} added · {emailPart(i)} · {i.to_linkedin} to LinkedIn{i.sequence ? ` (${i.sequence})` : ""}
+              {new Date(i.created_at).toLocaleString()} · {i.status === "running" ? "Working..." : i.status === "queued" ? "Starting within 5 minutes" : i.status === "waiting" ? `Today's LinkedIn allowance used; carries on tomorrow (${i.next_offset ?? 0} of up to ${i.max_people ?? 2500} so far)` : i.status === "failed" ? `Stopped: ${i.error ?? ""}` : "Done"} · {i.found} found, {i.matched} already in the CRM, {i.created} added · {emailPart(i)} · {i.to_linkedin} to LinkedIn{i.sequence ? ` (${i.sequence})` : ""}
             </div>
           ))}
         </div>
