@@ -150,24 +150,27 @@ export default function RegisterTab() {
       <div className="overflow-x-auto rounded-lg border border-white/10">
         <table className="min-w-full divide-y divide-white/10">
           <thead><tr>
-            <th className={TH}>Firm</th><th className={TH}>Registered</th><th className={TH}>Because</th><th className={TH}>First emailed</th>
-            <th className={TH}>Clicked</th><th className={TH}>Replied</th><th className={TH}>Call</th><th className={TH}>Intake</th><th className={TH}>Existing agreement</th><th className={TH}>Stage</th><th className={TH}>Introduced by</th>
+            {/* BF_PORTAL_UI_REVIEW_v1 - six columns that fit an iPad: the dates are one "Progress" list, the reason sits under the date */}
+            <th className={TH}>Firm</th><th className={TH}>Registered</th><th className={TH}>Progress</th><th className={TH}>Existing agreement</th><th className={TH}>Stage</th><th className={TH}>Introduced by</th>
           </tr></thead>
           <tbody className="divide-y divide-white/5">
-            {rows.length === 0 && <tr><td className={TD} colSpan={11}>No firms yet.</td></tr>}
+            {rows.length === 0 && <tr><td className={TD} colSpan={6}>No firms yet.</td></tr>}
             {rows.map((r) => (
               <Fragment key={r.company_id}>
                 <tr className="cursor-pointer hover:bg-white/5" onClick={() => setOpen(open === r.company_id ? null : r.company_id)}>
                   <td className={TD}><div className="font-medium">{r.company}</div><div className="text-xs text-white/50">{where(r)}</div></td>
-                  <td className={TD}>{day(r.registered_at)}</td><td className={TD}>{r.registered_reason}</td><td className={TD}>{day(r.first_emailed)}</td>
-                  <td className={TD}>{day(r.first_clicked)}</td><td className={TD}>{day(r.first_replied)}</td><td className={TD}>{day(r.first_call)}</td>
-                  <td className={TD}>{r.intake_sent ? `Sent ${day(r.intake_sent)}` : r.intake_opened ? `Opened ${day(r.intake_opened)}` : "—"}</td>
+                  <td className={TD}><div>{day(r.registered_at)}</div>{r.registered_reason && <div className="text-xs text-white/50" title={r.registered_reason} style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", maxWidth: 220 }}>{r.registered_reason}</div>}</td>
+                  <td className={TD}><div className="text-xs" style={{ lineHeight: 1.5 }}>
+                    {[["Emailed", r.first_emailed], ["Clicked", r.first_clicked], ["Replied", r.first_replied], ["Call", r.first_call]].filter(([, d]) => d).map(([k, d]) => <div key={String(k)}>{k} {day(d as string)}</div>)}
+                    {r.intake_sent ? <div>Intake sent {day(r.intake_sent)}</div> : r.intake_opened ? <div>Intake opened {day(r.intake_opened)}</div> : null}
+                    {!r.first_emailed && !r.first_clicked && !r.first_replied && !r.first_call && !r.intake_sent && !r.intake_opened ? "—" : null}
+                  </div></td>
                   <td className={TD}>{r.existing_agreement === null ? "—" : r.existing_agreement ? `Yes${r.existing_agreement_with ? ` (${r.existing_agreement_with})` : ""}` : "No"}</td>
                   <td className={TD}>{r.stage}</td>
                   <td className={TD}>{r.rep_name ?? "Boreal Risk Management"}</td>
                 </tr>
                 {open === r.company_id && (
-                  <tr><td colSpan={11} className="bg-white/5 px-3 py-3">
+                  <tr><td colSpan={6} className="bg-white/5 px-3 py-3">
                     <table className="min-w-full">
                       <thead><tr><th className={TH}>Person</th><th className={TH}>Emailed</th><th className={TH}>Opened</th><th className={TH}>Clicked</th><th className={TH}>Replied</th><th className={TH}>Call</th><th className={TH}>Demo</th><th className={TH}>Intake</th></tr></thead>
                       <tbody>{r.people.map((p, i) => (
