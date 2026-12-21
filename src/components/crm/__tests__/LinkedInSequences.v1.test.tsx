@@ -99,7 +99,7 @@ describe("LinkedIn sequences", () => {
     expect(screen.getByText("18 (45%)")).toBeTruthy();
     expect(screen.getByText("Todd W, Andrew P")).toBeTruthy();
     expect(screen.getByText("75 from search")).toBeTruthy();
-    fireEvent.click(screen.getByText("Add lenders and banks"));
+    fireEvent.click(screen.getByText("Add lenders and banks (no email)"));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/sequences/s1/enroll", { audience: "lenders", limit: 500 }));
     fireEvent.click(screen.getByText("Join team"));
     await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/bi/linkedin-connect/sequences/s1/team", { join: true }));

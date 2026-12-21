@@ -597,7 +597,7 @@ export function LinkedInSequences() {
                 <td>{s.status === "active" ? "Running" : "Paused"}
                   {/* BF_PORTAL_UNIPILE_v1 */}
                   <label style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" aria-label={`${s.name} runs by itself`} checked={!!s.autopilot} onChange={(e) => void setFlag(s, { autopilot: e.target.checked })} /> Runs by itself</label>
-                  {!s.connected_only && <label style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" aria-label={`${s.name} after email`} checked={!!s.after_email} onChange={(e) => void setFlag(s, { after_email: e.target.checked })} /> After the email flow</label>}
+                  {!s.connected_only && <label title="When someone finishes the email flow without engaging, they move to this LinkedIn sequence. Only one sequence can take them." style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" aria-label={`${s.name} after email`} checked={!!s.after_email} onChange={(e) => void setFlag(s, { after_email: e.target.checked })} /> Gets people whose emails finished</label>}
                 </td>
                 <td>{(s.team ?? []).map((t) => t.name ?? "Staff").join(", ") || "-"}</td>
                 <td>{s.enrolled}{s.from_search ? <div style={muted}>{s.from_search} from search</div> : null}</td>
@@ -616,8 +616,8 @@ export function LinkedInSequences() {
                   {s.connected_only ? (
                     <button type="button" style={btn} onClick={() => void addPeople(s, "connections")}>Add my connections</button>
                   ) : (<>
-                    <button type="button" style={btn} onClick={() => void addPeople(s, "lenders")}>Add lenders and banks</button>{" "}
-                    <button type="button" style={btn} onClick={() => void addPeople(s, "no_email")}>Add no-email only</button>{" "}
+                    <button type="button" style={btn} onClick={() => void addPeople(s, "lenders")} title="Adds up to 500 lenders and banks from the CRM who have no email address. People with an email get the email flow instead.">Add lenders and banks (no email)</button>{" "}
+
                     <label style={{ ...muted, display: "inline-flex", gap: 4, alignItems: "center" }}>Invitations a day
                       <input aria-label={`Invitations a day for ${s.name}`} type="number" min={0} max={20} placeholder="any" defaultValue={s.invites_per_day ?? ""} style={{ ...input, width: 56, padding: "2px 6px" }}
                         onBlur={(e) => void setCap(s, e.target.value)} />
