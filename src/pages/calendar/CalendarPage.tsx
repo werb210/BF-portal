@@ -338,11 +338,11 @@ function CalendarContent() {
         {/* BF_PORTAL_UI_REVIEW_v1 - tasks stay open; Find a time and Conference rooms fold away until needed */}
         <CalendarTasksPanel currentUserId={(user as { id?: string } | null)?.id ?? ""} />
         <details data-testid="cal-findtime-fold" style={{ border: "1px solid var(--ui-border)", borderRadius: 10, padding: "8px 12px" }}>
-          <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>Find a time with the team</summary>
+          <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 13, color: "var(--ui-text)" }}>Find a time with the team</summary>
           <FindATimePanel />
         </details>
         <details data-testid="cal-rooms-fold" style={{ border: "1px solid var(--ui-border)", borderRadius: 10, padding: "8px 12px" }}>
-          <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 13 }}>Conference rooms</summary>
+          <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 13, color: "var(--ui-text)" }}>Conference rooms</summary>
           <Fragment key={roomsVersion}><MeetingRoomsPanel /></Fragment>{/* BF_PORTAL_MEETING_ROOMS_v736 */}
         </details>
       </div>
