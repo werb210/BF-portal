@@ -14,7 +14,21 @@ const muted: CSSProperties = { fontSize: 12, color: "var(--ui-text-muted)" };
 const errMsg = (e: unknown, f: string) => { const d = e as { data?: { message?: string }; message?: string }; return d?.data?.message || d?.message || f; };
 
 type Status = { configured: boolean; webhook_secret_set: boolean; webhook_url: string; accounts: Array<{ user_id: string; user_name: string | null; account_id: string; enabled: boolean; checked: boolean }> };
-type Intake = { id: string; url: string; status: string; found: number; matched: number; created: number; to_email: number; to_linkedin: number; error: string | null; created_at: string; sequence: string | null };
+type Intake = { id: string; url: string; status: string; found: number; matched: number; created: number; to_email: number; to_linkedin: number; error: string | null; created_at: string; sequence: string | null;
+  email_tracked?: number; email_before?: number; email_since?: number; email_waiting?: number; email_none?: number };
+
+// BF_PORTAL_INTAKE_EMAIL_STATUS_v1 - "30 to email" told nobody where those 30 went; say it plainly.
+export function emailPart(i: Intake): string {
+  if (!i.to_email) return "none had an email";
+  if (!i.email_tracked) return `${i.to_email} already had an email (left to the email flows)`;
+  const bits = [
+    i.email_before ? `${i.email_before} emailed before` : "",
+    i.email_since ? `${i.email_since} emailed since` : "",
+    i.email_waiting ? `${i.email_waiting} waiting for their first email` : "",
+    i.email_none ? `${i.email_none} in no email flow (unsubscribed, a shared inbox, or not tagged lender/broker)` : "",
+  ].filter(Boolean);
+  return `${i.to_email} already had an email: ${bits.join(", ")}`;
+}
 export type Video = { id: string; name: string; content_type: string; size_bytes: number; owner_name: string | null; is_default: boolean };
 
 export function useVideos(): [Video[], () => void] {
@@ -155,7 +169,7 @@ export function LinkedInAutopilot({ sequences }: { sequences: Array<{ id: string
           </div>
           {intakes.slice(0, 5).map((i) => (
             <div key={i.id} style={{ ...muted, marginTop: 4 }} data-testid="li-intake-row">
-              {new Date(i.created_at).toLocaleString()} · {i.status === "running" ? "Working..." : i.status === "failed" ? `Stopped: ${i.error ?? ""}` : "Done"} · {i.found} found, {i.matched} already in the CRM, {i.created} added · {i.to_email} to email, {i.to_linkedin} to LinkedIn{i.sequence ? ` (${i.sequence})` : ""}
+              {new Date(i.created_at).toLocaleString()} · {i.status === "running" ? "Working..." : i.status === "failed" ? `Stopped: ${i.error ?? ""}` : "Done"} · {i.found} found, {i.matched} already in the CRM, {i.created} added · {emailPart(i)} · {i.to_linkedin} to LinkedIn{i.sequence ? ` (${i.sequence})` : ""}
             </div>
           ))}
         </div>
