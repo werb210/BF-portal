@@ -607,7 +607,7 @@ export function LinkedInSequences() {
         <div style={{ ...box }}>
           <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
             <thead><tr style={{ textAlign: "left", ...muted }}>
-              <th>Sequence</th><th>Status</th><th>Team</th><th>People</th><th>Invitations sent</th><th>Accepted</th><th>Messages sent</th><th>Replied</th><th>Today</th>
+              <th>Sequence</th><th>Status</th><th>Team</th><th>People</th><th>Invitations sent</th><th>Accepted</th><th>Messages sent</th><th>Replied</th><th title="Steps done in this sequence today, all senders: profile visits, invitations and messages">Steps today</th>
             </tr></thead>
             {/* BF_PORTAL_UI_REVIEW_v1 (Todd 2026-12-20) - the buttons sit on their own line under each sequence, so the table fits an iPad without scrolling sideways. */}
             <tbody>{list.map((s) => (<Fragment key={s.id}>
