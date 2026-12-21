@@ -8,7 +8,7 @@ type Plan = { year: number; canEdit: boolean; people: Array<{ userId: string; na
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const money = (n: number) => (n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}M` : n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${Math.round(n)}`);
-const cell: CSSProperties = { padding: "4px 4px", borderTop: "1px solid var(--ui-border)", fontSize: 12, textAlign: "right", whiteSpace: "nowrap" };
+const cell: CSSProperties = { color: "var(--ui-text)", padding: "4px 4px", borderTop: "1px solid var(--ui-border)", fontSize: 12, textAlign: "right", whiteSpace: "nowrap" };
 const input: CSSProperties = { width: 64, padding: "3px 4px", fontSize: 12, textAlign: "right", border: "1px solid var(--ui-border)", borderRadius: 4, background: "var(--ui-surface-strong, #fff)", color: "var(--ui-text)" };
 
 /** The next calendar quarter that has a month with no funding goal for someone, if it starts within 100 days. */
@@ -48,14 +48,14 @@ export default function GoalPlan() {
   const due = quarterNeedingGoals(plan);
   const nowMonth = new Date().toISOString().slice(0, 7);
   return (
-    <div data-testid="goal-plan">
+    <div data-testid="goal-plan" style={{ color: "var(--ui-text)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
         <button type="button" onClick={() => setYear(year - 1)} aria-label="Previous year" style={{ ...input, width: "auto", cursor: "pointer" }}>‹</button>
         <strong>{year}</strong>
         <button type="button" onClick={() => setYear(year + 1)} aria-label="Next year" style={{ ...input, width: "auto", cursor: "pointer" }}>›</button>
         <span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>Type a goal into any month (2m, 500k or 2000000); it saves when you leave the box. Past months show funded / received under the goal.</span>
       </div>
-      {due && <p data-testid="goal-plan-due" role="status" style={{ margin: "0 0 8px", padding: "6px 10px", borderRadius: 6, background: "#fffbeb", border: "1px solid #f59e0b", fontSize: 13 }}>{due} starts soon and some months have no funding goal yet.</p>}
+      {due && <p data-testid="goal-plan-due" role="status" style={{ margin: "0 0 8px", padding: "6px 10px", borderRadius: 6, background: "#fffbeb", border: "1px solid #f59e0b", color: "#78350f", fontSize: 13 }}>{due} starts soon and some months have no funding goal yet.</p>}
       {err && <p style={{ color: "#b91c1c", fontSize: 13 }}>{err}</p>}
       {plan && (
         <div style={{ overflowX: "auto" }}>
