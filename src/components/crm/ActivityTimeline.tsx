@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { crmApi, type Scope, type TimelineItem } from "@/api/crm";
 import ContractTimelineLink from "@/features/activeContracts/ContractTimelineLink"; // BF_PORTAL_v864_ACTIVE_CONTRACTS
 import { JoinTeamsButton } from "@/features/teamsMeetings/JoinTeamsButton"; // BF_PORTAL_v888_TEAMS_IN_APP
@@ -52,8 +52,10 @@ export function TimelineField({ text, muted }: { text: string; muted?: boolean }
 // BI contact card, whose feed is merged from BI-Server + BF-Server), the
 // internal fetch is skipped entirely. BF callers pass scope/refreshKey and
 // behave exactly as before.
-export function ActivityTimeline({ scope, refreshKey, items: itemsProp, previews }: {
+export function ActivityTimeline({ scope, refreshKey, items: itemsProp, previews, renderActions }: {
   scope?: Scope; refreshKey?: number; items?: TimelineItem[];
+  /** BF_PORTAL_BI_EMAIL_OPEN_v1 - buttons under an item (e.g. Open email / Reply on a BI card). */
+  renderActions?: (item: TimelineItem) => ReactNode;
   /** BF_PORTAL_BI_TIMELINE_PREVIEWS_v1 - optional one-line summaries keyed by item id, shown above the full text. */
   previews?: Record<string, string>;
 }): JSX.Element {
@@ -111,6 +113,7 @@ export function ActivityTimeline({ scope, refreshKey, items: itemsProp, previews
           {previews?.[String(item.id)] && <div data-testid="timeline-preview" style={{ color: "var(--ui-text)", fontStyle: "italic", marginTop: 2 }}>{previews[String(item.id)]}</div>}
           {item.body && <TimelineField text={item.body} />}
           {item.extra && (item.kind === "contract" ? <ContractTimelineLink contractId={item.extra} /> : <TimelineField text={item.extra} muted />)}
+          {renderActions?.(item)}
         </article>
       ))}
     </div>

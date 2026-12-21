@@ -2899,14 +2899,14 @@ input[type="checkbox"]:disabled {
    three-pane that collapses to two columns at 1024 and one at the 768 floor. */
 .crm-detail-layout {
   display: grid;
-  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) minmax(260px, 320px);
+  grid-template-columns: 260px minmax(0, 1fr) 220px; /* BF_PORTAL_UI_REVIEW_v1 - same columns as the Boreal Financial contact card */
   gap: 16px;
   padding: 16px;
   background: var(--ui-surface-strong);
   color: var(--ui-text);
   border-radius: 8px;
 }
-@media (max-width: 1024px) { .crm-detail-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 1024px) { .crm-detail-layout { grid-template-columns: 240px minmax(0, 1fr); } .crm-detail-layout > aside:last-child { grid-column: 1 / -1; } }
 @media (max-width: 768px)  { .crm-detail-layout { grid-template-columns: 1fr; } }
 
 /* UI_REVIEW_2026_11_19: native file pickers look like the portal's buttons. */

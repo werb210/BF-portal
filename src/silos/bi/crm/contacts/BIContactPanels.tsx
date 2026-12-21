@@ -15,7 +15,7 @@ import { logBiActivity } from "@/api/biCrmActivity";
 // BF_PORTAL_BI_REPLY_v1 (Andrew 2026-12-14) - "Reply" on an Insurance email or reply: the same composer as Financial,
 // sent from the person's own mailbox, to the contact, "Re:" the subject, and logged on the BI timeline.
 export type ReplyTarget = { contactId: string; email: string | null; name?: string | null; onSent?: () => void };
-function ReplyButton({ target, subject }: { target?: ReplyTarget; subject: string | null }) {
+export function ReplyButton({ target, subject }: { target?: ReplyTarget; subject: string | null }) {
   const [open, setOpen] = useState(false);
   if (!target?.email) return null;
   const re = subject ? (/^re:/i.test(subject) ? subject : `Re: ${subject}`) : "";
@@ -336,3 +336,41 @@ const tab = (active: boolean): CSSProperties => ({
   color: active ? "var(--ui-text)" : "var(--ui-text-muted)", fontWeight: active ? 600 : 400,
   borderBottom: active ? "2px solid var(--ui-accent-blue)" : "2px solid transparent",
 });
+
+
+// BF_PORTAL_BI_EMAIL_OPEN_v1 (Andrew, Todd 2026-12-20) - open a flow email from the contact card and reply to it.
+export function BiEmailOpen({ contactId, flowId, flowKey, subject, reply }: { contactId: string; flowId?: string | null; flowKey?: string | null; subject: string | null; reply?: ReplyTarget }) {
+  const [open, setOpen] = useState(false);
+  const [mail, setMail] = useState<{ subject: string; html: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const show = async () => {
+    setOpen(true);
+    if (mail || !flowId || !flowKey) return;
+    try {
+      const r = await api<{ data?: { subject: string; html: string } } & { subject?: string; html?: string }>(`/api/v1/bi/flows/${encodeURIComponent(flowId)}/emails/${encodeURIComponent(flowKey)}/for/${encodeURIComponent(contactId)}`);
+      const d = (r as { data?: { subject: string; html: string } }).data ?? (r as { subject: string; html: string });
+      setMail({ subject: d.subject, html: d.html });
+    } catch { setErr("Could not open this email."); }
+  };
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      {flowId && flowKey && <button type="button" data-testid="bi-email-open" onClick={() => void show()}
+        style={{ marginTop: 6, padding: "4px 10px", borderRadius: 6, border: "1px solid var(--ui-border, #475569)", background: "transparent", color: "var(--ui-text)", cursor: "pointer", fontSize: 13 }}>Open email</button>}
+      <ReplyButton target={reply} subject={mail?.subject ?? subject} />
+      {open && (
+        <div role="dialog" aria-label="Email" onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 1200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--ui-surface-strong, #fff)", borderRadius: 10, width: "min(720px, 100%)", maxHeight: "90vh", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: "1px solid var(--ui-border)" }}>
+              <strong style={{ flex: 1 }}>{mail?.subject ?? subject ?? "Email"}</strong>
+              <ReplyButton target={reply} subject={mail?.subject ?? subject} />
+              <button type="button" aria-label="Close" onClick={() => setOpen(false)} style={{ border: "none", background: "none", fontSize: 20, cursor: "pointer", color: "var(--ui-text-muted)" }}>×</button>
+            </div>
+            {err ? <p style={{ padding: 16, color: "#b91c1c" }}>{err}</p> : mail ? (
+              <iframe title="Email" sandbox="" srcDoc={mail.html} style={{ border: 0, width: "100%", height: "70vh", background: "#fff", borderRadius: "0 0 10px 10px" }} />
+            ) : <p style={{ padding: 16 }}>Loading…</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
