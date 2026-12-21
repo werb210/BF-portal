@@ -24,6 +24,7 @@ import { ContactLeadScore } from "@/components/marketing/LeadScore"; // BF_PORTA
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
+import { useStaffNames } from "@/components/crm/useStaffNames";
 import O365ComposeModal from "@/components/communications/O365ComposeModal";
 import { ActionBar } from "@/components/crm/ActionBar"; // BF_PORTAL_BLOCK_v334_BI_ACTIONBAR_v1
 import { ActivityTimeline } from "@/components/crm/ActivityTimeline";
@@ -253,9 +254,8 @@ export default function BIContactDetailPage() {
   // BF_PORTAL_BLOCK_BI_ROUND5_D_TIMELINE_v1 -- BF-Server timeline
   // (calls + SMS) merged into the contact's feed.
   const [bfEvents, setBfEvents] = useState<BfTimelineEvent[]>([]);
-  const [staffNames, setStaffNames] = useState<Record<string, string>>({});
   const [needStaff, setNeedStaff] = useState(false);
-  useEffect(() => { if (!needStaff) return; void api<{ users?: Array<{ id: string; name: string }> }>("/api/team/users").then((r) => setStaffNames(Object.fromEntries((r?.users ?? []).map((u) => [u.id, u.name])))).catch(() => setStaffNames({})); }, [needStaff]);
+  const staffNames = useStaffNames(needStaff);
 
 
   useEffect(() => {
