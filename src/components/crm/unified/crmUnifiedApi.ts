@@ -173,7 +173,7 @@ export function crmUnified(b: CrmBackend) {
     merge: (entity: CrmEntity, survivorId: string, loserIds: string[], fields: Record<string, string | null>) =>
       post(`${u}/merge/${entity}`, { survivorId, loserIds, fields }),
     cleanupScan: (entity: CrmEntity) => get<{ entity: CrmEntity; changes: CleanupChange[] }>(`${u}/cleanup/scan?entity=${entity}`),
-    cleanupApply: (changes: CleanupChange[]) => post<{ batchId: string; applied: number; skipped: unknown[] }>(`${u}/cleanup/apply`, { changes }),
+    cleanupApply: (changes: CleanupChange[]) => post<{ batchId: string; applied: number; merged?: number; skipped: unknown[] }>(`${u}/cleanup/apply`, { changes }),
     cleanupBatches: () => get<CleanupBatch[]>(`${u}/cleanup/batches`),
     cleanupUndo: (batchId: string) => post<{ restored: number }>(`${u}/cleanup/batches/${batchId}/undo`, {}),
     // BF_PORTAL_v907_CLEANUP_IGNORE

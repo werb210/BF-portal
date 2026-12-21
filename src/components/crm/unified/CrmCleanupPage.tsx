@@ -98,7 +98,9 @@ export function CrmCleanupPage({ backend }: { backend: CrmBackend }) {
     try {
       const r = await api.cleanupApply(list);
       const skipped = Array.isArray(r?.skipped) ? r.skipped.length : 0;
-      setMsg(`Fixed ${r?.applied ?? 0} value(s). The list below now shows what is left.${skipped ? ` ${skipped} skipped because the record changed or clashes with another record.` : ""}`);
+      // BF_PORTAL_CLEANUP_MERGE_CLASH_v1 - a name another company already had is merged into that company.
+      const merged = Number((r as { merged?: number } | null)?.merged ?? 0);
+      setMsg(`Fixed ${r?.applied ?? 0} value(s).${merged ? ` Merged ${merged} duplicate compan${merged === 1 ? "y" : "ies"} into the one that already had that name; its people, notes and history moved over.` : ""} The list below now shows what is left.${skipped ? ` ${skipped} skipped because the record changed or clashes with another record.` : ""}`);
       await loadBatches();
       await scan();
     } catch (e) {
