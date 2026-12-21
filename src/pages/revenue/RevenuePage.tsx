@@ -5,7 +5,8 @@ import { useState, type ReactNode } from "react";
 import { ReportDataCard } from "@/pages/reports/ReportDataCards";
 import PortfolioReport from "@/features/activeContracts/PortfolioReport";
 import { useAuth } from "@/hooks/useAuth";
-import DealsAndPay from "./DealsAndPay"; // BF_PORTAL_v942_DEALS_AND_PAY
+import DealsAndPay from "./DealsAndPay";
+import GoalPlan from "./GoalPlan"; // BF_PORTAL_v942_DEALS_AND_PAY
 
 type TabKey = "forecast" | "commission" | "contracts" | "goals" | "deals";
 export const REVENUE_TABS: Array<{ key: TabKey; label: string; cards: Array<{ title: string; report?: string; node?: () => ReactNode }> }> = [
@@ -25,6 +26,7 @@ export const REVENUE_TABS: Array<{ key: TabKey; label: string; cards: Array<{ ti
     { title: "Renewal opportunities", report: "renewal_opportunities" },
   ] },
   { key: "goals", label: "Goals", cards: [
+    { title: "Goals for the year, month by month", node: () => <GoalPlan /> }, // BF_PORTAL_GOAL_PLAN_v1
     { title: "This month's goals", report: "goals" },
     { title: "Average deal size", report: "average_deal_size" },
   ] },
