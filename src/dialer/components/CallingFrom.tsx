@@ -31,7 +31,7 @@ export default function CallingFrom() {
         data-testid="calling-from"
         style={{ background: "#1c1c1f", color: "#f5f5f7", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 8, padding: "6px 8px", fontSize: 13 }}
       >
-        <option value="">{LINE_LABELS[auto] ?? auto} (top bar)</option>
+        <option value="">{LINE_LABELS[auto] ?? auto} (this page)</option>
         {options.map((l) => (
           <option key={l.silo} value={l.silo}>{LINE_LABELS[l.silo] ?? l.silo}{l.number ? ` · ${l.number}` : ""}</option>
         ))}

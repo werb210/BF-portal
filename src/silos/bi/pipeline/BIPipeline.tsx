@@ -262,7 +262,8 @@ export default function BIPipeline() {
         </label>
         <button onClick={reset} className="rounded border border-card px-3 py-1 text-xs text-white/70 hover:text-white">Reset filters</button>
         {/* BF_PORTAL_BLOCK_v711 — admin-only hard-delete of demo/test apps. */}
-        {String((user as { role?: string } | null)?.role ?? "").toLowerCase() === "admin" && (
+        {/* BF_PORTAL_UI_REVIEW_v1 - the purge appears only while demo files are shown, never on the everyday board */}
+        {filters.show_demo && String((user as { role?: string } | null)?.role ?? "").toLowerCase() === "admin" && (
           <button
             onClick={async () => {
               if (!(await confirmAction("Hard-delete ALL demo/test applications? This cannot be undone. Lenders are not affected."))) return;

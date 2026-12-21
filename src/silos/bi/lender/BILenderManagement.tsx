@@ -104,12 +104,12 @@ export default function BILenderManagement() {
   return (
     <div className="text-white">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-        <h2 className="text-3xl font-semibold">Lender Management</h2>
+        <h2 className="text-3xl font-semibold">Lenders</h2>
         <button
-          className="bg-brand-accent hover:bg-brand-accentHover text-white rounded-full h-11 px-6 font-medium"
+          style={{ background: "var(--ui-accent-blue)" }} className="text-white rounded-full h-11 px-6 font-medium"
           onClick={() => setShowCreate(true)}
         >
-          + Create Lender
+          + Add lender
         </button>
       </div>
 

@@ -95,7 +95,8 @@ function PublishedRow({ q, onDone }: { q: KbQuestion; onDone: () => void }) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-white">{q.question}{q.published ? "" : <span className="ml-2 rounded bg-white/10 px-1.5 text-xs text-white/60">hidden</span>}</p>
-            <p className="mt-1 whitespace-pre-line text-sm text-white/70">{q.answer}</p>
+            {/* BF_PORTAL_UI_REVIEW_v1 - answers fold: question first, the answer on a click */}
+            <details className="mt-1"><summary className="cursor-pointer text-xs text-white/60">Show answer</summary><p className="mt-1 whitespace-pre-line text-sm text-white/70">{q.answer}</p></details>
             <p className="mt-1 text-xs text-white/40">{CATEGORY_LABEL[q.category] ?? q.category} · approved {when(q.approved_at)}{q.approved_by ? ` by ${q.approved_by}` : ""}</p>
           </div>
           <div className="flex gap-2">
