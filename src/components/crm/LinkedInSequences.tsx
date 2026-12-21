@@ -508,6 +508,26 @@ function ImportConnections({ sequences, onDone }: { sequences: Sequence[]; onDon
   );
 }
 
+/** BF_PORTAL_LI_TODAY_v1 - what the autopilot did for you today, so it is plain that LinkedIn is working. */
+const KIND_WORD: Record<string, string> = { visit: "profile visits", follow: "follows", invite: "invitations", message: "messages", video: "video messages", inmail: "InMails" };
+export function todayText(t: { done_today: number; daily_limit: number; invites_today: number; invites_daily_limit: number; kinds: Record<string, number>; lined_up_for_invite: number }): string {
+  const parts = Object.entries(t.kinds ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${KIND_WORD[k] ?? k}`);
+  return `Today: ${t.done_today} of ${t.daily_limit} steps done${parts.length ? ` (${parts.join(", ")})` : ""} · ${t.invites_today} of ${t.invites_daily_limit} invitations`
+    + (t.lined_up_for_invite ? ` · ${t.lined_up_for_invite} people visited and waiting for their invitation` : "");
+}
+function TodayLine() {
+  const [t, setT] = useState<Parameters<typeof todayText>[0] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const go = async () => { try { const r = unwrap<Parameters<typeof todayText>[0]>(await api.get(`${BASE}/today`)); if (live && r && typeof r.done_today === "number") setT(r); } catch { /* older server: no line */ } };
+    void go();
+    const id = setInterval(go, 120_000);
+    return () => { live = false; clearInterval(id); };
+  }, []);
+  if (!t) return null;
+  return <span data-testid="li-today" style={{ ...muted, flexBasis: "100%" }}>{todayText(t)}</span>;
+}
+
 /** BF_PORTAL_LI_MY_LIMITS_v1 - each person's own invitations and steps a day (Andrew's new account: 10), and their
  *  name for {my_name} and the Team column. */
 function MyLimits({ onSaved }: { onSaved: () => void }) {
@@ -532,7 +552,7 @@ function MyLimits({ onSaved }: { onSaved: () => void }) {
     try { await api.put(`${BASE}/me`, patch); setNote("Saved"); setTimeout(() => setNote(null), 1500); } catch (e) { setNote(errMsg(e, "Not saved")); }
   };
   return (
-    <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }} data-testid="li-my-limits">
+    <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, flexWrap: "wrap" }} data-testid="li-my-limits">
       <span style={muted}>My limits:</span>
       <input aria-label="My invitations a day" type="number" min={0} max={20} style={{ ...input, width: 56, padding: "2px 6px" }} value={lim.invites_per_day}
         onChange={(e) => void save({ invites_per_day: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })} />
@@ -541,6 +561,7 @@ function MyLimits({ onSaved }: { onSaved: () => void }) {
         onChange={(e) => void save({ actions_per_day: Math.max(1, Math.min(40, Number(e.target.value) || 1)) })} />
       <span style={muted}>steps a day</span>
       {note && <span role="status" style={muted}>{note}</span>}
+      <TodayLine />
     </span>
   );
 }
