@@ -12,7 +12,7 @@ describe("Find a time date and scroll v1", () => {
 
   it("shows a visible teammate name and keeps the address in the tooltip", () => {
     expect(source).toContain('title={m.email}');
-    expect(source).toContain('color: "var(--ui-text-primary, #0f172a)"');
+    expect(source).toContain('color: "var(--ui-text)"');
     expect(source).toContain('m.name && m.name.trim() ? m.name : m.email');
   });
 });

@@ -204,7 +204,7 @@ export default function FindATimePanel() {
               title={m.email}
             >
               <input type="checkbox" checked={selected.has(m.email)} onChange={() => toggle(m.email)} />
-              <span style={{ color: "var(--ui-text-primary, #0f172a)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name && m.name.trim() ? m.name : m.email}</span>
+              <span style={{ color: "var(--ui-text)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name && m.name.trim() ? m.name : m.email}</span>
             </label>
           ))
         )}
@@ -213,7 +213,7 @@ export default function FindATimePanel() {
         <button type="button" onClick={() => setSelectedDate((value) => addLocalDays(value, -1))} style={{ padding: "6px 10px", background: "transparent", color: "var(--ui-text-muted)", border: "1px solid var(--ui-border, #cbd6e2)", borderRadius: 4, cursor: "pointer", fontSize: 12 }}>
           Prev
         </button>
-        <input aria-label="Find a time date" type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} style={{ padding: "5px 8px", border: "1px solid var(--ui-border, #cbd6e2)", borderRadius: 4, fontSize: 12 }} />
+        <input aria-label="Find a time date" type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} style={{ padding: "5px 8px", border: "1px solid var(--ui-border, #cbd6e2)", borderRadius: 4, fontSize: 12, color: "var(--ui-text)", background: "var(--ui-surface-strong)" }} />
         <button type="button" onClick={() => setSelectedDate((value) => addLocalDays(value, 1))} style={{ padding: "6px 10px", background: "transparent", color: "var(--ui-text-muted)", border: "1px solid var(--ui-border, #cbd6e2)", borderRadius: 4, cursor: "pointer", fontSize: 12 }}>
           Next
         </button>
