@@ -24,6 +24,7 @@ import { ContactLeadScore } from "@/components/marketing/LeadScore"; // BF_PORTA
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
+import { useStaffNames } from "@/components/crm/useStaffNames";
 import O365ComposeModal from "@/components/communications/O365ComposeModal";
 import { ActionBar } from "@/components/crm/ActionBar"; // BF_PORTAL_BLOCK_v334_BI_ACTIONBAR_v1
 import { ActivityTimeline } from "@/components/crm/ActivityTimeline";
@@ -38,7 +39,7 @@ import { ContactStageHistory } from "@/components/crm/ContactStageHistory";
 import ContactRecordTabs from "@/components/crm/ContactRecordTabs"; // BF_PORTAL_CONTACT_RECORD_TABS_v272
 import ContactJourney from "@/components/crm/ContactJourney"; // BF_PORTAL_BLOCK_v570
 // BF_PORTAL_v789_BI_CONTACT_CARD - BI-Server feeds replace the BF email/call feeds.
-import { BIContactCommsFeed, BIContactDocuments, BIContactTimeline, useBiPreviews } from "./BIContactPanels";
+import { BIContactCommsFeed, BIContactDocuments, BIContactTimeline, BiEmailOpen, useBiPreviews } from "./BIContactPanels";
 import { getCommsTimelineByPhone } from "@/api/sharedShell";
 import { ContactMarketingSource } from "@/components/crm/ContactApplicationDetails"; // BF_PORTAL_AD_ATTRIBUTION_v1
 import type { TimelineItem } from "@/api/crm";
@@ -163,6 +164,7 @@ type ActivityRow = {
   outcome: string | null;
   body: string | null;
   created_at: string;
+  meta?: { flow_id?: string; key?: string } | string | null;
 };
 
 // BF_PORTAL_BLOCK_BI_ROUND5_D_TIMELINE_v1 -- shape returned by
@@ -252,6 +254,9 @@ export default function BIContactDetailPage() {
   // BF_PORTAL_BLOCK_BI_ROUND5_D_TIMELINE_v1 -- BF-Server timeline
   // (calls + SMS) merged into the contact's feed.
   const [bfEvents, setBfEvents] = useState<BfTimelineEvent[]>([]);
+  const [needStaff, setNeedStaff] = useState(false);
+  const staffNames = useStaffNames(needStaff);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -457,6 +462,8 @@ export default function BIContactDetailPage() {
     );
 
   const role = contact.outreach_status ?? "unknown";
+  const ownerName = (uid: string | null) => { if (uid && !needStaff) queueMicrotask(() => setNeedStaff(true)); return uid ? staffNames[uid] ?? uid : null; };
+
 
   return (
     <div className="crm-detail-layout" data-testid="bi-contact-detail">
@@ -530,7 +537,7 @@ export default function BIContactDetailPage() {
             <Field label="Email" value={contact.email} />
             <Field label="Phone" value={contact.phone_e164} />
             <Field label="Outreach status" value={contact.outreach_status ? contact.outreach_status.replace(/_/g, " ") : null} />
-            <Field label="Owner" value={contact.outreach_owner_id} />
+            <Field label="Owner" value={ownerName(contact.outreach_owner_id)} />{/* BF_PORTAL_UI_REVIEW_v1 - a name, not an id */}
             <Field label="Last touched" value={contact.outreach_updated_at ? new Date(contact.outreach_updated_at).toLocaleString() : null} />
             <Field label="Created" value={new Date(contact.created_at).toLocaleString()} />
           </div>
@@ -557,7 +564,14 @@ export default function BIContactDetailPage() {
               {/* BF_PORTAL_BLOCK_v699_BI_CARD_PARITY_v1 — render the merged feed
                   through the shared tabbed timeline so the BI card matches BF.
                   Data is unchanged; <ActivityTimeline> is controlled via items. */}
-              <ActivityTimeline items={timelineItems} previews={timelinePreviews} />
+              <ActivityTimeline items={timelineItems} previews={timelinePreviews} renderActions={(item) => {
+                if (item.kind !== "email") return null;
+                const row = events.find((e) => `bi:${e.id}` === String(item.id));
+                let meta: { flow_id?: string; key?: string } = {};
+                try { meta = typeof row?.meta === "string" ? JSON.parse(row.meta) : (row?.meta ?? {}); } catch { meta = {}; }
+                const subj = (String(item.body ?? "").split("\n")[0] ?? "").replace(/^[^:]{1,80}:\s*/, "") || null; // drop the flow name
+                return <BiEmailOpen contactId={id!} flowId={meta.flow_id} flowKey={meta.key} subject={subj} reply={contact ? { contactId: id!, email: contact.email, name: contact.full_name, onSent: refresh } : undefined} />;
+              }} />
 
               <BIContactCommsFeed contactId={id} refreshKey={refreshKey} reply={{ contactId: id, email: contact.email, name: contact.full_name, onSent: refresh }} />
               <BIContactTimeline contactId={id} refreshKey={refreshKey} reply={{ contactId: id, email: contact.email, name: contact.full_name, onSent: refresh }} />

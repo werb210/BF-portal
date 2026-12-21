@@ -70,7 +70,7 @@ export function ActionBar({ scope, contactEmail, contactPhone, contactName, goog
         <ActionBtn label="Note" onClick={() => setOpen("note")} />
         {(onEdit || onDelete || target === "bi") && (
           <span style={{ position: "relative" }}>
-            <ActionBtn label="More \u25BE" onClick={() => setMore((m) => !m)} testId="crm-more" />
+            <ActionBtn label={"More \u25BE"} onClick={() => setMore((m) => !m)} testId="crm-more" />
             {more && (
               <span role="menu" style={menu} onMouseLeave={() => setMore(false)}>
                 {onEdit && <MenuItem label="Edit" onClick={() => { setMore(false); onEdit(); }} testId={editTestId} />}
