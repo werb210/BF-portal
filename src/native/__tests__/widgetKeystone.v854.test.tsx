@@ -16,7 +16,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 vi.mock("@/api", () => ({ api: (...args: unknown[]) => h.api(...args) }));
 
-import { keystoneSnapshot, publishKeystoneSnapshot, publishWidgetSnapshot, KS_WIDGET_KEY } from "../widgetSnapshot";
+import { keystoneSnapshot, publishKeystoneSnapshot, publishWidgetSnapshot, _resetWidgetPublish, KS_WIDGET_KEY } from "../widgetSnapshot";
 import { widgetRoute } from "../WidgetSnapshotProvider";
 
 const KS_SUMMARY = {
@@ -44,6 +44,7 @@ const ksWrite = () => {
 };
 
 beforeEach(() => {
+  _resetWidgetPublish(); // BF_PORTAL_WIDGET_SINGLE_FLIGHT_v1
   vi.clearAllMocks();
 });
 
@@ -115,7 +116,7 @@ describe("the Keystone snapshot", () => {
     vi.clearAllMocks();
     h.api.mockImplementation((path: string, options?: { headers?: Record<string, string> }) =>
       options?.headers?.["X-Silo"] === "KS" ? Promise.reject(new Error("offline")) : Promise.resolve(path === "/api/widget/summary" ? { silo: options?.headers?.["X-Silo"] } : []));
-    expect(await publishWidgetSnapshot()).toBe(true);
+    expect(await publishWidgetSnapshot({ force: true })).toBe(true);
     expect(h.setItem.mock.calls.map(([item]) => item.key)).not.toContain("widget_summary_KS");
   });
 });

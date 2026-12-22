@@ -127,7 +127,7 @@ export default function WidgetSnapshotProvider() {
     if (!isNativeIOS()) return;
     void (async () => {
       await mirrorSiloToWidget(widgetSilo); // BF_PORTAL_v854_KS_WIDGETS
-      await publishWidgetSnapshot();
+      await publishWidgetSnapshot({ force: true }); // BF_PORTAL_WIDGET_SINGLE_FLIGHT_v1
     })();
   }, [widgetSilo]);
 
