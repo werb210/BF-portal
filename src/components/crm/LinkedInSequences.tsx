@@ -554,11 +554,11 @@ function MyLimits({ onSaved }: { onSaved: () => void }) {
   return (
     <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, flexWrap: "wrap" }} data-testid="li-my-limits">
       <span style={muted}>My limits:</span>
-      <input aria-label="My invitations a day" type="number" min={0} max={20} style={{ ...input, width: 56, padding: "2px 6px" }} value={lim.invites_per_day}
-        onChange={(e) => void save({ invites_per_day: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })} />
+      <input aria-label="My invitations a day" type="number" min={0} max={50} style={{ ...input, width: 56, padding: "2px 6px" }} value={lim.invites_per_day}
+        onChange={(e) => void save({ invites_per_day: Math.max(0, Math.min(50, Number(e.target.value) || 0)) }) /* BI_PORTAL_LI_HIGHER_LIMITS_v1 */} />
       <span style={muted}>invitations,</span>
-      <input aria-label="My steps a day" type="number" min={1} max={40} style={{ ...input, width: 56, padding: "2px 6px" }} value={lim.actions_per_day}
-        onChange={(e) => void save({ actions_per_day: Math.max(1, Math.min(40, Number(e.target.value) || 1)) })} />
+      <input aria-label="My steps a day" type="number" min={1} max={100} style={{ ...input, width: 56, padding: "2px 6px" }} value={lim.actions_per_day}
+        onChange={(e) => void save({ actions_per_day: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })} />
       <span style={muted}>steps a day</span>
       {note && <span role="status" style={muted}>{note}</span>}
       <TodayLine />
@@ -576,7 +576,7 @@ export function LinkedInSequences() {
   useEffect(() => { load(); }, [load]);
   const setStatus = async (s: Sequence, status: string) => { try { await api.patch(`${BASE}/sequences/${s.id}`, { status }); load(); } catch (e) { setMsg(errMsg(e, "Could not change that.")); } };
   const setCap = async (s: Sequence, v: string) => {
-    const val = v.trim() === "" ? null : Math.max(0, Math.min(20, Number(v) || 0));
+    const val = v.trim() === "" ? null : Math.max(0, Math.min(50, Number(v) || 0));
     if ((s.invites_per_day ?? null) === val) return;
     try { await api.patch(`${BASE}/sequences/${s.id}`, { invites_per_day: val }); setMsg(`${s.name}: ${val === null ? "no limit of its own" : `${val} invitations a day each`}.`); load(); } catch (e) { setMsg(errMsg(e, "Could not change that.")); }
   };
@@ -640,7 +640,7 @@ export function LinkedInSequences() {
                     <button type="button" style={btn} onClick={() => void addPeople(s, "lenders")} title="Adds up to 500 lenders and banks from the CRM who have no email address. People with an email get the email flow instead.">Add lenders and banks (no email)</button>{" "}
 
                     <label style={{ ...muted, display: "inline-flex", gap: 4, alignItems: "center" }}>Invitations a day
-                      <input aria-label={`Invitations a day for ${s.name}`} type="number" min={0} max={20} placeholder="any" defaultValue={s.invites_per_day ?? ""} style={{ ...input, width: 56, padding: "2px 6px" }}
+                      <input aria-label={`Invitations a day for ${s.name}`} type="number" min={0} max={50} placeholder="any" defaultValue={s.invites_per_day ?? ""} style={{ ...input, width: 56, padding: "2px 6px" }}
                         onBlur={(e) => void setCap(s, e.target.value)} />
                     </label>
                   </>)}
