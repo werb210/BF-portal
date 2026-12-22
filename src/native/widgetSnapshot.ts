@@ -191,7 +191,21 @@ export async function publishKeystoneSnapshot(): Promise<void> {
 }
 
 /** Publish every summary the signed-in user can access. */
-export async function publishWidgetSnapshot(): Promise<boolean> {
+// BF_PORTAL_WIDGET_SINGLE_FLIGHT_v1 (2026-12-22) - the app foregrounding, a page change, a silo change and the poll could each
+// start a publish at the same moment (BI-Server's log showed 9 identical BI application loads within seconds). One runs at a
+// time; calls during it share it, and calls within 30 seconds of the last one are skipped unless forced (a silo change).
+const MIN_GAP_MS = 30_000;
+let inFlight: Promise<boolean> | null = null;
+let lastDoneAt = 0;
+export function _resetWidgetPublish() { inFlight = null; lastDoneAt = 0; }
+export async function publishWidgetSnapshot(opts: { force?: boolean } = {}): Promise<boolean> {
+  if (inFlight) return inFlight;
+  if (!opts.force && Date.now() - lastDoneAt < MIN_GAP_MS) return false;
+  inFlight = publishWidgetSnapshotNow().finally(() => { lastDoneAt = Date.now(); inFlight = null; });
+  return inFlight;
+}
+
+async function publishWidgetSnapshotNow(): Promise<boolean> {
   if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "ios") return false;
 
   const results = await Promise.allSettled([ // BF_PORTAL_v854_KS_WIDGETS - plus Keystone

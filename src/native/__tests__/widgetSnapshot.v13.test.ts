@@ -20,7 +20,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 vi.mock("@/api", () => ({ api: (...args: unknown[]) => h.api(...args) }));
 
-import { publishWidgetSnapshot } from "../widgetSnapshot";
+import { publishWidgetSnapshot, _resetWidgetPublish } from "../widgetSnapshot";
 
 const summaries = {
   BF: { silo: "BF", pipelineCount: 4, tasksDueToday: 2, unreadMessages: 3, commissionEarned: 44000, currency: "CAD", asOf: "2026-08-28T19:30:00.000Z" },
@@ -29,6 +29,7 @@ const summaries = {
 };
 
 beforeEach(() => {
+  _resetWidgetPublish(); // BF_PORTAL_WIDGET_SINGLE_FLIGHT_v1
   vi.clearAllMocks();
   h.native = true;
   h.platform = "ios";
@@ -96,5 +97,16 @@ describe("widget snapshots", () => {
     expect(await publishWidgetSnapshot()).toBe(false);
     expect(h.api).not.toHaveBeenCalled();
     expect(h.setItem).not.toHaveBeenCalled();
+  });
+
+  it("calls at the same moment share one publish, and a call right after is skipped unless forced (BF_PORTAL_WIDGET_SINGLE_FLIGHT_v1)", async () => {
+    const before = h.api.mock.calls.length;
+    const [a, b, c] = await Promise.all([publishWidgetSnapshot(), publishWidgetSnapshot(), publishWidgetSnapshot()]);
+    const one = h.api.mock.calls.length - before;
+    expect(a).toBe(b); expect(b).toBe(c);
+    expect(await publishWidgetSnapshot()).toBe(false);
+    expect(h.api.mock.calls.length - before).toBe(one);
+    await publishWidgetSnapshot({ force: true });
+    expect(h.api.mock.calls.length - before).toBe(one * 2);
   });
 });
