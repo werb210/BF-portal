@@ -30,6 +30,9 @@ enum WidgetStore {
 
 enum WidgetMetric: String, CaseIterable {
     case pipeline, tasksDueToday, unreadMessages, commissionEarned
+    case pgiRegistered, followUps, engagedToday, linkedinLeft // BF_PORTAL_WIDGET_BI_MARKETING_v1
+
+    var isMarketing: Bool { [.pgiRegistered, .followUps, .engagedToday, .linkedinLeft].contains(self) }
 
     var title: String {
         switch self {
@@ -37,6 +40,10 @@ enum WidgetMetric: String, CaseIterable {
         case .tasksDueToday: return "Tasks Due"
         case .unreadMessages: return "Unread"
         case .commissionEarned: return "Commission"
+        case .pgiRegistered: return "Registered with PGI"
+        case .followUps: return "Follow-ups"
+        case .engagedToday: return "Engaged today"
+        case .linkedinLeft: return "LinkedIn left"
         }
     }
 
@@ -46,6 +53,10 @@ enum WidgetMetric: String, CaseIterable {
         case .tasksDueToday: return summary.tasksDueToday
         case .unreadMessages: return summary.unreadMessages
         case .commissionEarned: return summary.silo == "KS" ? summary.payingLicensees : summary.commissionEarned // BF_PORTAL_v854_KS_WIDGETS
+        case .pgiRegistered: return MarketingStore.load()?.registered ?? 0
+        case .followUps: return MarketingStore.load()?.followUps ?? 0
+        case .engagedToday: return MarketingStore.load()?.engagedToday ?? 0
+        case .linkedinLeft: return MarketingStore.load()?.linkedinStepsLeft ?? 0
         }
     }
 
@@ -62,7 +73,8 @@ enum WidgetMetric: String, CaseIterable {
     }
 
     var symbol: String {
-        switch self { case .pipeline: return "briefcase.fill"; case .tasksDueToday: return "checkmark.circle.fill"; case .unreadMessages: return "envelope.badge.fill"; case .commissionEarned: return "dollarsign.circle.fill" }
+        switch self { case .pipeline: return "briefcase.fill"; case .tasksDueToday: return "checkmark.circle.fill"; case .unreadMessages: return "envelope.badge.fill"; case .commissionEarned: return "dollarsign.circle.fill"
+        case .pgiRegistered: return "building.columns.fill"; case .followUps: return "arrowshape.turn.up.left.fill"; case .engagedToday: return "bolt.fill"; case .linkedinLeft: return "person.badge.plus" }
     }
 
     // BF_PORTAL_v854_KS_WIDGETS - Keystone earns no commission: that tile is the number of paying licensees.
@@ -70,8 +82,15 @@ enum WidgetMetric: String, CaseIterable {
     func tileSymbol(for silo: WidgetSilo) -> String { silo == .ks && self == .commissionEarned ? "person.2.fill" : self.symbol }
 
     func destination(silo: WidgetSilo) -> URL {
+        switch self { // BF_PORTAL_WIDGET_BI_MARKETING_v1 - marketing tiles open the Marketing tab they come from
+        case .pgiRegistered: return URL(string: "bfportal://marketing?silo=BI&tab=register")!
+        case .followUps, .engagedToday: return URL(string: "bfportal://marketing?silo=BI&tab=outreach")!
+        case .linkedinLeft: return URL(string: "bfportal://marketing?silo=BI&tab=linkedin")!
+        default: break
+        }
         let base: String
-        switch self { case .pipeline: base = "pipeline"; case .tasksDueToday: base = "tasks"; case .unreadMessages: base = "messages"; case .commissionEarned: base = "commission" }
+        switch self { case .pipeline: base = "pipeline"; case .tasksDueToday: base = "tasks"; case .unreadMessages: base = "messages"; case .commissionEarned: base = "commission"
+        default: base = "marketing" }
         let extra = self == .tasksDueToday ? "&view=due_today" : (self == .unreadMessages ? "&filter=unread" : "")
         return URL(string: "bfportal://\(base)?silo=\(silo.rawValue)\(extra)")!
     }

@@ -20,6 +20,7 @@ struct SummaryProvider: AppIntentTimelineProvider {
         // (when open) or an iOS background task (which iOS rarely runs on an iPad) wrote them, so the widgets sat on
         // old numbers. The app's own snapshot is still the base; this call refreshes every figure the server works out.
         await WidgetLiveRefresh.refresh(silo: configuration.silo.silo)
+        if configuration.metrics.contains(where: { $0.isMarketing }) { await MarketingStore.refresh() } // BF_PORTAL_WIDGET_BI_MARKETING_v1
         let current = entry(for: configuration)
         let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
         return Timeline(entries: [current], policy: .after(next))
