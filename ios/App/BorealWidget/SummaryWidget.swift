@@ -99,7 +99,11 @@ struct SmallSummary: View {
     let entry: SummaryEntry
     private var metric: WidgetMetric { entry.configuration.metrics[0] }
     private var status: String {
-        switch metric { case .pipeline: return entry.silo == .ks ? "\(attentionTotal(entry)) need attention" : "\(entry.summary.documentsRequired + entry.summary.additionalStepsRequired + entry.summary.offersOutstanding) need attention"; case .tasksDueToday: return "\(entry.summary.tasksOverdue) overdue"; case .unreadMessages: return entry.summary.unreadMessages > 0 ? "New inbound" : "Inbox clear"; case .commissionEarned: return entry.silo == .ks ? "Paying now" : "This month" }
+        switch metric { case .pipeline: return entry.silo == .ks ? "\(attentionTotal(entry)) need attention" : "\(entry.summary.documentsRequired + entry.summary.additionalStepsRequired + entry.summary.offersOutstanding) need attention"; case .tasksDueToday: return "\(entry.summary.tasksOverdue) overdue"; case .unreadMessages: return entry.summary.unreadMessages > 0 ? "New inbound" : "Inbox clear"; case .commissionEarned: return entry.silo == .ks ? "Paying now" : (entry.silo == .bi ? "Earned to date" : "This month")
+        case .pgiRegistered: return "+\(MarketingStore.load()?.registeredThisWeek ?? 0) this week"
+        case .followUps: let o = MarketingStore.load()?.followUpsOverdue ?? 0; return o > 0 ? "\(o) overdue" : "none overdue"
+        case .engagedToday: return "clicks, replies, accepts"
+        case .linkedinLeft: return "\(MarketingStore.load()?.linkedinInvitesLeft ?? 0) invitations" }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {

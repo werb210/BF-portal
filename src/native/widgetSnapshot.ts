@@ -6,6 +6,7 @@ import { pipelineApi } from "@/pipeline/pipeline.api";
 import { normalizeStageId } from "@/pipeline/pipeline.types";
 import { isDraftLikeApplication, type DraftLikeCard } from "@/pages/pipeline/draftLike";
 import { BI_VISIBLE_PIPELINE_STAGES, resolveStageId } from "@/silos/bi/pipeline/biStages";
+import { toCad } from "@/utils/currencySplit"; // BF_PORTAL_WIDGET_BI_MARKETING_v1
 
 export const WIDGET_KIND = "BorealPortalSummary";
 export const WIDGET_SILOS = ["BF", "BI", "SLF"] as const;
@@ -100,6 +101,25 @@ export async function livePipelineCount(silo: WidgetSilo): Promise<number | null
     // The SLF page's "Deals": every deal synced from SLF.
     const list = listFrom(await api<unknown>("/api/slf/deals?limit=500"));
     return list ? list.length : null;
+  } catch {
+    return null;
+  }
+}
+
+// BF_PORTAL_WIDGET_BI_MARKETING_v1 (2026-12-22) - Boreal Risk Management's commission lives on BI-Server, so /api/widget/summary
+// always read $0 for it. The widget now shows the same total as the BI Commissions page (every status, CAD with USD converted
+// at the day's rate). null = cannot be read, and the summary figure stays.
+export async function liveBiCommission(): Promise<number | null> {
+  try {
+    const sum = await api<{ totals?: Record<string, { commission?: number }> }>("/api/v1/bi/commissions/summary");
+    const by = { CAD: Number(sum?.totals?.CAD?.commission ?? 0), USD: Number(sum?.totals?.USD?.commission ?? 0) };
+    let rate: number | null = null;
+    if (by.USD) {
+      const m = await api<{ fx?: { usdToCad?: number } | null }>("/api/dashboard/metrics", { headers: { "X-Silo": "BF" } }).catch(() => null);
+      rate = m?.fx?.usdToCad ?? null;
+    }
+    const total = toCad(by, rate);
+    return total === null ? null : Math.round(total);
   } catch {
     return null;
   }
@@ -234,8 +254,8 @@ async function publishWidgetSnapshotNow(): Promise<boolean> {
         pipelineCount: (await livePipelineCount(silo)) ?? safeNumber(summary.pipelineCount),
         tasksDueToday: safeNumber(summary.tasksDueToday),
         unreadMessages: safeNumber(summary.unreadMessages),
-        commissionEarned: safeNumber(summary.commissionEarned),
-        currency: typeof summary.currency === "string" ? summary.currency : "CAD",
+        commissionEarned: (silo === "BI" ? await liveBiCommission() : null) ?? safeNumber(summary.commissionEarned), // BF_PORTAL_WIDGET_BI_MARKETING_v1
+        currency: silo === "BI" ? "CAD" : typeof summary.currency === "string" ? summary.currency : "CAD",
         // BF_PORTAL_WIDGET_SELF_REFRESH_v2 - overdue and the next task by the server's rule (mine or unclaimed), the same
         // figures the widget refreshes on its own, so "Tasks due" and "Overdue" agree.
         tasksOverdue: typeof summary.tasksOverdue === "number" ? summary.tasksOverdue : overdue.length,
