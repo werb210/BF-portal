@@ -294,7 +294,7 @@ export function CrmDuplicatesPage({ backend }: { backend: CrmBackend }) {
       </div>
       <div style={{ fontSize: 12, color: "var(--ui-text-muted)", marginBottom: 12 }}>
         {entity === "contact"
-          ? "Same email, same phone (last 10 digits), exactly the same name, or a similar name at the same company. \"Unknown (application started)\" copies are matched by phone and email, and the real record is suggested to keep."
+          ? "Same email, same phone (last 10 digits), exactly the same name at the same company (or with no company), or a similar name at the same company. \"Unknown (application started)\" copies are matched by phone and email, and the real record is suggested to keep."
           : "Same or similar name (\"Big Broker\" and \"Big Brokerage\"), same website, phone or email."}
       </div>
       {entity === "contact" && (

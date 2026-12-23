@@ -2929,3 +2929,23 @@ input[type="file"]::file-selector-button {
 input[type="file"]::file-selector-button:hover {
   background: var(--ui-surface-hover, #e2e8f0);
 }
+
+/* BF_PORTAL_WIDE_LAYOUT_v1 (Todd 2026-12-23, iPad app on a desktop monitor) - pages fill the window up to a wide
+   limit instead of stopping at ~1,200 px, and long single columns split in two when there is room. */
+:root { --bf-page-max: 2200px; }
+.bf-wide-sections { display: block; }
+@media (min-width: 1400px) {
+  .bf-wide-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
+}
+/* BF_PORTAL_EMAIL_SIDE_PREVIEW_v1 */
+.bf-email-split { display: block; }
+@media (min-width: 1500px) {
+  .bf-email-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 40%); column-gap: 24px; align-items: start; }
+  .bf-email-split > .bf-email-preview { position: sticky; top: 0; margin-top: 0; }
+}
+/* BF_PORTAL_WIDE_LAYOUT_v1 - on a wide screen keep a gutter on the right for the phone button so it never covers
+   cards or table rows, and give the page a little more room from the sidebar. */
+@media (min-width: 1400px) {
+  .app-shell { grid-template-columns: 220px 1fr; }
+  .app-shell__main { padding-right: 84px; }
+}

@@ -41,6 +41,22 @@ type ClickerRow = {
 
 const DAY_CHOICES = [7, 30, 90, 365] as const;
 
+// BF_PORTAL_LINK_CLICKS_GROUPED_v1 (Dec 23) - the same page showed as ten rows ("boreal.financial/construction" x10)
+// because each person's link carries its own code. One row per page and campaign, totals added up.
+export type LinkGroup = { key: string; urls: string[]; clicks: number; contacts: number; last_clicked: string | null; sample: string };
+export function groupLinks(rows: LinkRow[]): LinkGroup[] {
+  const by = new Map<string, LinkGroup>();
+  for (const r of rows) {
+    const p = linkParts(r.url);
+    const key = `${p.campaign ?? ""}|${p.page === "Tracked link" ? r.url : p.page}`;
+    const g = by.get(key) ?? { key, urls: [], clicks: 0, contacts: 0, last_clicked: null, sample: r.url };
+    g.urls.push(r.url); g.clicks += Number(r.clicks) || 0; g.contacts += Number(r.contacts) || 0;
+    if (r.last_clicked && (!g.last_clicked || r.last_clicked > g.last_clicked)) g.last_clicked = r.last_clicked;
+    by.set(key, g);
+  }
+  return [...by.values()].sort((a, b) => b.clicks - a.clicks);
+}
+
 function when(ts: string | null): string {
   if (!ts) return "-";
   const d = new Date(ts);
@@ -71,17 +87,18 @@ export default function LinkClicksPanel({ apiBase = "/api/marketing" }: { apiBas
     return () => { live = false; };
   }, [apiBase, days]);
 
-  const openLink = (url: string) => {
-    if (openUrl === url) { setOpenUrl(null); return; }
-    setOpenUrl(url);
+  const openLink = (g: LinkGroup) => {
+    if (openUrl === g.key) { setOpenUrl(null); return; }
+    setOpenUrl(g.key);
     setClickers([]);
     setClickersLoading(true);
-    api.get<{ data?: { items?: ClickerRow[] }; items?: ClickerRow[] }>(
+    Promise.all(g.urls.slice(0, 25).map((url) => api.get<{ data?: { items?: ClickerRow[] }; items?: ClickerRow[] }>(
       `${apiBase}/link-clicks/contacts?days=${days}&url=${encodeURIComponent(url)}`)
-      .then((r) => setClickers(r?.data?.items ?? r?.items ?? []))
-      .catch(() => setClickers([]))
+      .then((r) => r?.data?.items ?? r?.items ?? []).catch(() => [] as ClickerRow[])))
+      .then((lists) => setClickers(lists.flat().sort((a, b) => (b.clicks || 0) - (a.clicks || 0))))
       .finally(() => setClickersLoading(false));
   };
+  const groups = groupLinks(rows);
 
   return (
     <section className="rounded border p-4" style={{ borderColor: "var(--ui-border)", background: "var(--ui-surface)" }}>
@@ -118,22 +135,22 @@ export default function LinkClicksPanel({ apiBase = "/api/marketing" }: { apiBas
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.url}>
+            {groups.map((r) => (
+              <tr key={r.key}>
                 <td colSpan={4} style={{ padding: 0 }}>
                   <div className="border-t" style={{ borderColor: "var(--ui-border)" }}>
                     <button
                       type="button"
-                      onClick={() => openLink(r.url)}
+                      onClick={() => openLink(r)}
                       className="w-full text-left"
                       style={{ display: "grid", gridTemplateColumns: "1fr 90px 90px 120px", gap: 0, padding: "6px", background: "transparent", color: "inherit" }}
                     >
-                      <span style={{ overflowWrap: "anywhere" }} title={r.url}>{(() => { const p = linkParts(r.url); return p.campaign ? <><strong>{p.campaign}</strong><br /><span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>{p.page}</span></> : p.page; })()}</span>
+                      <span style={{ overflowWrap: "anywhere" }} title={r.sample}>{(() => { const p = linkParts(r.sample); return p.campaign ? <><strong>{p.campaign}</strong><br /><span style={{ fontSize: 12, color: "var(--ui-text-muted)" }}>{p.page}</span></> : p.page; })()}</span>
                       <span>{r.clicks}</span>
                       <span>{r.contacts}</span>
                       <span>{when(r.last_clicked)}</span>
                     </button>
-                    {openUrl === r.url && (
+                    {openUrl === r.key && (
                       <div style={{ padding: "0 6px 10px 18px" }}>
                         {clickersLoading ? (
                           <p style={{ color: "var(--ui-text-muted)", margin: 0 }}>Loading...</p>

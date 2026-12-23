@@ -232,7 +232,7 @@ export default function OfferTab({ applicationId }: { applicationId: string }) {
   const sheetKind = (o: FileOffer) => (o.term_sheet_mode === "ours" ? "Our term sheet, no lender named" : o.term_sheet_mode === "template" ? "On our template" : "The lender's term sheet");
 
   return (
-    <div data-testid="offer-tab" style={{ maxWidth: 1200 }}>
+    <div data-testid="offer-tab" style={{ maxWidth: "var(--bf-page-max)" }}>
       {error ? <p role="alert" style={{ fontSize: 13, color: "#b91c1c" }}>{error}</p> : null}
 
       <Step n={1} title="Term sheet" testId="offer-step-1" state={has && !adding ? "done" : "open"}

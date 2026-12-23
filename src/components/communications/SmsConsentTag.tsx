@@ -13,8 +13,10 @@ export default function SmsConsentTag({ phone }: { phone: string | null | undefi
     setNoConsentFor(null);
     if (silo !== "BF" || digits.length < 10) return;
     let live = true;
-    Promise.resolve(api<{ smsUpdatesConsent?: boolean }>("/api/communications/sms/consent", { params: { phone: digits } }))
-      .then((r) => { if (live) setNoConsentFor(r?.smsUpdatesConsent === false ? digits : null); })
+    // BF_PORTAL_SMS_CONSENT_TAG_CLIENTS_ONLY_v1 (Dec 23) - only a client who answered the question and said no; a rep or
+    // referrer who never used the client app (Anthony Allen) was tagged "No text consent" mid-conversation.
+    Promise.resolve(api<{ smsUpdatesConsent?: boolean; recorded?: boolean }>("/api/communications/sms/consent", { params: { phone: digits } }))
+      .then((r) => { if (live) setNoConsentFor(r?.recorded === true && r?.smsUpdatesConsent === false ? digits : null); })
       .catch(() => { if (live) setNoConsentFor(null); });
     return () => { live = false; };
   }, [digits, silo]);

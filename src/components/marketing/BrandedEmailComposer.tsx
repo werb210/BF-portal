@@ -448,7 +448,8 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
   };
 
   return (
-    <section className="drawer-section">
+    <section className="drawer-section bf-email-split">{/* BF_PORTAL_EMAIL_SIDE_PREVIEW_v1 (Dec 23) - editor and preview side by side on a wide screen */}
+      <div className="bf-email-editor min-w-0">
       <div className="drawer-section__title mb-2">Email campaign</div>
       {loadedDraft && (
         <div data-testid="email-loaded-draft" role="status" style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 12px", marginBottom: 10, border: "1px solid #f59e0b", background: "#fffbeb", borderRadius: 8, fontSize: 13 }}>
@@ -616,7 +617,8 @@ export default function BrandedEmailComposer({ apiBase = "/api/marketing" }: { a
         )}
       </div>
 
-      <div ref={previewPaneRef} className="mt-4 min-w-0">
+      </div>
+      <div ref={previewPaneRef} className="mt-4 min-w-0 bf-email-preview">
         <div className="text-sm mb-1" style={{ color: "var(--ui-text-muted)" }}>Preview</div>
         <div style={{ width: EMAIL_PREVIEW_WIDTH * previewScale, height: EMAIL_PREVIEW_HEIGHT * previewScale, overflow: "hidden" }}>
           <iframe title="Email preview" sandbox="" srcDoc={preview} style={{ width: EMAIL_PREVIEW_WIDTH, height: EMAIL_PREVIEW_HEIGHT, border: "1px solid var(--ui-border)", borderRadius: 8, background: "#fff", transform: `scale(${previewScale})`, transformOrigin: "top left" }} />

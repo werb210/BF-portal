@@ -24,12 +24,12 @@ const initialChannel = (): Channel => {
 export default function BIMarketing() {
   const [channel, setChannel] = useState<Channel>(initialChannel);
   return <div className="space-y-6">
-    <div className="max-w-7xl mx-auto px-6">
+    <div className="w-full px-6">
       <div className="flex gap-2" role="tablist" aria-label="Marketing channels">
         {(Object.keys(LABEL) as Channel[]).map((key) => <button key={key} type="button" role="tab" aria-selected={channel === key} onClick={() => setChannel(key)} className={"px-4 py-2 rounded-md text-sm font-medium " + (channel === key ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}>{LABEL[key]}</button>)}
       </div>
     </div>
-    <div className="max-w-7xl mx-auto px-6">
+    <div className="w-full px-6">
       {channel === "outreach" ? <OutreachPanel backend={PGI_OUTREACH} /> : channel === "flows" ? <FlowsTab /> : channel === "email" ? <BrandedEmailComposer apiBase="/api/v1/bi/marketing" /> : channel === "links" ? <LinkClicksPanel apiBase="/api/v1/bi/marketing" /> : channel === "register" ? <RegisterTab /> : channel === "events" ? <EventsTab /> : channel === "kb" ? <KnowledgeBaseTab /> : channel === "linkedin" ? <LinkedInSequences /> : <SharedContactsPanel />}
     </div>
   </div>;

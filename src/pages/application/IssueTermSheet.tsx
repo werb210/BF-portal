@@ -16,6 +16,16 @@ import { fetchLenderEnvelope, uploadLenderTermSheet } from "@/api/lenders";
 import { readOfferFile, termSheetFields, type ReadCondition } from "@/offers/offerReaderApi";
 
 type Sheet = "lender" | "template";
+
+/** "ELFC" + "Equipment Leasing Finance Company (ELFC) - EQUIPMENT" -> "ELFC - Equipment"; "Accord Financial Corp. - Use" -> "Accord Financial Corp.". */
+export function lenderOptionLabel(lenderName: string | null | undefined, productName: string | null | undefined): string {
+  const name = String(lenderName ?? "Lender").replace(/\s+-\s+Use$/i, "").trim();
+  let prod = String(productName ?? "").trim();
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  prod = prod.replace(new RegExp(`^(${esc}\\s*-\\s*)+`, "i"), "").replace(/^Use\s*-\s*/i, "").trim();
+  if (/^[A-Z_]+$/.test(prod)) prod = prod.charAt(0) + prod.slice(1).toLowerCase().replace(/_/g, " ");
+  return prod && prod.toLowerCase() !== name.toLowerCase() ? `${name} - ${prod}` : name;
+}
 type Cond = ReadCondition & { pick: boolean };
 type Match = { id: string; lenderName?: string | null; productName?: string | null };
 
@@ -45,6 +55,7 @@ export default function IssueTermSheet({ applicationId, onSaved, onCancel }: { a
   const [matches, setMatches] = useState<Match[]>([]);
   const [hasTemplate, setHasTemplate] = useState<boolean | null>(null);
   const [lender, setLender] = useState<string>("");
+  const [lenderQuery, setLenderQuery] = useState<string>(""); // BF_PORTAL_OFFER_LENDER_SEARCH_v1
   const [sheet, setSheet] = useState<Sheet>("lender");
   const [file, setFile] = useState<File | null>(null);
   const [reading, setReading] = useState(false);
@@ -132,10 +143,16 @@ export default function IssueTermSheet({ applicationId, onSaved, onCancel }: { a
 
   return (
     <div data-testid="issue-term-sheet">
+      {/* BF_PORTAL_OFFER_LENDER_SEARCH_v1 (Dec 23) - 45 lenders in one long list, each name written twice
+          ("ELFC - ELFC - EQUIPMENT"): a search box, and the product without the lender's name repeated. */}
+      {matches.length > 8 && (
+        <input type="search" value={lenderQuery} onChange={(e) => setLenderQuery(e.target.value)} placeholder="Search lenders…" aria-label="Search lenders" data-testid="issue-lender-search" style={{ ...inp, maxWidth: 420, marginBottom: 6 }} />
+      )}
       <label style={{ ...lab, maxWidth: 420 }}>Who is the lender?
         <select aria-label="Lender" value={lender} onChange={(e) => { setLender(e.target.value); setMsg(null); }} style={inp} data-testid="issue-lender">
           <option value="">Choose…</option>
-          {matches.map((m) => <option key={m.id} value={m.id}>{m.lenderName ?? "Lender"}{m.productName ? ` - ${m.productName}` : ""}</option>)}
+          {matches.filter((m) => m.id === lender || !lenderQuery.trim() || `${m.lenderName ?? ""} ${m.productName ?? ""}`.toLowerCase().includes(lenderQuery.trim().toLowerCase()))
+            .map((m) => <option key={m.id} value={m.id}>{lenderOptionLabel(m.lenderName, m.productName)}</option>)}
           <option value={OURS}>No outside lender: we are funding this ourselves</option>
         </select>
       </label>

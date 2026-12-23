@@ -173,7 +173,7 @@ export function PgiResults({ call, meta }: { call: PipeCall; meta: PipeMeta | nu
             <ul style={{ margin: "6px 0 0 18px", padding: 0, fontSize: 13 }}>
               <li>{f.leaks.unanswered} replies nobody has answered ({f.leaks.unanswered_day} waiting more than a day)</li>
               <li>{f.leaks.follow_up} people we answered {meta?.followUpDays ?? 3}+ days ago who have not written back</li>
-              <li>{f.leaks.avg_reply_hours != null ? `We answer replies in ${f.leaks.avg_reply_hours} hours on average` : "No answer times yet"}</li>
+              <li>{/* BF_PORTAL_REPLY_TIME_WORDS_v1 */}{f.leaks.avg_reply_hours != null ? `We usually answer replies in ${Number(f.leaks.avg_reply_hours) >= 48 ? `${Math.round(Number(f.leaks.avg_reply_hours) / 24)} days` : `${f.leaks.avg_reply_hours} hours`}` : "No answer times yet"}</li>
             </ul>
           </div>
           <div style={{ overflowX: "auto" }}>

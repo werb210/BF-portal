@@ -334,7 +334,7 @@ export default function BankingAnalysisTab({ applicationId }: Props) {
         <div style={styles.header}>
           <h2 style={styles.title}>Banking Analysis</h2>
           <span style={styles.subtitle}>
-            {period ? "Based on bank statements: " + period : months.length + "-month analysis"}
+            {period ? "Based on bank statements: " + period : months.length ? months.length + "-month analysis" : "No statements analyzed yet" /* BF_PORTAL_NO_ZERO_MONTH_v1 */}
             {docCount !== null
               ? " · " + docCount + " document" + (docCount === 1 ? "" : "s") + " analyzed"
               : ""}
@@ -481,7 +481,7 @@ export default function BankingAnalysisTab({ applicationId }: Props) {
         </div>
 
         <div style={styles.panel}>
-          <div style={styles.panelTitle}>{months.length}-Month Trend</div>
+          <div style={styles.panelTitle}>{months.length ? `${months.length}-Month Trend` : "Monthly Trend"}</div>
           {months.length === 0 ? (
             <div style={{ color: C.muted, fontSize: 13 }}>{running ? "The analysis is running; the trend appears when it finishes." : "No monthly data yet."}</div>
           ) : <BankingTrendChart months={months} />}

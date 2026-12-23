@@ -150,6 +150,8 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
       setShare(null); await load();
     } catch (e) { setNote({ ok: false, text: errText(e, "The share did not go out.") }); setShare((s) => (s ? { ...s, busy: false } : s)); }
   };
+  // BF_PORTAL_SOCIAL_RETRY_v1 (Dec 23) - a post that did not go out can be sent again.
+  const retry = async (p: Post) => { try { await api.post(`/api/social/posts/${p.id}/retry`, {}); await load(); setNote({ ok: true, text: "Sent again." }); } catch (e) { setNote({ ok: false, text: errText(e, "Could not send it again.") }); } };
   const cancel = async (p: Post) => { try { await api.delete(`/api/social/posts/${p.id}`); await load(); } catch (e) { setNote({ ok: false, text: errText(e, "Could not cancel.") }); } };
 
   return (
@@ -262,6 +264,7 @@ export default function SocialPanel({ mode = "post" }: { mode?: "accounts" | "po
               <strong>{STATUS[p.status] ?? p.status}</strong>
               <span style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>{new Date(p.scheduled_at ?? p.published_at ?? p.created_at).toLocaleString()}</span>
               {p.status === "scheduled" ? <button type="button" className="ui-button ui-button--secondary" onClick={() => void cancel(p)}>Cancel</button> : null}
+              {p.status === "failed" ? <button type="button" className="ui-button ui-button--secondary" data-testid="social-retry" onClick={() => void retry(p)}>Try again</button> : null}
               {canShare(p) && notYetShared(p).length ? <button type="button" className="ui-button ui-button--secondary" onClick={() => setShare({ postId: p.id, picked: new Set(), text: "", busy: false })}>Share to profiles</button> : null}
             </div>
             <div style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{p.body}</div>

@@ -607,6 +607,8 @@ export default function ApplicationTab({ application }: Props) {
         )}
       </div>
 
+      {/* BF_PORTAL_WIDE_SECTIONS_v1 (Dec 23) - two columns of sections on a wide screen instead of one long column. */}
+      <div className="bf-wide-sections">
       <SectionGroup title="Funding">
         <Field label="Requested Amount" value={fmtMoney(overview.requestedAmount ?? fundingRequest.amount ?? fp.fundingAmount)} highlight />
         <Field label="Use of Funds" value={prettyEnum(fp.purposeOfFunds ?? fp.purpose ?? fundingRequest.purpose ?? raw.purposeOfFunds)} />
@@ -711,6 +713,7 @@ export default function ApplicationTab({ application }: Props) {
           <Field label="Credit Score" value={fmt(partner.creditScore)} />
         </SectionGroup>
       )}
+      </div>{/* BF_PORTAL_WIDE_SECTIONS_v1 */}
 
       {/* BF_PORTAL_BLOCK_54_BI_DETAIL_OWNERSHIP_DEMO_v1 — Ownership section removed per spec; data lives in Applicant/Partner. */}
 
@@ -860,7 +863,7 @@ function LegBanner({ kind, parentId }: { kind: "equipment" | "closing_costs"; pa
 }
 
 const styles: Record<string, CSSProperties> = {
-  page: { color: "var(--ui-text)", maxWidth: 1200 },
+  page: { color: "var(--ui-text)", maxWidth: "var(--bf-page-max)" },
   loading: { padding: 40, textAlign: "center", color: "var(--ui-text-muted)" },
   headerRow: {
     display: "flex",

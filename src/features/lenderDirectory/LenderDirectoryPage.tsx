@@ -46,7 +46,7 @@ export default function LenderDirectoryPage() {
   const pending = facets.data?.pending_changes ?? 0;
 
   return (
-    <div style={{ padding: 16, maxWidth: 1200, color: "var(--ui-text)" }}>
+    <div style={{ padding: 16, maxWidth: "var(--bf-page-max)", color: "var(--ui-text)" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Lender directory</h1>
         <span style={{ color: "var(--ui-text-muted)", fontSize: 13 }}>
@@ -97,11 +97,11 @@ export default function LenderDirectoryPage() {
                 <option value="">Any</option><option value="yes">Eligible ({facets.data?.occ?.yes ?? 0})</option>
                 <option value="yes,maybe">Eligible or maybe</option><option value="state_licence">State licence only</option>
               </select></div>
-            <div><label style={label} htmlFor="dir-amount">Amount</label><input id="dir-amount" inputMode="numeric" style={input} placeholder="250000" value={draft.amount ?? ""} onChange={set("amount")} /></div>
-            <div><label style={label} htmlFor="dir-credit">Credit score</label><input id="dir-credit" inputMode="numeric" style={input} placeholder="680" value={draft.credit ?? ""} onChange={set("credit")} /></div>
-            <div><label style={label} htmlFor="dir-tib">Months in business</label><input id="dir-tib" inputMode="numeric" style={input} placeholder="24" value={draft.tib ?? ""} onChange={set("tib")} /></div>
-            <div><label style={label} htmlFor="dir-revenue">Annual revenue</label><input id="dir-revenue" inputMode="numeric" style={input} placeholder="1000000" value={draft.revenue ?? ""} onChange={set("revenue")} /></div>
-            <div><label style={label} htmlFor="dir-industry">Industry</label><input id="dir-industry" style={input} placeholder="trucking" value={draft.industry ?? ""} onChange={set("industry")} /></div>
+            <div><label style={label} htmlFor="dir-amount">Amount</label><input id="dir-amount" inputMode="numeric" style={input} placeholder="e.g. 250,000" value={draft.amount ?? ""} onChange={set("amount")} /></div>
+            <div><label style={label} htmlFor="dir-credit">Credit score</label><input id="dir-credit" inputMode="numeric" style={input} placeholder="e.g. 680" value={draft.credit ?? ""} onChange={set("credit")} /></div>
+            <div><label style={label} htmlFor="dir-tib">Months in business</label><input id="dir-tib" inputMode="numeric" style={input} placeholder="e.g. 24" value={draft.tib ?? ""} onChange={set("tib")} /></div>
+            <div><label style={label} htmlFor="dir-revenue">Annual revenue</label><input id="dir-revenue" inputMode="numeric" style={input} placeholder="e.g. 1,000,000" value={draft.revenue ?? ""} onChange={set("revenue")} /></div>
+            <div><label style={label} htmlFor="dir-industry">Industry</label><input id="dir-industry" style={input} placeholder="e.g. trucking" value={draft.industry ?? ""} onChange={set("industry")} /></div>
             <div style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 6 }}>
               <label style={{ fontSize: 13 }}><input type="checkbox" checked={draft.in_bf === "1"} onChange={(e) => setDraft((d) => ({ ...d, in_bf: e.target.checked ? "1" : "" }))} /> Only lenders in my list</label>
               {(draft.broker ?? "") === "" ? <label style={{ fontSize: 13 }}><input type="checkbox" checked={includeNo} onChange={(e) => setIncludeNo(e.target.checked)} /> Include lenders that refuse brokers</label> : null}

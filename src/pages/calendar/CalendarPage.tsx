@@ -238,7 +238,7 @@ function CalendarContent() {
   return (
     // BF_PORTAL_CALENDAR_FIT_v1 - the tasks panel was 35% of a narrow page, so task titles wrapped one or two words per
     // line. It now keeps at least 360px; the calendar takes the rest (and never pushes past the screen).
-    <div className="page" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(360px, 34%)", gap: 16, minHeight: "calc(100vh - 160px)" }}>
+    <div className="page" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(340px, 28%)", gap: 16, minHeight: "calc(100vh - 160px)" }}>
       <section style={{ background: "var(--ui-surface-strong)", border: "1px solid var(--ui-border)", borderRadius: 12, padding: 12 }}>
         {/* BF_PORTAL_BLOCK_v610_CALENDAR_FIXES_v1 — the default rbc-toolbar label
             was being suppressed by a global stylesheet. Render the month/year
@@ -579,7 +579,7 @@ function YearView({
         <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: "var(--ui-text)" }}>{year}</h2>
         <button onClick={onNextYear} style={{ padding: "6px 12px", border: "1px solid var(--ui-border)", borderRadius: 6, background: "var(--ui-surface-strong)", cursor: "pointer" }}>{year + 1} →</button>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 16 }}>
         {months.map((m) => {
           const name = new Date(year, m, 1).toLocaleDateString(undefined, { month: "long" });
           return (

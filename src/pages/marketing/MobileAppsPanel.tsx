@@ -60,22 +60,27 @@ export function DailyBars({ daily, days }: { daily: MobileAppsReport["daily"]; d
   return (
     <figure style={{ margin: 0 }}>
       <figcaption style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Daily active users{days > 90 ? " (last 90 days)" : ""}</figcaption>
-      <svg viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label="Daily active users" style={{ width: "100%", height: "auto", display: "block" }} data-testid="apps-daily-chart">
-        <line x1={0} x2={W} y1={H} y2={H} stroke="var(--ui-border)" strokeWidth={1} />
-        {series.map((s, i) => {
-          const h = s.users === 0 ? 0 : Math.max(3, (s.users / max) * (H - 8));
-          const x = i * (bw + gap);
-          return (
-            <g key={s.day}>
-              <rect x={x} y={0} width={bw} height={H} fill="transparent"><title>{s.day}: {s.users} active</title></rect>
-              {h > 0 && <rect x={x} y={H - h} width={bw} height={h} rx={Math.min(4, bw / 2)} fill="var(--ui-accent-blue, #2563eb)"><title>{s.day}: {s.users} active</title></rect>}
-            </g>
-          );
-        })}
-        <text x={0} y={H + 14} fontSize={11} fill="var(--ui-text-muted)">{series[0]?.day}</text>
-        <text x={W} y={H + 14} fontSize={11} fill="var(--ui-text-muted)" textAnchor="end">{series[series.length - 1]?.day}</text>
-        <text x={W} y={10} fontSize={11} fill="var(--ui-text-muted)" textAnchor="end">max {max}</text>
-      </svg>
+      {/* BF_PORTAL_APPS_CHART_FIXED_HEIGHT_v1 (Dec 23) - the chart scaled with the width, so on a wide screen the bars were
+          huge and the dates were in giant type. Fixed height; labels and a scale in normal text. */}
+      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: H, fontSize: 11, color: "var(--ui-text-muted)", textAlign: "right" }}><span>{max}</span><span>{Math.round(max / 2)}</span><span>0</span></div>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Daily active users" style={{ width: "100%", height: H, display: "block" }} data-testid="apps-daily-chart">
+          <line x1={0} x2={W} y1={H / 2} y2={H / 2} stroke="var(--ui-border)" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+          <line x1={0} x2={W} y1={H} y2={H} stroke="var(--ui-border)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          {series.map((s, i) => {
+            const h = s.users === 0 ? 0 : Math.max(3, (s.users / max) * (H - 8));
+            const x = i * (bw + gap);
+            return (
+              <g key={s.day}>
+                <rect x={x} y={0} width={bw} height={H} fill="transparent"><title>{s.day}: {s.users} active</title></rect>
+                {h > 0 && <rect x={x} y={H - h} width={bw} height={h} rx={0} fill="var(--ui-accent-blue, #2563eb)"><title>{s.day}: {s.users} active</title></rect>}
+              </g>
+            );
+          })}
+        </svg>
+        <span />
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--ui-text-muted)", marginTop: 4 }}><span>{series[0]?.day}</span><span>{series[series.length - 1]?.day}</span></div>
+      </div>
     </figure>
   );
 }

@@ -66,6 +66,7 @@ import O365ComposeModal from "@/components/communications/O365ComposeModal";
 import { limitedInboxList } from "./inboxList";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import { confirmAction } from "@/lib/confirmAction";
+import { MayaMessage } from "@/components/maya/mayaMarkdown"; // BF_PORTAL_MAYA_MARKDOWN_COMMS_v1
 
 // BF_PORTAL_PHONE_TAB_v1 - Voicemail + Recents merged into one "Phone" tab.
 type Tab = "messages" | "sms" | "inbox" | "issues" | "maya" | "team" | "phone" | "scheduled";
@@ -547,7 +548,7 @@ function SmsTab({ forcedContact, onContactSelected }: { forcedContact?: Contact 
   }, [forcedContactId]);
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "320px minmax(0, 1fr)", flex: 1, minHeight: 0, height: "100%", overflow: "hidden", background: "var(--ui-surface-muted)" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "clamp(320px, 26%, 440px) minmax(0, 1fr)", flex: 1, minHeight: 0, height: "100%", overflow: "hidden", background: "var(--ui-surface-muted)" }}>
       {/* ── Left — conversation list ── */}
       <div
         style={{
@@ -1303,7 +1304,7 @@ function MessagesTab({ onStartConversation }: { onStartConversation: (contact: C
   }
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "320px minmax(0, 1fr)", flex: 1, minHeight: 0 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "clamp(320px, 26%, 440px) minmax(0, 1fr)", flex: 1, minHeight: 0 }}>
       <div style={{ borderRight: "1px solid var(--ui-border)", padding: 12, overflowY: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -2200,7 +2201,7 @@ function InboxTab({ unreadOnly = false, sharedOnly = false }: { unreadOnly?: boo
           </div>
         )}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gridTemplateRows: "minmax(0, 1fr)", gap: 0, flex: 1, width: "100%", minHeight: 0, position: "relative" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "clamp(280px, 30%, 460px) 1fr" /* BF_PORTAL_WIDE_LAYOUT_v1 - wider message list on a wide screen */, gridTemplateRows: "minmax(0, 1fr)", gap: 0, flex: 1, width: "100%", minHeight: 0, position: "relative" }}>
       {/* BF_PORTAL_BLOCK_v213_INBOX_RECONNECT_M365_v2 — reconnect banner */}
       {needsReconnect && (
         <div style={{
@@ -2924,7 +2925,8 @@ function MayaTab() {
                     {isUser ? "Visitor" : m.role === "ai" ? "Maya" : m.role}
                   </div>
                   <div style={{ background: isUser ? "var(--ui-accent-blue)" : "var(--ui-border-soft)", color: isUser ? "#fff" : "var(--ui-text)", padding: "8px 12px", borderRadius: 12, fontSize: 14, whiteSpace: "pre-wrap" }}>
-                    {m.message}
+                    {/* BF_PORTAL_MAYA_MARKDOWN_COMMS_v1 (Dec 23) - Maya's replies showed **bold** and [here](link) as raw text */}
+                    {isUser ? m.message : <MayaMessage message={String(m.message ?? "")} />}
                   </div>
                 </div>
               );
@@ -3576,7 +3578,7 @@ function TeamTab({ onUnreadChange }: { onUnreadChange?: (n: number) => void }) {
               )}
             </div>
             <div style={{ flex: 1, overflowY: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
-              {view.map((m) => {
+              {view.filter((m) => !m.deleted_at || !!m.thread) /* BF_PORTAL_HIDE_DELETED_v1 (Dec 23) - rows of "Message deleted" cluttered the chat; kept only when a thread hangs off it */.map((m) => {
                 const mine = m.sender_id === myId;
                 return (
                   <div key={m.id} style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "70%" }}>
