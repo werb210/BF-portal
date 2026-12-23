@@ -7,6 +7,7 @@ import SiloContext from "@/context/SiloContext";
 import { AdsStoryPanel, DropoffPanel, VisitorsPanel } from "@/components/marketing/GoogleAdsAnalytics";
 import { BIPipelineOverview } from "@/silos/bi/dashboard/BIDashboard"; // BF_PORTAL_SILO_DASHBOARDS_v1 - the board itself is the BI Dashboard
 import BIInsuranceReports from "./BIInsuranceReports"; // BF_PORTAL_REPORTS15_18_v769
+import BIMarketingCard, { isBIMarketingKey } from "./BIMarketingReports"; // BF_PORTAL_BI_MARKETING_REPORTS_v1
 import { ReportDataCard } from "./ReportDataCards";
 import { MobileAppsSummary } from "@/pages/marketing/MobileAppsPanel"; // BF_PORTAL_v819_MOBILE_REPORT
 import { ACTIVE_CONTRACTS_KEY, LEADERBOARD_KEY, MOBILE_APPS_KEY, PIPELINES_KEY, withPortalReports } from "./reportLibrary";
@@ -51,6 +52,7 @@ export function CardBody({ report, days }: { report: string; days?: number }): R
   if (report === "ads_visitors") return <VisitorsPanel />;
   if (report === "bi_dashboard") return <BIPipelineOverview />;
   if (report === "bi_insurance") return <BIInsuranceReports />; // BF_PORTAL_REPORTS15_18_v769
+  if (isBIMarketingKey(report)) return <BIMarketingCard report={report} days={days} />; // BF_PORTAL_BI_MARKETING_REPORTS_v1
   if (report === ACTIVE_CONTRACTS_KEY) return <PortfolioReport />; // BF_PORTAL_v864_ACTIVE_CONTRACTS
   if (report === LEADERBOARD_KEY) return <LeaderboardReport />; // BF_PORTAL_TV_SCOREBOARD_v1
   if (report === PIPELINES_KEY) return <PipelineReportCard />; // BF_PORTAL_v870_CRM_DATA_MODEL
