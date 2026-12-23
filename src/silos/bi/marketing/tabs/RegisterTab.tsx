@@ -24,7 +24,10 @@ const BTN = "px-3 py-1.5 rounded-md text-sm font-medium bg-white/10 text-white h
 
 // BI_PORTAL_REGISTER_WEEKLY_v1 (Todd 2026-12-15) - every Friday PGI America gets Boreal's section 5.1 registrations by email.
 type Weekly = { enabled: boolean; to_address: string | null; cc_address: string | null };
-type Send = { sent_at: string; to_address: string; firms: number; new_firms: number; is_test: boolean };
+type Delivery = { email: string; status: string; at: string | null; reason: string | null };
+type Send = { sent_at: string; to_address: string; firms: number; new_firms: number; is_test: boolean; delivery?: Delivery[] | null };
+// BI_PORTAL_REGISTER_DELIVERY_v1 (Todd 2026-12-23) - what SendGrid reported for each address on the last real send.
+const DELIVERY_WORD: Record<string, string> = { delivered: "delivered", processed: "sent, not yet confirmed", deferred: "delayed by their mail server", bounce: "bounced", dropped: "not sent (blocked by SendGrid)", blocked: "blocked by their mail server" };
 function WeeklyEmail() {
   const [s, setS] = useState<Weekly>({ enabled: false, to_address: "", cc_address: "" });
   const [sends, setSends] = useState<Send[]>([]);
@@ -52,7 +55,7 @@ function WeeklyEmail() {
   return (
     <div className="rounded-lg border border-white/10 p-3 text-sm text-white/80" data-testid="register-weekly">
       <p className="font-medium text-white">Friday email to PGI America (section 5.1 registration)</p>
-      <p className="mt-1 text-white/60">Every Friday from 9 am: the registration statement, the firms registered that week, and the full register as a file. A copy goes to the copy address as your proof.</p>
+      <p className="mt-1 text-white/60">Every Friday from 9 am: the registration statement, the firms registered that week, and the full register as a file. The copy addresses are copied on the same email as your proof.</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input aria-label="PGI America notice email" placeholder="PGI America notice email" value={s.to_address ?? ""} onChange={(e) => setS({ ...s, to_address: e.target.value })} className="min-w-[16rem] rounded bg-black/30 px-2 py-1 text-white" />
         <input aria-label="Copy to" placeholder="Copy to (you)" value={s.cc_address ?? ""} onChange={(e) => setS({ ...s, cc_address: e.target.value })} className="min-w-[14rem] rounded bg-black/30 px-2 py-1 text-white" />
@@ -64,6 +67,16 @@ function WeeklyEmail() {
         <button type="button" className={BTN} disabled={busy || !test.includes("@")} onClick={() => void sendTest()}>Send test</button>
         {last ? <span className="text-white/60">Last sent {day(last.sent_at)} to {last.to_address} ({last.firms} firms, {last.new_firms} new)</span> : null}
       </div>
+      {last?.delivery?.length ? (
+        <ul aria-label="Delivery of the last email" className="mt-2 text-xs">
+          {last.delivery.map((d) => {
+            const bad = ["bounce", "dropped", "blocked"].includes(d.status);
+            return <li key={d.email} className={bad ? "text-red-300" : d.status === "delivered" ? "text-emerald-300" : "text-white/60"}>
+              {d.email}: {DELIVERY_WORD[d.status] ?? (d.status === "no report" ? "no report from SendGrid" : d.status)}{d.reason ? ` (${d.reason})` : ""}
+            </li>;
+          })}
+        </ul>
+      ) : null}
       {msg && <p role="status" className="mt-2 text-white/80">{msg}</p>}
     </div>
   );
