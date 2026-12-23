@@ -20,7 +20,7 @@ const inSilo = (silo: string, phone: string | null) =>
 
 describe("v809 No text consent tag", () => {
   it("shows for a BF client who did not say yes, asking by the number's digits", async () => {
-    h.call.mockResolvedValue({ smsUpdatesConsent: false, recorded: false });
+    h.call.mockResolvedValue({ smsUpdatesConsent: false, recorded: true });
     inSilo("bf", "+1 (587) 444-1234");
     expect(await screen.findByTestId("sms-no-consent-tag")).toHaveTextContent("No text consent");
     expect(h.call).toHaveBeenCalledWith("/api/communications/sms/consent", { params: { phone: "15874441234" } });
@@ -38,6 +38,14 @@ describe("v809 No text consent tag", () => {
     expect(screen.queryByTestId("sms-no-consent-tag")).toBeNull();
   });
 
+  // BF_PORTAL_SMS_CONSENT_TAG_CLIENTS_ONLY_v1
+  it("stays hidden for someone who never answered (a rep or referrer, not a client)", async () => {
+    h.call.mockResolvedValue({ smsUpdatesConsent: false, recorded: false });
+    inSilo("bf", "5162162982");
+    await waitFor(() => expect(h.call).toHaveBeenCalled());
+    expect(screen.queryByTestId("sms-no-consent-tag")).toBeNull();
+  });
+
   it("is not checked outside the BF silo or without a full number", () => {
     inSilo("bi", "5874441234");
     inSilo("bf", "4441234");
@@ -46,8 +54,8 @@ describe("v809 No text consent tag", () => {
   });
 
   it("clears the previous client's tag while checking another number and ignores a late response", async () => {
-    let resolveNext!: (result: { smsUpdatesConsent: boolean }) => void;
-    h.call.mockResolvedValueOnce({ smsUpdatesConsent: false })
+    let resolveNext!: (result: { smsUpdatesConsent: boolean; recorded?: boolean }) => void;
+    h.call.mockResolvedValueOnce({ smsUpdatesConsent: false, recorded: true })
       .mockImplementationOnce(() => new Promise((resolve) => { resolveNext = resolve; }));
     const view = inSilo("bf", "5874441234");
     expect(await screen.findByTestId("sms-no-consent-tag")).toBeInTheDocument();
@@ -62,7 +70,7 @@ describe("v809 No text consent tag", () => {
         <SmsConsentTag phone="5874445678" />
       </SiloContext.Provider>,
     );
-    await act(async () => { resolveNext({ smsUpdatesConsent: false }); });
+    await act(async () => { resolveNext({ smsUpdatesConsent: false, recorded: true }); });
     expect(screen.queryByTestId("sms-no-consent-tag")).toBeNull();
     expect(h.call).toHaveBeenCalledTimes(2);
   });

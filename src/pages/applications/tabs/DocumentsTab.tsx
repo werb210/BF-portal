@@ -963,7 +963,7 @@ function fmtDate(v: string | null): string {
 }
 
 const styles: Record<string, CSSProperties> = {
-  page: { padding: "16px 4px", maxWidth: 1200 },
+  page: { padding: "16px 4px", maxWidth: "var(--bf-page-max)" },
   placeholder: { padding: 24, color: "var(--ui-text-muted)" },
   error: { padding: 24, color: "#b91c1c" },
   headerRow: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 16 },

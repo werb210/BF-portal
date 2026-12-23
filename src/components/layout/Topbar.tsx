@@ -31,8 +31,18 @@ const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/calendar/, "Calendar"], [/^\/marketing/, "Marketing"], [/^\/silo\/bi\/marketing/, "Marketing"],
   [/^\/partners|^\/lenders/, "Partners"], [/^\/silo\/bi\/(partners|lenders)/, "Partners"], [/^\/reports/, "Reports"],
   [/^\/silo\/bi\/reports/, "Reports"], [/^\/settings/, "Settings"], [/^\/silo\/bi\/settings/, "Settings"],
+  // BF_PORTAL_TITLE_PARTNERS_TABS_v1 (Dec 23) - the Partners tabs (lender directory, referrers, reps) said "Hello, Todd".
+  [/^\/(lender-directory|referrers|reps|brokers)/, "Partners"], [/^\/silo\/bi\/(lender-directory|referrers|reps|brokers|directory)/, "Partners"],
 ];
-export const pageTitle = (path: string): string => PAGE_TITLES.find(([re]) => re.test(path))?.[1] ?? "";
+/** The page's own name; for a page with no entry, its first path word ("/silo/bi/foo-bar" -> "Foo bar"). */
+export const pageTitle = (path: string): string => {
+  const hit = PAGE_TITLES.find(([re]) => re.test(path))?.[1];
+  if (hit) return hit;
+  const word = path.replace(/^\/silo\/[a-z]+/, "").split("/").filter(Boolean)[0] ?? "";
+  if (!word || /^[0-9a-f-]{8,}$/i.test(word)) return "";
+  const t = word.replace(/[-_]+/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 
 const Topbar = ({ onToggleSidebar }: TopbarProps) => {
   const { user, logout } = useAuth();

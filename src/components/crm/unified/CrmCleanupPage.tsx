@@ -236,8 +236,9 @@ export function CrmCleanupPage({ backend }: { backend: CrmBackend }) {
         </>
       )}
       <h4 style={{ margin: "20px 0 6px", fontSize: 14 }}>Recent clean-ups</h4>
-      {batches.length === 0 && <div style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>None yet.</div>}
-      {batches.map((b) => (
+      {/* BF_PORTAL_HIDE_EMPTY_CLEANUPS_v1 (Dec 23) - runs that changed nothing filled the list. */}
+      {batches.filter((b) => Number(b.change_count) > 0).length === 0 && <div style={{ fontSize: 13, color: "var(--ui-text-muted)" }}>None yet.</div>}
+      {batches.filter((b) => Number(b.change_count) > 0).map((b) => (
         <div key={b.id} style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 13, padding: "4px 0" }}>
           <span>{formatDateTimeShort(b.created_at)}</span>
           <span>{b.change_count} change(s)</span>

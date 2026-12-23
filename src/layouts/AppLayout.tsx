@@ -218,6 +218,11 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
           data-testid="sidebar-logo"
           style={{ marginBottom: 24, padding: "0 4px", width: "100%", boxSizing: "border-box" }}
         >
+          {/* BF_PORTAL_SILO_LOGO_v1 (Dec 23) - Boreal Risk Management showed the Boreal Financial wordmark: show the
+              mountain with the silo's own name instead. */}
+          {String(silo).toLowerCase() === "bi" ? (
+            <img src="/images/brm_logo.png" alt="Boreal Risk Management" data-testid="sidebar-logo-bi" style={{ width: "100%", height: "auto", display: "block" }} />
+          ) : (
           <div style={{ position: "relative", width: "100%", aspectRatio: "855 / 250", overflow: "hidden" }}>
             <img
               src="/images/Header.png"
@@ -225,6 +230,7 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
               style={{ position: "absolute", width: "179.65%", maxWidth: "none", left: "-30.41%", top: "-144%" }}
             />
           </div>
+          )}
         </div>
 
         <NavContent />

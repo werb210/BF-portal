@@ -299,7 +299,7 @@ export default function RequestItemsTab({ applicationId }: Props) {
   });
 
   return (
-    <div style={{ maxWidth: 1100 }}>
+    <div style={{ maxWidth: "var(--bf-page-max)" }}>
       <h3 style={{ margin: "4px 0 4px" }}>Request Items</h3>
       <p style={{ color: "var(--ui-text-muted)", fontSize: 13, marginTop: 0 }}>
         Documents this deal’s Step 5 requires are pre-checked.{" "}

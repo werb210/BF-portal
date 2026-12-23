@@ -75,7 +75,7 @@ export default function GoalPlan() {
                   {p.months.map((m) => (
                     <td key={m.month} style={{ ...cell, borderTop: fi ? "none" : cell.borderTop, background: m.month === nowMonth ? "rgba(59,130,246,0.08)" : undefined }}>
                       {plan.canEdit ? (
-                        <input aria-label={`${p.name} ${field === "fundingTarget" ? "funding" : "commission"} goal ${m.month}`} defaultValue={m[field] === null ? "" : String(m[field])} key={`${m.month}-${m[field]}`}
+                        <input aria-label={`${p.name} ${field === "fundingTarget" ? "funding" : "commission"} goal ${m.month}`} defaultValue={m[field] === null ? "" : Number(m[field]).toLocaleString("en-CA") /* BF_PORTAL_GOAL_FORMAT_v1 */} key={`${m.month}-${m[field]}`}
                           style={input} onBlur={(e) => void save(p.userId, m, field, e.target.value)} />
                       ) : <span>{m[field] === null ? "-" : money(m[field]!)}</span>}
                       {m.month <= nowMonth && (m[actualKey] > 0 || m[field] !== null) && <div style={{ fontSize: 11, color: m[field] !== null && m[actualKey] >= m[field]! ? "#166534" : "var(--ui-text-muted)" }}>{money(m[actualKey])}</div>}

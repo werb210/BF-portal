@@ -39,7 +39,7 @@ type MarketingTab = "analytics" | "referrers" | "flows" | "email" | "sms" | "lin
 // BF_PORTAL_ADS_SERVICES_v709 - "Ads" section: one sub-tab per ad service
 // (Google, Microsoft, LinkedIn); every Google report sits under Google.
 type AdsService = "google" | "microsoft" | "linkedin" | "meta" | "chatgpt"; // BF_PORTAL_v909_META_ADS // BF_PORTAL_v913_CHATGPT_ADS
-const ADS_SERVICES: Array<[AdsService, string]> = [["google", "Google"], ["meta", "Meta"], ["chatgpt", "ChatGPT"], ["microsoft", "Microsoft"], ["linkedin", "LinkedIn"]];
+const ADS_SERVICES: Array<[AdsService, string]> = [["google", "Google"], ["meta", "Meta"], ["chatgpt", "ChatGPT"], ["linkedin", "LinkedIn"]]; // BF_PORTAL_ADS_TABS_v2 (Dec 23) - Microsoft ("coming soon") hidden until it is built
 type AdsTab = "story" | "campaigns" | "negatives" | "visitors" | "dropoff" | "audiences" | "website" | "health";
 const ADS_TABS: Array<[AdsTab, string]> = [
   ["story", "Story"], ["campaigns", "Campaigns & Keywords"], ["negatives", "Search Terms & Negatives"], ["visitors", "Visitors"],
@@ -334,7 +334,7 @@ function UtmBuilderPanel() {
   );
 }
 function GoogleAdsPanel() {
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90); // BF_PORTAL_ADS_DEFAULT_90_v1 (Dec 23) - same default period as the Story tab
   const [report, setReport] = useState<AdsReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1449,7 +1449,8 @@ function TemplateAnalyticsPanel() {
   useEffect(() => {
     let cancelled = false;
     api.get<{ data?: { items?: TemplateAnalyticsRow[] }; items?: TemplateAnalyticsRow[] }>("/api/marketing/templates/analytics")
-      .then((r) => { if (!cancelled) setRows(r?.data?.items ?? r?.items ?? []); })
+      // BF_PORTAL_HIDE_TEST_TEMPLATES_v1 (Dec 23) - "test", "test 2" and "BF test" sat among the real campaigns.
+      .then((r) => { if (!cancelled) setRows((r?.data?.items ?? r?.items ?? []).filter((x) => !/^(bf\s+)?test(\s*\d+)?$/i.test(String(x.name ?? "").trim()))); })
       .catch(() => { if (!cancelled) setRows([]); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
