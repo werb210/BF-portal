@@ -94,7 +94,7 @@ export default function ScreensSettings() {
   return (
     <div data-testid="screens-settings">
       <p style={{ fontSize: 14, color: "var(--ui-text)", margin: "0 0 12px" }}>
-        Put the sales scoreboard on an office TV. Install the Keystone TV app on an Apple TV, open it, and enter the code it shows. TVs show broker and team names and amounts only, never client names.
+        Put the sales scoreboard on an office TV. Install the Boreal Financial TV app on an Apple TV (TestFlight), open it, and enter the code it shows. TVs show broker and team names and amounts only, never client names.
       </p>
       {msg && <div role="status" style={{ fontSize: 13, marginBottom: 8 }}>{msg}</div>}
       {error && <div role="alert" style={{ color: "#b91c1c", fontSize: 13, marginBottom: 8 }}>{error}</div>}
