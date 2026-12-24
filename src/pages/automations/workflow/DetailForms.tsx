@@ -347,6 +347,36 @@ export function NodeDetails({ node, onChange, ctx }: { node: WorkflowNode; onCha
         </>
       );
     }
+    // BF_PORTAL_AUTOMATIONS_BI_v1
+    case "send_simple_email":
+    case "bi_send_email": return <>{text("subject", "Subject")}{text("body", "Message", true)}{node.action === "bi_send_email" && <div style={{ ...muted, marginBottom: 12 }}>Applicants get it as a message about their application; lenders and other contacts get it with an unsubscribe link. Nobody who unsubscribed gets it.</div>}<TokenHelp catalog={catalog} /></>;
+    case "bi_send_sms": return <>{text("body", "Message", true)}<div style={{ ...muted, marginBottom: 12 }}>Not sent to anyone who replied STOP.</div><TokenHelp catalog={catalog} /></>;
+    case "bi_add_note": return <>{text("body", "Note", true)}<TokenHelp catalog={catalog} /></>;
+    case "bi_assign_owner": return <Field title="New owner"><UserSelect ariaLabel="New owner" users={users} value={str(p.userId)} onChange={(v) => set("userId", v)} /></Field>;
+    case "bi_set_stage":
+    case "bi_set_contact_stage":
+    case "bi_add_to_email_sequence":
+    case "bi_add_to_linkedin_sequence": {
+      const key = node.action.endsWith("sequence") ? "sequence" : "stage";
+      const opts = catalog.actions.find((a) => a.action === node.action)?.params.find((x) => x.key === key)?.options ?? [];
+      const title = key === "sequence" ? "Sequence" : "Stage";
+      return (
+        <Field title={title} hint={key === "sequence" && !opts.length ? "No sequences found in the BI silo yet." : undefined}>
+          <select aria-label={title} value={str(p[key])} onChange={(e) => set(key, e.target.value)} style={full}>
+            <option value="">{"Choose a " + title.toLowerCase()}</option>
+            {opts.map((o) => <option key={o} value={o}>{o.replace(/_/g, " ")}</option>)}
+          </select>
+        </Field>
+      );
+    }
+    case "unenroll_workflow": return (
+      <Field title="Workflow" hint="They leave that workflow now; this one carries on.">
+        <select aria-label="Workflow" value={str(p.workflowId)} onChange={(e) => set("workflowId", e.target.value)} style={full}>
+          <option value="">Choose a workflow</option>
+          {workflows.filter((w) => w.id !== ctx.workflowId).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+        </select>
+      </Field>
+    );
     default: return <div style={muted}>This step has no settings.</div>;
   }
 }

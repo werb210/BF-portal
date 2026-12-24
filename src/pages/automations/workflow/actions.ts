@@ -34,7 +34,7 @@ export const WEBHOOK_FIELDS: Array<[string, string]> = [
 export const DEFAULT_WEBHOOK_FIELDS = ["first_name", "email", "phone", "application_id", "silo"];
 export const TASK_TYPES = ["CALL", "EMAIL", "SMS", "TODO"];
 export const TASK_PRIORITIES = ["NONE", "LOW", "MEDIUM", "HIGH"];
-export const STAFF_CHANNELS = ["email", "sms", "in_app", "team"] as const;
+export const STAFF_CHANNELS = ["email", "sms", "in_app", "team", "push"] as const;
 
 const act = (action: string, params: Record<string, unknown> = {}): WorkflowNode => ({ kind: "action", action, params, next: null });
 
@@ -79,7 +79,27 @@ export const ACTIONS: ActionDef[] = [
 
   { key: "add_to_list", label: "Add to list", title: "List membership", group: "List management", category: "list", make: () => act("add_to_list", { listId: "" }) },
   { key: "remove_from_list", label: "Remove from list", title: "List membership", group: "List management", category: "list", make: () => act("remove_from_list", { listId: "" }) },
+
+  // BF_PORTAL_AUTOMATIONS_BI_v1 - more steps, and the PGI steps the BI silo offers (BF-Server's catalog says which silo gets which).
+  { key: "notify_staff_push", label: "Send a phone notice to staff", title: "Phone notice", group: "Internal communication", category: "internal", make: () => act("notify_staff", { channel: "push", to: "owner", message: "" }) },
+  { key: "send_simple_email", label: "Send a typed email (no template)", title: "Send email", group: "External communication", category: "external", make: () => act("send_simple_email", { subject: "", body: "" }) },
+  { key: "unenroll_workflow", label: "Take out of another workflow", title: "Leave workflow", group: "Workflow", category: "workflow", make: () => act("unenroll_workflow", { workflowId: "" }) },
+  { key: "bi_send_email", label: "Email the PGI contact", title: "PGI email", group: "PGI", category: "external", make: () => act("bi_send_email", { subject: "", body: "" }) },
+  { key: "bi_send_sms", label: "Text the PGI contact", title: "PGI text", group: "PGI", category: "external", make: () => act("bi_send_sms", { body: "" }) },
+  { key: "bi_set_stage", label: "Move the PGI application to a stage", title: "PGI stage", group: "PGI", category: "edit", make: () => act("bi_set_stage", { stage: "" }) },
+  { key: "bi_set_contact_stage", label: "Move the PGI contact to a stage", title: "Contact stage", group: "PGI", category: "edit", make: () => act("bi_set_contact_stage", { stage: "" }) },
+  { key: "bi_add_note", label: "Add a note to the PGI record", title: "PGI note", group: "PGI", category: "create", make: () => act("bi_add_note", { body: "" }) },
+  { key: "bi_assign_owner", label: "Assign the PGI record to someone", title: "PGI owner", group: "PGI", category: "assignment", make: () => act("bi_assign_owner", { userId: "" }) },
+  { key: "bi_add_to_email_sequence", label: "Add to a PGI email sequence", title: "Email sequence", group: "PGI", category: "list", make: () => act("bi_add_to_email_sequence", { sequence: "" }) },
+  { key: "bi_add_to_linkedin_sequence", label: "Add to a LinkedIn sequence", title: "LinkedIn sequence", group: "PGI", category: "list", make: () => act("bi_add_to_linkedin_sequence", { sequence: "" }) },
+  { key: "bi_stop_sequences", label: "Stop their email and LinkedIn sequences", title: "Stop sequences", group: "PGI", category: "list", make: () => act("bi_stop_sequences", {}) },
 ];
+
+/** The server action a panel entry makes (delays, branches and go-to are not actions). */
+function serverAction(def: ActionDef): string | null {
+  const n = def.make();
+  return n.kind === "action" ? n.action : null;
+}
 
 export const GROUPS: string[] = Array.from(new Set(ACTIONS.map((a) => a.group)));
 
@@ -100,9 +120,11 @@ export function defOf(node: WorkflowNode): ActionDef | undefined {
 }
 
 /** Search the panel list: case-insensitive match on the label or group. */
-export function searchActions(query: string): ActionDef[] {
+export function searchActions(query: string, offeredActions?: string[]): ActionDef[] {
   const q = query.trim().toLowerCase();
-  const offered = ACTIONS.filter((a) => !a.hidden);
+  // BF_PORTAL_AUTOMATIONS_BI_v1 - only what this silo's catalog offers (an empty or missing catalog offers everything).
+  const allowed = offeredActions && offeredActions.length ? new Set(offeredActions) : null;
+  const offered = ACTIONS.filter((a) => !a.hidden && (!allowed || (() => { const k = serverAction(a); return k === null || allowed.has(k); })()));
   if (!q) return offered;
   return offered.filter((a) => a.label.toLowerCase().includes(q) || a.group.toLowerCase().includes(q));
 }

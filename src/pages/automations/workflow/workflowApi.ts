@@ -23,8 +23,10 @@ function normOptions(raw: unknown): FieldDef["options"] {
 }
 
 /** The trigger groups BF-Server library.ts uses, in panel order. */
-export const TRIGGER_GROUPS = ["Contacts", "Applications", "Meetings", "Messages", "Engagement", "Dates", "Manual"];
+export const TRIGGER_GROUPS = ["Contacts", "Applications", "Meetings", "Messages", "Engagement", "Dates", "PGI applications", "PGI contacts", "Manual"]; // BF_PORTAL_AUTOMATIONS_BI_v1
 function guessGroup(key: string): string {
+  if (key.startsWith("bi.contact")) return "PGI contacts"; // BF_PORTAL_AUTOMATIONS_BI_v1
+  if (key.startsWith("bi.")) return "PGI applications";
   const head = key.split(/[._]/)[0]?.toLowerCase() ?? "";
   if (head === "contact") return "Contacts";
   if (head === "application" || head === "document") return "Applications";

@@ -33,7 +33,8 @@ export default function ContentSettings({ isBI = false, canAutomate = false }: {
       { id: "snippets", label: "Snippets", visible: true, render: () => <SnippetsSettings /> },
       { id: "collateral", label: "Collateral", visible: !isBI, render: () => <CollateralSettings /> },
       { id: "library", label: "Library", visible: true, render: () => <LibraryPage /> },
-      { id: "automations", label: "Automations", visible: !isBI && canAutomate, render: () => (<><AutomationsBuilder /><AutomationsSystemRules /></>) },
+      // BF_PORTAL_AUTOMATIONS_BI_v1 - BI has its own workflows now (PGI triggers and steps); the BF system rules stay BF only.
+      { id: "automations", label: "Automations", visible: canAutomate, render: () => (<><AutomationsBuilder />{!isBI && <AutomationsSystemRules />}</>) },
     ],
     [isBI, canAutomate],
   );
