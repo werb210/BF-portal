@@ -23,9 +23,9 @@ beforeEach(() => {
 });
 
 describe("lender portal tabs", () => {
-  it("has the four tabs, in order", () => {
+  it("has the five tabs, in order", () => {
     expect(LENDER_TABS.map((t) => t.label)).toEqual([
-      "Company info", "Products", "Product sheets & marketing", "Applications you cannot place",
+      "Company info", "Files we sent you", "Products", "Product sheets & marketing", "Applications you cannot place", // BF_PORTAL_LENDER_FILE_STATUS_v1
     ]);
   });
 

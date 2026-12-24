@@ -14,6 +14,7 @@ import { formatDollar, unformatDollar } from "@/utils/format";
 import { Field, inputStyle } from "@/pages/lenders/components/lenderFieldShared";
 import SbaIvesFields, { EMPTY_SBA, sbaMissing, type LenderSba } from "@/pages/lenders/components/SbaIvesFields"; // BF_PORTAL_LENDER_SBA_IVES_v747
 import LenderReferralsSection from "./LenderReferralsSection"; // BF_PORTAL_v825_LENDER_REFERRALS
+import LenderFilesSection from "./LenderFilesSection"; // BF_PORTAL_LENDER_FILE_STATUS_v1
 import FileDrop from "@/components/partner/FileDrop"; // BF_PORTAL_v828_PARTNER_PORTAL_THEME
 import "@/components/partner/partnerPortal.css"; // BF_PORTAL_v828_PARTNER_PORTAL_THEME
 import {
@@ -179,6 +180,7 @@ const fmtAmount = (v: number | null | undefined) => (v == null ? "\u2014" : `$${
 // browser tab's session, so a reload (or coming back from an edit) lands where the lender was.
 export const LENDER_TABS = [
   { key: "company", label: "Company info" },
+  { key: "files", label: "Files we sent you" }, // BF_PORTAL_LENDER_FILE_STATUS_v1
   { key: "products", label: "Products" },
   { key: "marketing", label: "Product sheets & marketing" },
   { key: "unplaced", label: "Applications you cannot place" },
@@ -545,6 +547,7 @@ export default function LenderPortalPage() {
       </section>
       )}
 
+      {tab === "files" && <LenderFilesSection />}{/* BF_PORTAL_LENDER_FILE_STATUS_v1 */}
       {tab === "unplaced" && <LenderReferralsSection />}{/* BF_PORTAL_v825_LENDER_REFERRALS */}
       </div>
 
