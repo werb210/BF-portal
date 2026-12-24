@@ -10,6 +10,7 @@ import { moneyInline } from "@/lib/moneyByCurrency";
 import { normalizeAnalyticsResponse } from "./DashboardAnalytics";
 import { CardBody } from "@/pages/reports/ReportsBoard";
 import TeamMessagesCard from "./TeamMessagesCard"; // BF_PORTAL_DASH_TEAM_MESSAGES_v758
+import StalledDealsCard from "./StalledDealsCard"; // BF_PORTAL_STALLED_DEALS_v1
 import { AskMayaForReport, MayaTableCard, type MayaTableSpec } from "./MayaReports"; // BF_PORTAL_v930_MAYA_REPORTS
 import { MobileAppsSummary } from "@/pages/marketing/MobileAppsPanel"; // BF_PORTAL_v819_MOBILE_REPORT - reuse the Marketing > Mobile apps data
 import { MOBILE_APPS_KEY, withPortalReports } from "@/pages/reports/reportLibrary";
@@ -30,6 +31,7 @@ type Analytics = ReturnType<typeof normalizeAnalyticsResponse>;
 export const BUILTINS: Array<{ key: string; title: string; size: Size }> = [
   { key: "dash_kpis", title: "Key numbers", size: "full" },
   { key: "dash_team", title: "New team messages", size: "full" }, // BF_PORTAL_DASH_TEAM_MESSAGES_v758
+  { key: "dash_stalled", title: "Deals that need a nudge", size: "half" }, // BF_PORTAL_STALLED_DEALS_v1
   { key: "dash_pipeline", title: "Pipeline by stage", size: "full" },
   { key: "dash_totals", title: "Visits to funded", size: "full" },
   { key: "dash_dropoffs", title: "Application funnel and drop-offs", size: "full" },
@@ -61,6 +63,15 @@ export function withTeamCardOnce(cards: DashCard[], alreadyAdded: boolean): { ca
   const at = cards.findIndex((c) => c.report === "dash_kpis");
   const next = [...cards];
   next.splice(at < 0 ? 0 : at + 1, 0, { id: "dash_team", report: "dash_team", size: "full" });
+  return { cards: next, added: true };
+}
+// BF_PORTAL_STALLED_DEALS_v1 - saved layouts get the stalled-deals card once, under the Team card (BF only).
+export const STALLED_CARD_FLAG = "bf.dash.stalledCardAdded.v1";
+export function withStalledCardOnce(cards: DashCard[], alreadyAdded: boolean): { cards: DashCard[]; added: boolean } {
+  if (alreadyAdded || cards.some((c) => c.report === "dash_stalled")) return { cards, added: false };
+  const at = Math.max(cards.findIndex((c) => c.report === "dash_team"), cards.findIndex((c) => c.report === "dash_kpis"));
+  const next = [...cards];
+  next.splice(at < 0 ? 0 : at + 1, 0, { id: "dash_stalled", report: "dash_stalled", size: "half" });
   return { cards: next, added: true };
 }
 export function withBuiltins(saved?: DashCard[] | null): DashCard[] {
@@ -98,6 +109,7 @@ function MiniTable({ rows, value }: { rows: Row[]; value: (row: Row) => string }
 // BF_PORTAL_DASHBOARD_MONEY_ADMIN_v732 - commission and revenue figures are for Admin only (Todd, Andrew).
 export function builtinBody(key: string, { metrics, analytics, range, isAdmin = false }: { metrics: Metrics | null; analytics: Analytics; range: number; isAdmin?: boolean }): ReactNode {
   if (key === "dash_team") return <TeamMessagesCard />; // BF_PORTAL_DASH_TEAM_MESSAGES_v758
+  if (key === "dash_stalled") return <StalledDealsCard />; // BF_PORTAL_STALLED_DEALS_v1
   if (key === "dash_kpis" && !isAdmin) return <div className="grid gap-3 grid-cols-2 md:grid-cols-3"><Stat label="Open applications" value={fmt(metrics?.activeApplications)} /><Stat label="Deals won this month" value={fmt(metrics?.dealsWonThisMonth)} /><Stat label="New CRM contacts today" value={fmt(metrics?.newLeadsToday)} /><Definition testId="def-active" text={metrics?.definitions?.activeApplications} /></div>;
   if (key === "dash_kpis") return <div className="grid gap-3 grid-cols-2 md:grid-cols-4"><Stat label="Open applications" value={fmt(metrics?.activeApplications)} /><Stat label="Deals won this month" value={fmt(metrics?.dealsWonThisMonth)} /><Stat label="Commission earned, all time" value={metrics ? splitMoney(metrics.commissionEarnedByCurrency) ?? `$${fmt(metrics.commissionEarned)}` : "—"} /><Stat label="New CRM contacts today" value={fmt(metrics?.newLeadsToday)} /><Definition testId="def-active" text={metrics?.definitions?.activeApplications} /></div>;
   if (key === "dash_pipeline") {
@@ -149,20 +161,23 @@ export default function DashboardHome() {
     // BF_PORTAL_DASH_TEAM_MESSAGES_v758
     let flagged = false; try { flagged = window.localStorage.getItem(TEAM_CARD_FLAG) === "1"; } catch { flagged = false; }
     const withTeam = withTeamCardOnce(withBuiltins(layout.dashboard?.cards), flagged);
-    setCards(withTeam.cards);
-    try { window.localStorage.setItem(TEAM_CARD_FLAG, "1"); } catch { /* private mode - the card may be offered again */ }
-    if (withTeam.added && layout.dashboard?.cards?.length) void api.put("/api/reports/layouts", { silo, tabs: layout.tabs ?? [], dashboard: { cards: withTeam.cards } }).catch((err: unknown) => console.warn("[dashboard] could not save the added Team card", err));
+    // BF_PORTAL_STALLED_DEALS_v1
+    let stalledFlag = false; try { stalledFlag = window.localStorage.getItem(STALLED_CARD_FLAG) === "1"; } catch { stalledFlag = false; }
+    const withStalled = silo === "BF" ? withStalledCardOnce(withTeam.cards, stalledFlag) : { cards: withTeam.cards, added: false };
+    setCards(withStalled.cards);
+    try { window.localStorage.setItem(TEAM_CARD_FLAG, "1"); if (silo === "BF") window.localStorage.setItem(STALLED_CARD_FLAG, "1"); } catch { /* private mode - the card may be offered again */ }
+    if ((withTeam.added || withStalled.added) && layout.dashboard?.cards?.length) void api.put("/api/reports/layouts", { silo, tabs: layout.tabs ?? [], dashboard: { cards: withStalled.cards } }).catch((err: unknown) => console.warn("[dashboard] could not save the added card", err));
   }); }, [isAuthenticated, silo, role]);
   const save = useCallback(async (next: DashCard[]) => { setCards(next); try { await api.put("/api/reports/layouts", { silo, tabs, dashboard: { cards: next } }); setMessage(null); } catch { setMessage("Could not save your Dashboard layout. Your last change may be lost if you leave this page."); } }, [silo, tabs]);
   const titles = useMemo(() => new Map([...catalog.map((r) => [r.key, r.title] as const), ...BUILTINS.map((r) => [r.key, r.title] as const)]), [catalog]);
   if (isLoading) return <AppLoading />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   const present = new Set((cards ?? []).map((card) => card.report));
-  const addable = [...BUILTINS.filter((item) => !present.has(item.key)).map((item) => ({ ...item, description: "Standard Dashboard section" })), ...catalog.filter((item) => item.silo === silo && !isBuiltin(item.key) && !present.has(item.key))];
+  const addable = [...BUILTINS.filter((item) => !present.has(item.key) && !(item.key === "dash_stalled" && silo !== "BF")).map((item) => ({ ...item, description: "Standard Dashboard section" })), ...catalog.filter((item) => item.silo === silo && !isBuiltin(item.key) && !present.has(item.key))];
   const onDragEnd = (event: DragEndEvent) => { const from = event.active.data.current?.id as string | undefined, to = event.over?.data.current?.id as string | undefined; if (cards && from && to) void save(reorder(cards, from, to)); };
   return <div className="space-y-4" data-testid="dashboard-home" style={{ color: CARD_TEXT }}><div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}><span /><div><div role="group" aria-label="Analytics date range" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ fontSize: 12, color: "#51617D", marginRight: 2 }}>Period:</span>{[7, 30, 90, 365].map((days) => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)} style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid #E4EAF2", fontSize: 13, fontWeight: 600, cursor: "pointer", background: range === days ? "#0B1F3A" : "#ffffff", color: range === days ? "#ffffff" : "#0B1F3A" }}>{days === 365 ? "1 year" : days + " days"}</button>)}</div><button type="button" className="ui-button ui-button--primary" data-testid="dash-add" onClick={() => setAdding(!adding)}>+ Add report</button><button type="button" style={{ background: "none", border: "none", color: "var(--ui-text-muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer", marginLeft: 8 }} onClick={async () => { if ((await confirmAction("Put the Dashboard back to the standard layout? Reports you added are removed."))) void save(defaultCards()); }}>Reset layout</button></div></div>
     {metricsFailed && <div role="alert">Couldn't load dashboard data <button type="button" onClick={loadMetrics}>Retry</button></div>}{message && <p role="status">{message}</p>}
     {adding && <div style={box} data-testid="dash-library"><AskMayaForReport silo={silo} onCard={(a) => { void save([...(cards ?? []), a.kind === "table" ? { id: newId(), report: "maya_table", size: "half", spec: a.spec } : { id: newId(), report: a.report, size: "half", ...(a.days ? { days: a.days } : {}) }]); setAdding(false); }} />{/* BF_PORTAL_v930_MAYA_REPORTS */}{!addable.length && <p>Everything is already on your Dashboard.</p>}{addable.map((item) => <button key={item.key} type="button" className="ui-button ui-button--secondary" onClick={() => { void save([...(cards ?? []), { id: isBuiltin(item.key) ? item.key : newId(), report: item.key, size: item.size }]); setAdding(false); }}><strong>{item.title}</strong><br /><small>{item.description}</small></button>)}</div>}
-    {cards === null ? <AppLoading /> : <DndContext sensors={sensors} onDragEnd={onDragEnd}><div style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 12 }}>{cards.filter((card) => !(isBuiltin(card.report) && builtinIsEmpty(card.report, analytics))).map((card) => <BoardCard key={card.id} card={card} wide={wide} title={card.report === "maya_table" ? (card.spec?.title ?? "Maya table") : (titles.get(card.report) ?? card.report)} onRemove={() => void save(cards.filter((item) => item.id !== card.id))} onSize={(size) => void save(cards.map((item) => item.id === card.id ? { ...item, size } : item))}>{/* BF_PORTAL_v819_MOBILE_REPORT - Mobile apps follows the Dashboard period selector */}{card.report === MOBILE_APPS_KEY ? <MobileAppsSummary days={range} /> : isBuiltin(card.report) ? builtinBody(card.report, { metrics, analytics, range, isAdmin }) : card.report === "maya_table" && card.spec ? <MayaTableCard spec={card.spec} silo={silo} /> : <CardBody report={card.report} days={card.days} />}</BoardCard>)}</div></DndContext>}
+    {cards === null ? <AppLoading /> : <DndContext sensors={sensors} onDragEnd={onDragEnd}><div style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 12 }}>{cards.filter((card) => !(isBuiltin(card.report) && builtinIsEmpty(card.report, analytics)) && !(card.report === "dash_stalled" && silo !== "BF")).map((card) => <BoardCard key={card.id} card={card} wide={wide} title={card.report === "maya_table" ? (card.spec?.title ?? "Maya table") : (titles.get(card.report) ?? card.report)} onRemove={() => void save(cards.filter((item) => item.id !== card.id))} onSize={(size) => void save(cards.map((item) => item.id === card.id ? { ...item, size } : item))}>{/* BF_PORTAL_v819_MOBILE_REPORT - Mobile apps follows the Dashboard period selector */}{card.report === MOBILE_APPS_KEY ? <MobileAppsSummary days={range} /> : isBuiltin(card.report) ? builtinBody(card.report, { metrics, analytics, range, isAdmin }) : card.report === "maya_table" && card.spec ? <MayaTableCard spec={card.spec} silo={silo} /> : <CardBody report={card.report} days={card.days} />}</BoardCard>)}</div></DndContext>}
   </div>;
 }
