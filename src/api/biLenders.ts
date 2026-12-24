@@ -52,6 +52,10 @@ export type BiNewKeySecret = {
 
 export const biLendersApi = {
   list:        () => biFetch<{ lenders: BiLender[] }>("/api/v1/bi/admin/lenders"),
+  // BF_PORTAL_PARTNER_TRACKER_v1
+  partnerTracker: () => biFetch<import("@/silos/bi/lender/PartnerTracker").Tracker>("/api/v1/bi/admin/lenders/partner-tracker"),
+  setTrained:  (id: string, trained: boolean) =>
+    biFetch<{ trained: boolean }>(`/api/v1/bi/admin/lenders/${id}/trained`, { method: "POST", body: JSON.stringify({ trained }) }),
   create:      (b: Partial<BiLender>) =>
     biFetch<{ id: string }>("/api/v1/bi/admin/lenders", { method: "POST", body: JSON.stringify(b) }),
   update:      (id: string, b: Partial<BiLender>) =>

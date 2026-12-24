@@ -8,6 +8,7 @@ import { useEffect, useState, useCallback } from "react";
 import toast from "react-hot-toast";
 import { api } from "@/api";
 import { confirmAction } from "@/lib/confirmAction";
+import PartnerTracker from "./PartnerTracker"; // BF_PORTAL_PARTNER_TRACKER_v1
 
 type Lender = {
   id: string;
@@ -113,6 +114,7 @@ export default function BILenderManagement() {
         </button>
       </div>
 
+      <PartnerTracker />
       <div className="rounded-xl border border-card bg-brand-surface overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-white/5 text-left text-white/60">
