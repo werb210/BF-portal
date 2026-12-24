@@ -66,13 +66,15 @@ export function speakInBrowser(text: string): void {
   }
 }
 
-export default function MayaCommandBar() {
+/** BF_PORTAL_MAYA_TAP_TO_TALK_v1 - autoListen: start listening as soon as Maya opens (one tap: open, talk, done). */
+export default function MayaCommandBar({ autoListen = false }: { autoListen?: boolean } = {}) {
   const navigate = useNavigate();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const recogRef = useRef<SpeechRecognitionLike | null>(null);
+  const textRefShared = useRef<HTMLTextAreaElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [muted, setMuted] = useState(false);
   const [pendingKey, setPendingKey] = useState(0);
@@ -132,7 +134,7 @@ export default function MayaCommandBar() {
 
   const startDictation = useCallback(() => {
     const Ctor = getRecognitionCtor();
-    if (!Ctor) { setReply("Voice input isn't supported in this browser — type your command."); return; }
+    if (!Ctor) { textRefShared.current?.focus(); setReply("This screen can't listen directly. Tap the microphone on the keyboard and say what you want, then Go."); return; } // BF_PORTAL_MAYA_TAP_TO_TALK_v1
     const recog = new Ctor();
     recog.continuous = false; recog.interimResults = false; recog.lang = "en-US";
     recog.onresult = (e: SpeechResultEvent) => {
@@ -151,6 +153,15 @@ export default function MayaCommandBar() {
     window.addEventListener(MAYA_EVENT, onMaya);
     return () => window.removeEventListener(MAYA_EVENT, onMaya);
   }, [run]);
+  // BF_PORTAL_MAYA_TAP_TO_TALK_v1 - opened by a tap: listen straight away; where the browser can't listen (the iPad
+  // app), put the cursor in the box so the keyboard's own microphone is one tap away.
+  const textRef = textRefShared;
+  useEffect(() => {
+    if (!autoListen) return;
+    if (getRecognitionCtor()) startDictation();
+    else textRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoListen]);
   const stopDictation = useCallback(() => { try { recogRef.current?.stop(); } catch { /* noop */ } setListening(false); }, []);
 
   useEffect(() => () => { try { recogRef.current?.stop(); } catch { /* noop */ } try { audioRef.current?.pause(); } catch { /* noop */ } }, []);
@@ -164,8 +175,9 @@ export default function MayaCommandBar() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void run(text); } }}
-        placeholder="Type a command…"
+        placeholder={listening ? "Listening… say what you want Maya to do" : "Type or say a command…"}
         data-maya-command
+        ref={textRef}
         rows={2}
         style={{
           width: "100%", resize: "none", boxSizing: "border-box",
@@ -208,16 +220,18 @@ export default function MayaCommandBar() {
         </button>
         <button
           type="button"
-          onClick={() => void run(text)}
-          disabled={busy || !text.trim()}
+          // BF_PORTAL_MAYA_TAP_TO_TALK_v1 (Todd 2026-12-24) - Go with nothing typed listens: say what you want, Maya does it.
+          onClick={() => (text.trim() ? void run(text) : listening ? stopDictation() : startDictation())}
+          disabled={busy}
+          title={text.trim() ? "Send to Maya" : listening ? "Stop listening" : "Tap and tell Maya what you want"}
           style={{
             flex: 1, height: 34, borderRadius: 8, border: "none",
-            background: "var(--accent-neutral)", color: "#fff", /* RESKIN3::MAYA3 */
-            cursor: busy || !text.trim() ? "default" : "pointer",
-            opacity: busy || !text.trim() ? 0.6 : 1, fontWeight: 600,
+            background: listening ? "#dc2626" : "var(--accent-neutral)", color: "#fff", /* RESKIN3::MAYA3 */
+            cursor: busy ? "default" : "pointer",
+            opacity: busy ? 0.6 : 1, fontWeight: 600,
           }}
         >
-          {busy ? "…" : "Go"}
+          {busy ? "…" : listening ? "Listening… tap to stop" : text.trim() ? "Go" : "Go (speak)"}
         </button>
       </div>
       {reply && (

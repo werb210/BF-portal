@@ -253,7 +253,7 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
           </button>
           {mayaOpen && (
             <div style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))", flexShrink: 0, display: "flex", flexDirection: "column", minHeight: 0, maxHeight: "46vh", overflowY: "auto" }}>
-              <MayaCommandBar />
+              <MayaCommandBar autoListen />{/* BF_PORTAL_MAYA_TAP_TO_TALK_v1 */}
             </div>
           )}
         </div>
