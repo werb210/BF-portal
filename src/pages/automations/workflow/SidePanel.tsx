@@ -23,9 +23,9 @@ export function PanelShell({ title, onClose, children, footer, testId = "side-pa
   );
 }
 
-export function ActionChooser({ onPick, onPaste, pasteLabel }: { onPick: (def: ActionDef) => void; onPaste?: () => void; pasteLabel?: string }) {
+export function ActionChooser({ onPick, onPaste, pasteLabel, offered }: { onPick: (def: ActionDef) => void; onPaste?: () => void; pasteLabel?: string; offered?: string[] }) {
   const [q, setQ] = useState("");
-  const results = useMemo(() => searchActions(q), [q]);
+  const results = useMemo(() => searchActions(q, offered), [q, offered]);
   return (
     <div data-testid="action-chooser">
       <div style={{ position: "relative", marginBottom: 12 }}>
@@ -79,7 +79,7 @@ export function InsertPanel({ ctx, onInsert, onClose, onPaste, pasteLabel }: Ins
   if (picked && node) return <StepDetails key={picked.key} title={picked.label} initial={node} ctx={ctx} onSave={onInsert} onBack={() => { setPicked(null); setNode(null); }} onClose={onClose} />;
   return (
     <PanelShell title="Choose an action" onClose={onClose}>
-      <ActionChooser onPick={(def) => { setPicked(def); setNode(def.make()); }} onPaste={onPaste} pasteLabel={pasteLabel} />
+      <ActionChooser offered={ctx.catalog.actions.map((a) => a.action)} onPick={(def) => { setPicked(def); setNode(def.make()); }} onPaste={onPaste} pasteLabel={pasteLabel} />
     </PanelShell>
   );
 }

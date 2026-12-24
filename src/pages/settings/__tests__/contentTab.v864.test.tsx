@@ -79,7 +79,7 @@ describe("Settings > Content (v864)", () => {
       expect(screen.getByRole("tab", { name: "Content" })).toHaveAttribute("aria-selected", "true");
     });
 
-  it("Staff (Brokers) and Marketing get Content too (BF_PORTAL_v892_SETTINGS_YOU); BI keeps Snippets and Library", () => {
+  it("Staff (Brokers) and Marketing get Content too (BF_PORTAL_v892_SETTINGS_YOU); BI keeps Snippets, Library and Automations", () => {
     useAuthMock.mockReturnValue({ user: { role: "Staff" } });
     const { unmount } = at("/settings/content");
     const brokerSections = screen.getByRole("tablist", { name: "Content sections" });
@@ -90,6 +90,6 @@ describe("Settings > Content (v864)", () => {
     useAuthMock.mockReturnValue({ user: { role: "Admin" } });
     at("/settings/content");
     const sections = screen.getByRole("tablist", { name: "Content sections" });
-    expect(Array.from(sections.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual(["Snippets", "Library"]);
+    expect(Array.from(sections.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual(["Snippets", "Library", "Automations"]) // BF_PORTAL_AUTOMATIONS_BI_v1;
   });
 });
