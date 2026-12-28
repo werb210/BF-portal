@@ -13,6 +13,7 @@ import PgiCommsTab from "./tabs/PgiCommsTab";
 import CarriersTab from "./tabs/CarriersTab"; // BF_PORTAL_BLOCK_v560
 import NotesTab from "./tabs/NotesTab"; // BF_PORTAL_v789_BI_APP_NOTES
 import PolicyDocsUpload from "./PolicyDocsUpload"; // BF_PORTAL_POLICY_DOCS_v1
+import ConversationChecksCard from "@/fraud/ConversationChecksCard"; // BF_PORTAL_CONVERSATION_CHECKS_BI_v1
 import { biSourceLabel } from "./biSource"; // BF_PORTAL_BI_SOURCE_LABEL_v392
 import CalculatorButton, { amountFrom } from "@/features/loanCalculator/CalculatorButton"; // BF_PORTAL_v852_CALC_QBO
 
@@ -180,6 +181,7 @@ export default function BIApplicationDetail() {
       </nav>
 
       <section>
+        {tab === "application" && <ConversationChecksCard applicationId={app.id} silo="bi" />}
         {tab === "application" && <ApplicationTab app={app} onMutated={load} readOnly={isReadOnly} />}
         {tab === "documents" && !isReadOnly && (app.policy_id || app.policy_bound_at) && <PolicyDocsUpload applicationId={app.id} />}
         {tab === "documents" && (

@@ -3,13 +3,14 @@ import type { Scope } from "@/api/crm";
 import { NotePopup } from "./popups/NotePopup";
 import O365ComposeModal from "@/components/communications/O365ComposeModal";
 import { CallPopup } from "./popups/CallPopup";
+import PreCallBrief from "./PreCallBrief"; // BF_PORTAL_PRE_CALL_BRIEF_v1
 import { SmsPopup } from "./popups/SmsPopup";
 import TaskModal from "@/components/tasks/TaskModal";
 import { MeetingPopup } from "./popups/MeetingPopup";
 import { EmailLogPopup } from "./popups/EmailLogPopup"; // BF_PORTAL_v789_BI_ACTIVITY
 import { logBiActivity, type CrmTarget } from "@/api/biCrmActivity";
 
-type Action = "note" | "email" | "call" | "sms" | "task" | "meeting" | "logemail";
+type Action = "note" | "email" | "call" | "sms" | "task" | "meeting" | "logemail" | "brief";
 
 // BF_PORTAL_UNIFIED_TASK_MODAL_v1 - CRM Task action uses the shared task modal with the current record locked.
 // BF_PORTAL_BLOCK_v334_BI_ACTIONBAR_v1 — optional Edit/Delete so BI can adopt this
@@ -62,6 +63,7 @@ export function ActionBar({ scope, contactEmail, contactPhone, contactName, goog
             setOpen("call");
           }}
         />
+        {scope.kind === "contact" && target !== "bi" && <ActionBtn label="Brief" onClick={() => setOpen("brief")} title="What is on file, and what to ask, before you call" />}
         {scope.kind === "contact" && (
           <ActionBtn label="SMS" onClick={() => setOpen("sms")} disabled={!String(contactPhone ?? "").trim()} title={!String(contactPhone ?? "").trim() ? "No phone number on this contact" : undefined} />
         )}
@@ -98,6 +100,9 @@ export function ActionBar({ scope, contactEmail, contactPhone, contactName, goog
       )}
       {open === "email" && target !== "bi" && (
         <O365ComposeModal logScope={scope} open initialTo={contactEmail ?? ""} recipientName={contactName ?? undefined} onClose={close} onSent={() => { onAction?.("email"); onChanged?.(); }} />
+      )}
+      {open === "brief" && scope.kind === "contact" && (
+        <PreCallBrief contactId={scope.id} onClose={close} onCall={contactPhone ? () => { import("@/dialer/actions").then(({ startOutboundPstn }) => { void startOutboundPstn(contactPhone, { contactId: scope.id, contactName: contactName ?? null, source: "actionbar" }); }); } : undefined} />
       )}
       {open === "call" && (scope.kind !== "contact" || target === "bi") && (
         <CallPopup scope={scope} target={target} defaultPhone={contactPhone} onClose={close} onLogged={() => { onAction?.("call"); onChanged?.(); }} />
