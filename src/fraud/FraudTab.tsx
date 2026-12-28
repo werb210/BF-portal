@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { fraudApi, type FraudCheck, type FraudDocument, type FraudOverview, type FraudScore, type Network, type Reason } from "@/fraud/fraudApi";
 import { BAND_STYLE, chipStyle, noticeStyle } from "@/fraud/status";
 import NetworkGraph from "@/fraud/NetworkGraph";
+import ConversationChecksCard from "@/fraud/ConversationChecksCard"; // BF_PORTAL_CONVERSATION_CHECKS_v1
 import { card, muted, secondaryButton } from "@/fraud/ui";
 import { plainSetupText } from "@/components/SetupNotice";
 import { formatDateTimeShort } from "@/utils/labels";
@@ -219,6 +220,8 @@ export default function FraudTab({ applicationId }: { applicationId: string }) {
         <button type="button" style={secondaryButton} disabled={busy} onClick={() => void runAgain()}>{busy ? "Starting…" : "Run checks again"}</button>
       </div>
       <p style={{ ...muted, margin: "0 0 14px" }}>These are signs worth a closer look, not a finding of fraud. Always review the documents yourself.</p>
+
+      <ConversationChecksCard applicationId={applicationId} />
 
       {data.score && <ScoreCard score={data.score} queued={Boolean(data.queue.queued)} />}
 

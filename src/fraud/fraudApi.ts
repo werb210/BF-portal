@@ -53,6 +53,10 @@ export type FraudSettingsView = {
 };
 export type StaffAlert = { id: number; kind: string; severity: string; application_id: string | null; created_at: string; staff_name: string | null; detail?: Record<string, unknown> };
 
+// BF_PORTAL_CONVERSATION_CHECKS_v1 - what a client said on a call or Teams meeting that does not match the file.
+export type ConversationFlag = { topic: string; said: string; on_file: string; source: string; severity: "check" | "major" };
+export type ConversationCheck = { id: string; source: "call" | "meeting"; source_id: string; source_at: string | null; created_at: string; flags: ConversationFlag[]; reviewed_at: string | null; reviewed_by: string | null };
+
 const base = (id: string) => `/api/fraud/applications/${encodeURIComponent(id)}`;
 
 export const fraudApi = {
@@ -64,5 +68,8 @@ export const fraudApi = {
   settings: () => api.get<FraudSettingsView & { ok: boolean }>("/api/fraud/settings"),
   saveSettings: (patch: Partial<Pick<FraudSettings, "watchlist_opt_in" | "include_prescreen_in_package">>) =>
     api.put<{ ok: boolean; settings: FraudSettings; ops: { told: boolean; error: string | null } }>("/api/fraud/settings", patch),
+  conversationChecks: (id: string) => api.get<{ ok: boolean; data: ConversationCheck[] }>(`${base(id)}/conversation-checks`),
+  markReviewed: (id: string, checkId: string, reviewed: boolean) =>
+    api.post<{ ok: boolean }>(`${base(id)}/conversation-checks/${encodeURIComponent(checkId)}/reviewed`, { reviewed }),
   staffAlerts: () => api.get<{ ok: boolean; alerts: StaffAlert[] }>("/api/fraud/staff-alerts"),
 };
