@@ -50,6 +50,7 @@ import CommunicationsThread from "@/pages/communications/components/Communicatio
 import { startOutboundPstn } from "@/dialer/actions";
 // BF_PORTAL_BLOCK_v312_COMPOSER_PULLDOWNS_v1
 import ComposerPulldowns from "@/components/communications/ComposerPulldowns";
+import MayaDraftButton from "@/components/communications/MayaDraftButton"; // BF_PORTAL_REPLY_DRAFTS_v1
 import LinkPreviewCard from "@/components/communications/LinkPreviewCard"; // BF_PORTAL_BLOCK_v505
 import EmojiPicker from "@/components/communications/EmojiPicker"; // BF_PORTAL_BLOCK_v502
 import FullEmojiPicker from "@/components/team/FullEmojiPicker"; // BF_PORTAL_TEAM_PHASE_B_v661
@@ -890,6 +891,7 @@ function SmsTab({ forcedContact, onContactSelected }: { forcedContact?: Contact 
               );
             })() : null}
             <ComposerPulldowns channel="sms" onInsertText={(text) => setDraft((previous) => previous + (previous && !previous.endsWith(" ") ? " " : "") + text)} />
+            <MayaDraftButton channel="sms" contactId={selected?.contactId ?? null} thread={messages.map((m) => ({ inbound: m.direction !== "outbound", body: String(m.body ?? "") }))} onDraft={setDraft} />
             {/* Compose — padding-right keeps send button clear of floating dialer */}
             <div
               style={{
@@ -1467,6 +1469,7 @@ function MessagesTab({ onStartConversation }: { onStartConversation: (contact: C
             {selected && (
               <>
                 <ComposerPulldowns channel="message" onInsertText={(text) => setDraft((previous) => previous + (previous && !previous.endsWith(" ") ? " " : "") + text)} />
+                <MayaDraftButton channel="message" contactId={selected.contactId ?? null} thread={messages.map((m) => ({ inbound: !(m.senderType === "staff" || m.source === "staff"), body: String(m.body ?? "") }))} onDraft={setDraft} />
                 <div style={{ borderTop: "1px solid var(--ui-border)", padding: "10px 16px", paddingRight: 88, paddingBottom: "max(12px, env(safe-area-inset-bottom))", display: "flex", gap: 8, background: "var(--ui-surface-strong)" }}>
                   <EmojiPicker onPick={(emoji) => setDraft((previous) => previous + emoji)} />{/* BF_PORTAL_BLOCK_v502 */}
                   <textarea
@@ -3689,6 +3692,7 @@ function TeamTab({ onUnreadChange }: { onUnreadChange?: (n: number) => void }) {
                 </div>
               )}
               <FormatBar target={draftRef} value={draft} onChange={onDraftChange} />{/* BF_PORTAL_TEAM_PHASE_B_v661 */}
+              <MayaDraftButton channel="teams" thread={messages.slice(-8).map((m) => ({ inbound: String(m.sender_id ?? "") !== String(myId ?? ""), body: String(m.body ?? "") }))} onDraft={onDraftChange} />
               <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
                 <input ref={fileRef} type="file" multiple style={{ display: "none" }} onChange={(e) => { void onPickFiles(e.target.files); e.target.value = ""; }} />
                 <button type="button" data-testid="team-share-file" onClick={() => setShareOpen(true)} title="Share a file from OneDrive or the Staff Library" style={{ padding: "10px 12px", background: "var(--ui-surface-muted)", color: "var(--ui-text)", border: "1px solid var(--ui-border)", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600 }}>Share file</button>{/* BF_PORTAL_READ_THIS_v760 */}

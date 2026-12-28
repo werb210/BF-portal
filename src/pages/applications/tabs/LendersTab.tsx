@@ -6,6 +6,7 @@
 //   { status: "locked", outstanding, matches: [], computed_at: null }
 //   { status: "stale",  outstanding: [], matches: [...], computed_at }
 //   { status: "ready",  outstanding: [], matches: [...], computed_at }
+import LenderRepliesCard from "./LenderRepliesCard"; // BF_PORTAL_LENDER_REPLIES_v1
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1043,6 +1044,7 @@ function describeSendFailure(err: unknown): string {
       )}
 
       {/* BF_PORTAL_v873_LENDER_API - lenders connected by API: Submit by API, synced status, offers, conditions. */}
+      {id ? <LenderRepliesCard applicationId={String(id)} /> : null}{/* BF_PORTAL_LENDER_REPLIES_v1 */}
       {id ? <div style={{ marginTop: 16 }}><LenderApiPanel applicationId={String(id)} /></div> : null}
 
       {/* BF_PORTAL_BLOCK_v741_COLLATERAL_GATE — show only once Accord is checked, under the lenders. */}

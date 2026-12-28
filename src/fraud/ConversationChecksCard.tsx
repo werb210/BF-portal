@@ -2,23 +2,33 @@
 // lists what was said that does not match the file, with the exact quote and the record it conflicts with. Not a
 // lie detector and not a finding: a prompt for a follow-up question. Staff only (never in the lender package).
 import { useCallback, useEffect, useState } from "react";
+import { api } from "@/api";
 import { fraudApi, type ConversationCheck } from "@/fraud/fraudApi";
 import { card, muted, secondaryButton } from "@/fraud/ui";
 import { formatDateTimeShort } from "@/utils/labels";
 
-export default function ConversationChecksCard({ applicationId }: { applicationId: string }) {
+/** silo "bi": a PGI application on BI-Server (BI_SERVER_MAYA_BI_v1); otherwise a BF file. */
+export default function ConversationChecksCard({ applicationId, silo = "bf" }: { applicationId: string; silo?: "bf" | "bi" }) {
+  const biBase = `/api/v1/bi/applications/${encodeURIComponent(applicationId)}/conversation-checks`;
   const [checks, setChecks] = useState<ConversationCheck[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const load = useCallback(async () => {
-    try { const r = await fraudApi.conversationChecks(applicationId); setChecks(Array.isArray(r?.data) ? r.data : []); }
+    try {
+      const r = silo === "bi" ? await api<{ data?: ConversationCheck[] }>(biBase) : await fraudApi.conversationChecks(applicationId);
+      setChecks(Array.isArray(r?.data) ? r.data : []);
+    }
     catch { setChecks([]); }
-  }, [applicationId]);
+  }, [applicationId, silo, biBase]);
   useEffect(() => { void load(); }, [load]);
   if (!checks || !checks.length) return null;
   const open = checks.filter((c) => !c.reviewed_at).reduce((n, c) => n + c.flags.length, 0);
   const toggle = async (c: ConversationCheck) => {
     setBusy(c.id);
-    try { await fraudApi.markReviewed(applicationId, c.id, !c.reviewed_at); await load(); } finally { setBusy(null); }
+    try {
+      if (silo === "bi") await api(`${biBase}/${encodeURIComponent(c.id)}/reviewed`, { method: "POST", body: { reviewed: !c.reviewed_at } });
+      else await fraudApi.markReviewed(applicationId, c.id, !c.reviewed_at);
+      await load();
+    } finally { setBusy(null); }
   };
   return (
     <section style={card} data-testid="conversation-checks">

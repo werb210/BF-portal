@@ -5,6 +5,7 @@
 // indicator. Server-side /api/o365/mail/send (v634/v645) now passes
 // attachments through to Graph as fileAttachment objects.
 import { requestFollowUp } from "@/settingsPack/FollowUpPrompt"; // BF_PORTAL_v869_SETTINGS_PACK_TASK_DEFAULTS
+import MayaDraftButton from "@/components/communications/MayaDraftButton"; // BF_PORTAL_REPLY_DRAFTS_v1
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { api } from "@/api";
@@ -845,6 +846,19 @@ export default function O365ComposeModal({
             <EmojiPicker compact onPick={(emoji) => { /* BF_PORTAL_BLOCK_v502 */ const sel = document.getSelection(); if (!bodyRef.current?.contains(sel?.anchorNode ?? null)) bodyRef.current?.focus(); document.execCommand("insertText", false, emoji); syncBody(); }} />
             <button type="button" title="Clear formatting" onMouseDown={(e) => { e.preventDefault(); exec("removeFormat"); }} style={tbBtn}>✕ⁿ</button>
           </div>
+          {/* BF_PORTAL_REPLY_DRAFTS_v1 - on a reply, Maya drafts the answer in your voice above the quoted email. */}
+          {(() => {
+            const quoted = (() => { const d = document.createElement("div"); d.innerHTML = String(initialBody ?? ""); return (d.textContent ?? "").replace(/\s+/g, " ").trim(); })();
+            if (quoted.length < 20) return null;
+            return (
+              <MayaDraftButton channel="email" contactId={logScope?.kind === "contact" ? logScope.id : null} thread={[{ inbound: true, body: `${composeSubject ? `Subject: ${composeSubject}\n` : ""}${quoted.slice(0, 4000)}` }]}
+                onDraft={(text) => {
+                  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                  const html = text.split(/\n{2,}/).map((p) => `<div>${esc(p).replace(/\n/g, "<br>")}</div><div><br></div>`).join("");
+                  if (bodyRef.current) { bodyRef.current.innerHTML = sanitizeHtml(html) + bodyRef.current.innerHTML; syncBody(); }
+                }} />
+            );
+          })()}
           <style>{`.bf-compose-body ul { list-style: disc; padding-left: 1.5em; } .bf-compose-body ol { list-style: decimal; padding-left: 1.5em; }`}</style>{/* BF_PORTAL_v908_COMPOSE_LISTS */}
           <div
             ref={bodyRef}
