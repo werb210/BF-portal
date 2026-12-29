@@ -3,6 +3,8 @@ import UIKit
 import LocalAuthentication
 import UniformTypeIdentifiers
 import AuthenticationServices // BF_PORTAL_v864_NATIVE_PASSKEYS
+import Speech // BF_PORTAL_HEY_MAYA_v1
+import AVFoundation // BF_PORTAL_HEY_MAYA_v1
 
 class BorealBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
@@ -16,6 +18,7 @@ class BorealBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BorealVoicePlugin()) // BF_PORTAL_v817_IPAD_VOIP
         bridge?.registerPluginInstance(NativeFilePickerPlugin()) // BF_PORTAL_v842_MAC_FILE_PICKER
         bridge?.registerPluginInstance(NativePasskeyPlugin()) // BF_PORTAL_v864_NATIVE_PASSKEYS
+        bridge?.registerPluginInstance(MayaWakeWordPlugin()) // BF_PORTAL_HEY_MAYA_v1
         // BF_PORTAL_v843_MAC_UPLOADS - Safari's Develop menu can inspect the app, so an upload problem can be seen.
         if #available(iOS 16.4, *) { bridge?.webView?.isInspectable = true }
     }
@@ -326,6 +329,157 @@ public class NativePasskeyPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         } else {
             // Most often: the Associated Domains entitlement or apple-app-site-association is not in place yet.
             call.reject(error.localizedDescription, "failed")
+        }
+    }
+}
+
+
+// BF_PORTAL_HEY_MAYA_v1 (Todd 2026-12-29) - "Hey Maya" while the portal is open and in front. Speech is turned into
+// text ON THE DEVICE (requiresOnDeviceRecognition): nothing leaves the iPad until the words "hey Maya" are heard, and
+// then only the command that follows them is handed to the web app (which sends it to Maya). Stops when the app goes
+// to the background. The web app starts and stops it (off by default, muted on calls, 30-minute idle switch-off).
+public class MayaWakeWordPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MayaWakeWordPlugin"
+    public let jsName = "MayaWakeWord"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
+    ]
+
+    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    private let engine = AVAudioEngine()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var running = false
+    private var awake = false
+    private var commandTimer: Timer?
+    private var lastCommand = ""
+    private var observers: [NSObjectProtocol] = []
+
+    public override func load() {
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.halt(reason: "background")
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.halt(reason: "interrupted")
+        })
+    }
+
+    private var onDevice: Bool { recognizer?.supportsOnDeviceRecognition ?? false }
+
+    @objc func status(_ call: CAPPluginCall) {
+        call.resolve(["available": onDevice, "running": running])
+    }
+
+    @objc func start(_ call: CAPPluginCall) {
+        guard onDevice, let recognizer = recognizer, recognizer.isAvailable else {
+            call.resolve(["ok": false, "error": "not_on_device"]); return
+        }
+        SFSpeechRecognizer.requestAuthorization { auth in
+            DispatchQueue.main.async {
+                guard auth == .authorized else { call.resolve(["ok": false, "error": "speech_denied"]); return }
+                AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                    DispatchQueue.main.async {
+                        guard granted else { call.resolve(["ok": false, "error": "mic_denied"]); return }
+                        do {
+                            try self.begin()
+                            call.resolve(["ok": true])
+                        } catch {
+                            self.halt(reason: "error")
+                            call.resolve(["ok": false, "error": "start_failed"])
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @objc func stop(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.halt(reason: "stopped")
+            call.resolve(["ok": true])
+        }
+    }
+
+    private func begin() throws {
+        if running { return }
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        let input = engine.inputNode
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak self] buffer, _ in
+            self?.request?.append(buffer)
+        }
+        engine.prepare()
+        try engine.start()
+        running = true
+        startTask()
+        notifyListeners("state", data: ["running": true])
+    }
+
+    /// One recognition task at a time; a task ends after a pause or about a minute, so a new one starts.
+    private func startTask() {
+        guard running, let recognizer = recognizer else { return }
+        task?.cancel()
+        let req = SFSpeechAudioBufferRecognitionRequest()
+        req.requiresOnDeviceRecognition = true
+        req.shouldReportPartialResults = true
+        request = req
+        awake = false
+        lastCommand = ""
+        task = recognizer.recognitionTask(with: req) { [weak self] result, error in
+            DispatchQueue.main.async { self?.handle(result: result, error: error) }
+        }
+    }
+
+    private func handle(result: SFSpeechRecognitionResult?, error: Error?) {
+        guard running else { return }
+        if let text = result?.bestTranscription.formattedString {
+            let lower = text.lowercased()
+            if let range = lower.range(of: "hey maya", options: .backwards) ?? lower.range(of: "hey myah", options: .backwards) {
+                if !awake {
+                    awake = true
+                    notifyListeners("wake", data: [:])
+                }
+                lastCommand = String(text[range.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?"))
+                // The command ends after 1.5 seconds without new words.
+                commandTimer?.invalidate()
+                commandTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in self?.finishCommand() }
+            }
+        }
+        if error != nil || (result?.isFinal ?? false) {
+            if awake { finishCommand() } else { startTask() }
+        }
+    }
+
+    private func finishCommand() {
+        commandTimer?.invalidate()
+        commandTimer = nil
+        let command = lastCommand
+        awake = false
+        lastCommand = ""
+        notifyListeners("command", data: ["text": command])
+        startTask()
+    }
+
+    private func halt(reason: String) {
+        commandTimer?.invalidate()
+        commandTimer = nil
+        task?.cancel()
+        task = nil
+        request?.endAudio()
+        request = nil
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+        let wasRunning = running
+        running = false
+        awake = false
+        if wasRunning {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            notifyListeners("state", data: ["running": false, "reason": reason])
         }
     }
 }

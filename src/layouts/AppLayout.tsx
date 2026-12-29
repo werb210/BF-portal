@@ -15,6 +15,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { useSilo } from "@/hooks/useSilo";
 import Topbar from "@/components/layout/Topbar";
 import MayaCommandBar from "@/components/maya/MayaCommandBar";
+import HeyMayaControl from "@/components/maya/HeyMaya"; // BF_PORTAL_HEY_MAYA_v1
+import { deliverMaya } from "@/native/portalLauncher"; // BF_PORTAL_HEY_MAYA_v1
 // BF_PORTAL_BLOCK_v637_INAPP_MSG_ALERTS_v1
 import NotificationToast from "@/components/notifications/NotificationToast";
 import { useServerNotifications } from "@/hooks/useServerNotifications";
@@ -98,6 +100,13 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
   // BF_PORTAL_v823_KEYBOARD - the shortcuts and their help panel are mounted once, in App.tsx (AppRoutes). Mounting
   // them here too ran every shortcut twice and opened two help panels.
   const [mayaOpen, setMayaOpen] = useState(false); // BF_PORTAL_UI_REVIEW_v1 - one line until opened
+  // BF_PORTAL_HEY_MAYA_v1 - a "Hey Maya" command opens the panel and runs there; the panel then doesn't start its own listening.
+  const [mayaByWake, setMayaByWake] = useState(false);
+  const onHeyMaya = (text: string) => {
+    setMayaByWake(true);
+    setMayaOpen(true);
+    if (text.trim()) deliverMaya(text.trim());
+  };
   // BF_PORTAL_BLOCK_v637_INAPP_MSG_ALERTS_v1 — global new-message alerts.
   useInboundMessageWatcher();
   useServerNotifications(); // BF_PORTAL_BLOCK_v798_SERVER_NOTIFICATIONS
@@ -239,7 +248,7 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", marginTop: 8, flexShrink: 0 }}>
           <button
             type="button"
-            onClick={() => setMayaOpen((prev) => !prev)}
+            onClick={() => { setMayaByWake(false); setMayaOpen((prev) => !prev); }}
             style={{
               width: "100%", display: "flex", alignItems: "center",
               justifyContent: "space-between", padding: "8px 4px",
@@ -251,9 +260,10 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
             <span>Ask Maya</span>
             <span>{mayaOpen ? "▼" : "▲"}</span>
           </button>
+          <HeyMayaControl userId={user?.id ?? null} onCommand={onHeyMaya} />
           {mayaOpen && (
             <div style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))", flexShrink: 0, display: "flex", flexDirection: "column", minHeight: 0, maxHeight: "46vh", overflowY: "auto" }}>
-              <MayaCommandBar autoListen />{/* BF_PORTAL_MAYA_TAP_TO_TALK_v1 */}
+              <MayaCommandBar autoListen={!mayaByWake} />{/* BF_PORTAL_MAYA_TAP_TO_TALK_v1 */}
             </div>
           )}
         </div>

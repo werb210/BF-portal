@@ -169,7 +169,7 @@ export default function MayaCommandBar({ autoListen = false }: { autoListen?: bo
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, minHeight: 0 }}>
       <div style={{ fontSize: 11, color: "var(--ui-text-muted)", lineHeight: 1.4 }}>
-        Ask Maya — e.g. “open the newest application”, “open this contact”, “call this client”.
+        Ask Maya — e.g. “open the Rivera file”, “move this to In Review”, “text the client we need bank statements”. Say “yes” to confirm a change.
       </div>
       <textarea
         value={text}
