@@ -45,6 +45,48 @@ import { ContactMarketingSource } from "@/components/crm/ContactApplicationDetai
 import type { TimelineItem } from "@/api/crm";
 
 // BF_PORTAL_PGI_REGISTER_v1 - copy this person's own partner intake link (boreal.insure), to paste into an email.
+// BF_PORTAL_PGI_PACK_v1 - this person's tracked PGI pack link (made out from me), and what they've viewed.
+function PackLinkButton({ contactId }: { contactId: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    try {
+      const r: any = await api<any>(`/api/v1/bi/pgi-pack/link/${contactId}?channel=li`);
+      await navigator.clipboard.writeText(String(r?.url ?? ""));
+      setState("copied");
+    } catch { setState("failed"); }
+    setTimeout(() => setState("idle"), 2500);
+  };
+  return (
+    <button type="button" onClick={() => void copy()} data-testid="bi-pack-link"
+      style={{ color: "var(--ui-accent-blue)", background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontSize: 13 }}>
+      {state === "copied" ? "PGI pack link copied" : state === "failed" ? "Could not copy the link" : "Copy PGI pack link"}
+    </button>
+  );
+}
+
+type PackVisit = { session_id: string; channel: string | null; started_at: string; seconds: number; items: Array<{ title: string; seconds: number }> };
+function PackViews({ contactId }: { contactId: string }) {
+  const [visits, setVisits] = useState<PackVisit[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<any>(`/api/v1/bi/pgi-pack/contacts/${contactId}/views`).then((r: any) => { if (live) setVisits(Array.isArray(r?.views) ? r.views : []); }).catch(() => { if (live) setVisits([]); });
+    return () => { live = false; };
+  }, [contactId]);
+  if (!visits?.length) return null;
+  const mins = (s: number) => (s < 60 ? `${s}s` : `${Math.round(s / 6) / 10} min`);
+  return (
+    <div data-testid="bi-pack-views" style={{ marginTop: 12, fontSize: 13 }}>
+      <div style={{ fontSize: 11, color: "var(--ui-text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>PGI pack views</div>
+      {visits.slice(0, 5).map((v) => (
+        <div key={v.session_id} style={{ marginTop: 6 }}>
+          <div>{new Date(v.started_at).toLocaleString()} · {mins(v.seconds)}{v.channel === "li" ? " · LinkedIn" : v.channel === "em" ? " · email" : ""}</div>
+          <div style={{ color: "var(--ui-text-muted)" }}>{v.items.filter((x) => x.seconds > 0).map((x) => `${x.title} (${mins(x.seconds)})`).join(", ") || "opened"}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function IntakeLinkButton({ contactId }: { contactId: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = async () => {
@@ -489,6 +531,8 @@ export default function BIContactDetailPage() {
           </button>
         )}
         {!editing && <IntakeLinkButton contactId={contact.id} />}{/* BF_PORTAL_PGI_REGISTER_v1 */}
+        {!editing && <PackLinkButton contactId={contact.id} />}{/* BF_PORTAL_PGI_PACK_v1 */}
+        {!editing && <PackViews contactId={contact.id} />}
         {!editing && (
           <ActionBar
             target="bi"
@@ -534,6 +578,10 @@ export default function BIContactDetailPage() {
           </div>
         ) : (
           <div style={fieldsBlock}>
+            {/* BF_PORTAL_BI_CONTACT_EDIT_v1 (Todd 2026-12-29) - editing was only under More, so it looked like there was none. */}
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <button type="button" onClick={() => setEditing(true)} data-testid="bi-contact-edit-details" style={actionBtn}>Edit details</button>
+            </div>
             <Field label="Email" value={contact.email} />
             <Field label="Phone" value={contact.phone_e164} />
             <Field label="Outreach status" value={contact.outreach_status ? contact.outreach_status.replace(/_/g, " ") : null} />
