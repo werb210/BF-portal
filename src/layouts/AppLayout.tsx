@@ -16,6 +16,7 @@ import { useSilo } from "@/hooks/useSilo";
 import Topbar from "@/components/layout/Topbar";
 import MayaCommandBar from "@/components/maya/MayaCommandBar";
 import HeyMayaControl from "@/components/maya/HeyMaya"; // BF_PORTAL_HEY_MAYA_v1
+import LiveCallPrompts from "@/components/calls/LiveCallPrompts"; // BF_PORTAL_LIVE_CALL_PROMPTS_v1
 import { deliverMaya } from "@/native/portalLauncher"; // BF_PORTAL_HEY_MAYA_v1
 // BF_PORTAL_BLOCK_v637_INAPP_MSG_ALERTS_v1
 import NotificationToast from "@/components/notifications/NotificationToast";
@@ -204,6 +205,7 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
   return (
     <div style={{ display: "flex", height: "100dvh", overflow: "hidden" }}>
       <NotificationToast />
+      <LiveCallPrompts />{/* BF_PORTAL_LIVE_CALL_PROMPTS_v1 */}
       {/* ── Sidebar ── */}
       <aside
         style={{
