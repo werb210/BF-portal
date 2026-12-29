@@ -72,7 +72,7 @@ function attach(ticket: string, silo: string): void {
   es.onopen = () => { backoffMs = 3000; };
   es.addEventListener("hello", (ev: any) => ringPush("sse.hello", safeJson(ev.data)));
   const fanOut = (event: string) => (ev: MessageEvent) => { const data = safeJson(ev.data); ringPush(`sse.${event}`, data); handlers.forEach((h) => h(event, data)); };
-  for (const e of ["conference.update","conference.incoming","conference.incoming.answered","recording.update","transcript.live","transcript.live.ended","transcript.completed"]) es.addEventListener(e, fanOut(e) as any);
+  for (const e of ["conference.update","conference.incoming","conference.incoming.answered","recording.update","transcript.live","transcript.live.ended","transcript.completed","call.prompt"]) es.addEventListener(e, fanOut(e) as any);
   es.onerror = () => {
     ringPush("sse.error.reconnect", { backoffMs });
     closeEs();
