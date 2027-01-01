@@ -86,10 +86,13 @@ describe("tabs and sub-tabs", () => {
     expect((await screen.findByTestId("body-LendersTab")).getAttribute("data-hide")).toBe("true");
   });
 
-  it("Close appears once a term sheet is signed (v942)", async () => {
+  // BF_PORTAL_QBO_CLIENT_INVOICE_v1 - Todd: "close the deal should be in the offer tab". No Close tab; old links open Offer.
+  it("there is no Close tab; an old Close link opens the Offer tab", async () => {
     answer({ offers: { items: [{ id: "o1", status: "accepted" }] } });
     open("/applications/app-1/application");
-    await waitFor(() => expect(within(screen.getByTestId("card-tabs")).getAllByRole("button").map((b) => b.textContent)).toContain("Close"));
+    await waitFor(() => expect(within(screen.getByTestId("card-tabs")).getAllByRole("button").map((b) => b.textContent)).toContain("Offer"));
+    expect(within(screen.getByTestId("card-tabs")).getAllByRole("button").map((b) => b.textContent)).not.toContain("Close");
+    expect(activeSubFromPath("/applications/a/close")).toBe("offer");
   });
 
   it("Notes shows the notes and the questions for the lender side by side", async () => {
@@ -208,7 +211,9 @@ describe("Offer tab: three steps", () => {
     expect(screen.getByTestId("offer-step-2")).toHaveAttribute("data-state", "done");
     expect(screen.getByTestId("offer-state-o2")).toHaveTextContent("Signed by the client");
     expect(screen.queryByTestId("offer-send-o2")).toBeNull();
-    expect(screen.getByText(/Record the funding on the Close tab/)).toBeInTheDocument();
+    expect(screen.getByText(/Close the deal in step 4/)).toBeInTheDocument();
+    // BF_PORTAL_QBO_CLIENT_INVOICE_v1 - closing the deal is step 4 of the Offer tab once a term sheet is signed.
+    expect(screen.getByTestId("offer-step-4")).toHaveAttribute("data-state", "open");
   });
 
   it("Change edits our rate and fees, switches to our template, and fills the template", async () => {

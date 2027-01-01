@@ -6,6 +6,7 @@
 //   3. Conditions           - a checklist, one line each, grouped by who has to act.
 // There is one place to upload the lender's term sheet (step 1); the separate "read the lender's offer document" box and
 // the Pricing panel are gone (rate and fees are part of step 1 and of Change).
+import CloseTab from "./CloseTab"; // BF_PORTAL_QBO_CLIENT_INVOICE_v1
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { NEXT_STEP_EVENT } from "./nextStep";
 import { api } from "@/api";
@@ -290,7 +291,7 @@ export default function OfferTab({ applicationId }: { applicationId: string }) {
             </div>
           );
         }) : null}
-        {signed ? <p style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: "6px 0 0" }}>Signed. Record the funding on the Close tab once the conditions below are done.</p> : null}
+        {signed ? <p style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: "6px 0 0" }}>Signed. Close the deal in step 4 once the conditions below are done.</p> : null}
       </Step>
 
       <Gate feature="funding_conditions">
@@ -299,7 +300,11 @@ export default function OfferTab({ applicationId }: { applicationId: string }) {
           {has ? <ConditionsChecklist applicationId={applicationId} reloadKey={conditionsKey} /> : null}
         </Step>
       </Gate>
-      </> : <p data-testid="offer-next-steps" style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: "4px 0 0" }}>Once a term sheet is added: send it to the client, then tick off the conditions before funding.</p>}
+      {/* BF_PORTAL_QBO_CLIENT_INVOICE_v1 - Todd: "close the deal should be in the offer tab". */}
+      <Step n={4} title="Close the deal" testId="offer-step-4" state={signed ? "open" : "wait"} summary={!signed ? "After the client signs" : undefined}>
+        {signed ? <CloseTab applicationId={applicationId} /> : null}
+      </Step>
+      </> : <p data-testid="offer-next-steps" style={{ fontSize: 13, color: "var(--ui-text-muted)", margin: "4px 0 0" }}>Once a term sheet is added: send it to the client, tick off the conditions before funding, then close the deal.</p>}
     </div>
   );
 }

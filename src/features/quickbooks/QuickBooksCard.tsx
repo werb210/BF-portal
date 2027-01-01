@@ -1,9 +1,11 @@
 // BF_PORTAL_v852_CALC_QBO - Settings -> QuickBooks (Admins). Connect the company's QuickBooks Online file (Intuit
 // sign-in), see which company is connected and by whom, set the tax code for the fee line, Disconnect (revokes access
-// at Intuit). When the server has no QuickBooks settings the card is greyed out with the reason. Signed client-side
-// media fee agreements then become QuickBooks invoices, marked paid when the deal funds.
+// at Intuit). When the server has no QuickBooks settings the card is greyed out with the reason.
+// BF_PORTAL_QBO_CLIENT_INVOICE_v1 - when a deal funds and the client pays Boreal (the lender has no broker agreement),
+// QuickBooks emails the client the invoice with the wire instructions set here; wires go to the account chosen here.
 import { useEffect, useState, type CSSProperties } from "react";
 import { quickbooksApi, type QboStatus } from "./quickbooksApi";
+import InvoiceSettings from "./InvoiceSettings";
 import { TechnicalDetails, settingNamesIn, withoutSettingNames } from "@/components/SetupNotice";
 import { confirmAction } from "@/lib/confirmAction";
 
@@ -83,7 +85,7 @@ export default function QuickBooksCard({ navigateTo = (url: string) => { window.
         </span>
       </div>
       <p style={{ margin: 0, color: MUTED, fontSize: 14 }}>
-        When a client signs the media fee agreement (2% on funding), Boreal creates the QuickBooks invoice. When the deal funds, the invoice is set to the funded amount and marked paid.
+        When a deal is funded and the lender has no signed broker agreement, the client pays Boreal: QuickBooks emails them the invoice for the fee entered when the deal was closed, with the wire instructions below. Mark the wire received on the file and the payment is recorded in QuickBooks.
       </p>
 
       {!status.configured && (
@@ -126,6 +128,8 @@ export default function QuickBooksCard({ navigateTo = (url: string) => { window.
           <span style={{ fontWeight: 400, color: MUTED }}>Needed when the QuickBooks company charges sales tax (GST/HST); leave empty otherwise.</span>
         </label>
       )}
+
+      {status.configured && status.connected ? <InvoiceSettings initial={status.settings ?? null} /> : null}
 
       {msg && <div role="status" data-testid="quickbooks-msg" style={{ fontSize: 14, fontWeight: 600, color: msg.ok ? "#065f46" : "#991b1b" }}>{msg.text}</div>}
     </div>
