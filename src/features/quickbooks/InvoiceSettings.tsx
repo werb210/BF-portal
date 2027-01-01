@@ -12,7 +12,7 @@ const btn: CSSProperties = { background: NAVY, color: "#ffffff", border: "none",
 export default function InvoiceSettings({ initial }: { initial: QboInvoiceSettings | null }) {
   const [wire, setWire] = useState(initial?.wireInstructions ?? "");
   const [account, setAccount] = useState(initial?.depositAccountId ?? "");
-  const [days, setDays] = useState(String(initial?.dueDays ?? 15));
+  const [days, setDays] = useState(String(initial?.dueDays ?? 0));
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string; currency: string | null }> | null>(null);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,7 +58,7 @@ export default function InvoiceSettings({ initial }: { initial: QboInvoiceSettin
         {accounts && accounts.length === 0 ? <span style={{ fontWeight: 400, color: MUTED }}>QuickBooks has no bank accounts yet. Link or add the bank account in QuickBooks, then reload this page.</span> : null}
       </label>
       <label style={{ ...label, maxWidth: 200 }}>
-        Days to pay
+        Days to pay (0 = due the day it is issued)
         <input data-testid="quickbooks-due-days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} style={field} />
       </label>
       <button type="button" data-testid="quickbooks-invoice-save" disabled={busy} onClick={() => void save()} style={btn}>{busy ? "Saving..." : "Save invoice settings"}</button>

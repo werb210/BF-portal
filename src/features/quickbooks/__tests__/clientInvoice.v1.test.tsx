@@ -14,7 +14,7 @@ import QuickBooksInvoiceBadge, { invoiceLabel } from "../QuickBooksInvoiceBadge"
 const connected = {
   ok: true, configured: true, connected: true, environment: "production", missing: [],
   connection: { realmId: "9341452", companyName: "Boreal Financial", connectedAt: "2027-01-02T00:00:00Z", connectedByName: "Todd", refreshExpiresAt: null, environment: "production" },
-  invoices: { open: 0, paid: 0, failed: 0 }, settings: { taxCode: null, wireInstructions: null, depositAccountId: null, dueDays: 15 },
+  invoices: { open: 0, paid: 0, failed: 0 }, settings: { taxCode: null, wireInstructions: null, depositAccountId: null, dueDays: 0 },
 };
 
 beforeEach(() => { Object.values(h).forEach((f) => f.mockReset()); });
