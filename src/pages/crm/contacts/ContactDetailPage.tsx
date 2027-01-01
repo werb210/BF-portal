@@ -1,8 +1,6 @@
 import { formatDateTimeShort, humanizeCode } from "@/utils/labels";
 import { useEffect, useState, useContext, type CSSProperties } from "react";
 import CustomFieldsPanel from "@/crmFields/CustomFieldsPanel"; // BF_PORTAL_v870_CRM_DATA_MODEL
-import PaymentLinksPanel from "@/payments/PaymentLinksPanel"; // BF_PORTAL_v872_PAYMENTS
-import { isKsCrmPage } from "@/config/api"; // BF_PORTAL_KS_NO_FEE_PANEL_v1
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useCrmBase } from "@/pages/crm/crmBase"; // BF_PORTAL_v850_KS_CRM
 import { crmApi, type ContactRow, type Scope } from "@/api/crm";
@@ -169,7 +167,7 @@ export default function ContactDetailPage() {
         </div>
         <CrmTagEditor backend={crmBackend} entity="contact" id={id} tags={contact.tags} catalogue={tagCatalogue} onSaved={() => setRefreshKey((k) => k + 1)} />{/* BF_PORTAL_v856_CRM_UNIFY */}
         <CustomFieldsPanel object="contact" recordId={id} />{/* BF_PORTAL_v870_CRM_DATA_MODEL */}
-        {!isKsCrmPage() && <PaymentLinksPanel contactId={id} />}{/* BF_PORTAL_v872_PAYMENTS - Boreal fee links; not on Keystone contacts (BF_PORTAL_KS_NO_FEE_PANEL_v1) */}
+        {/* BF_PORTAL_QBO_CLIENT_INVOICE_v1 - no Stripe fee links: fees are QuickBooks invoices paid by wire. */}
         {/* BF_PORTAL_v907_NO_CALL_SCRIPTS_ON_CONTACT - call scripts live in the iOS dialler; the server endpoint stays. */}
       </aside>
 

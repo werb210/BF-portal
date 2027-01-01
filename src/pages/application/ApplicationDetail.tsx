@@ -26,7 +26,6 @@ import FraudTab from "@/fraud/FraudTab";
 import IdVerificationTab from "@/kyc/IdVerificationTab";
 import CardHeader from "./CardHeader";
 import OfferTab from "./OfferTab";
-import CloseTab from "./CloseTab"; // BF_PORTAL_v942_CLOSE_TAB
 import DirectoryMatchesTab from "@/features/lenderDirectory/DirectoryMatchesTab"; // BF_PORTAL_LENDER_DIRECTORY_v1
 
 type SubTab = { key: string; label: string };
@@ -50,10 +49,10 @@ export const CARD_TABS: MainTab[] = [
   // BF_PORTAL_LENDER_DIRECTORY_v1 - every US and Canadian lender that could fund this file, beside our own lender list.
   { key: "lenders-group", label: "Lenders", subs: [{ key: "lenders", label: "Lenders" }, { key: "directory", label: "Lender directory" }] },
   { key: "offer-group", label: "Offer", subs: [{ key: "offer", label: "Offer" }] },
-  { key: "close-group", label: "Close", subs: [{ key: "close", label: "Close" }] },
 ];
 
-const ALIASES: Record<string, string> = { quotes: "offer", funding: "offer", "deal-desk": "application", "id-verification": "fraud" };
+// BF_PORTAL_QBO_CLIENT_INVOICE_v1 - Close is step 4 of the Offer tab now; old /close links open the Offer tab.
+const ALIASES: Record<string, string> = { close: "offer", quotes: "offer", funding: "offer", "deal-desk": "application", "id-verification": "fraud" };
 
 export function activeSubFromPath(pathname: string): string {
   const seg = pathname.split("/").filter(Boolean).at(-1) ?? "application";
@@ -65,27 +64,6 @@ export function mainFor(sub: string): MainTab {
   return CARD_TABS.find((t) => t.subs.some((s) => s.key === sub)) ?? CARD_TABS[0]!;
 }
 
-/** Close shows once the client has signed a term sheet (an accepted offer) or a close was saved. */
-function useShowClose(applicationId: string): boolean {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    if (!applicationId) return;
-    let cancelled = false;
-    setShow(false);
-    void (async () => {
-      try {
-        const c = await api.get<{ saved?: boolean }>(`/api/deals/applications/${encodeURIComponent(applicationId)}/close`);
-        if (!cancelled && c?.saved) { setShow(true); return; }
-      } catch { /* older server */ }
-      try {
-        const o = await api.get<{ items?: Array<{ status?: string }> }>(`/api/offers?applicationId=${encodeURIComponent(applicationId)}`);
-        if (!cancelled && (o?.items ?? []).some((x) => x.status === "accepted")) setShow(true);
-      } catch { /* leave hidden */ }
-    })();
-    return () => { cancelled = true; };
-  }, [applicationId]);
-  return show;
-}
 
 const ID_DOC = /\b(id|government|photo id|driver|passport|identification)\b/i;
 
@@ -135,7 +113,6 @@ export default function ApplicationDetail({ applicationId: propId }: { applicati
   const activeSub = activeSubFromPath(location.pathname);
   const activeMain = mainFor(activeSub);
   const showId = useShowIdVerification(applicationId);
-  const showClose = useShowClose(applicationId);
 
   // BF_PORTAL_v906_SBA_TAB_ONLY_SBA - SBA signing shows only on an SBA file (BF-Server decides: isSba on /sba-signing).
   const [isSba, setIsSba] = useState(false);
@@ -179,7 +156,6 @@ export default function ApplicationDetail({ applicationId: propId }: { applicati
     lenders: <LendersTab applicationId={applicationId} hideParkButtons />,
     directory: applicationId ? <DirectoryMatchesTab applicationId={applicationId} /> : <></>,
     offer: <OfferTab applicationId={applicationId} />,
-    close: <CloseTab applicationId={applicationId} />,
   };
 
   return (
@@ -192,7 +168,7 @@ export default function ApplicationDetail({ applicationId: propId }: { applicati
       )}
       <CardHeader applicationId={applicationId} application={application} onNavigate={(to) => navigate(to)} />
       <nav data-testid="card-tabs" style={{ display: "flex", gap: 18, padding: "0 20px", borderBottom: "1px solid var(--ui-border)", overflowX: "auto", background: "var(--ui-surface-strong)", flexShrink: 0 }}>
-        {CARD_TABS.filter((t) => t.key !== "close-group" || showClose || activeSub === "close").map((t) => (
+        {CARD_TABS.map((t) => (
           <button key={t.key} type="button" style={tabBtn(t.key === activeMain.key)} onClick={() => go(t.subs[0]!.key)}>{t.label}</button>
         ))}
       </nav>

@@ -90,7 +90,8 @@ const SettingsPage = () => {
       // BF_PORTAL_v852_CALC_QBO - connect QuickBooks Online; media fee agreements become invoices, paid at funding.
       { id: "quickbooks", label: "QuickBooks", visible: isAdmin && !isBI, content: isAdmin ? <QuickBooksCard /> : null },
       // BF_PORTAL_v872_DEAL_TOOLS - Stripe payment links for broker fees (Boreal's own account) and ID verification (Admins).
-      { id: "payments", label: "Payments", visible: isAdmin && !isBI, content: isAdmin ? <PaymentsSettings /> : null },
+      // BF_PORTAL_QBO_CLIENT_INVOICE_v1 - Stripe is not used (QuickBooks invoices and wires only).
+      { id: "payments", label: "Payments", visible: false, content: isAdmin ? <PaymentsSettings /> : null },
       { id: "id-verification", label: "ID verification", visible: isAdmin && !isBI, content: isAdmin ? <IdVerificationSettings /> : null },
       { id: "your-services", label: "Your services", visible: isAdmin && !isBI, content: isAdmin ? <VendorKeysSettings /> : null }, // BF_PORTAL_v898_YOUR_SERVICES
       { id: "profile", label: "My Profile", visible: true, content: <ProfileSettings /> },

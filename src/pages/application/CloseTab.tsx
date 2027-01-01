@@ -3,12 +3,13 @@
 // paid on it - lender commission (set amount or % of funded), monthly profit share (entered from the lender's statement
 // each month), client / set-up / proceeds fees, the rate difference, and the referral fee owed. Each line is marked
 // received when the money arrives (brokers are paid on received money) or clawed back if the lender takes it back.
-// "Mark as funded" moves the file to Funded (open funding conditions block it). The fee payment links live here too.
+// "Mark as funded" moves the file to Funded (open funding conditions block it).
+// BF_PORTAL_QBO_CLIENT_INVOICE_v1 (Todd 2027-01-01) - this is now step 4 of the Offer tab, "Close the deal". No Stripe:
+// when the lender has no broker agreement the client's broker fee is required, QuickBooks emails the invoice at funding,
+// and "Wire received" on the fee line records the payment in QuickBooks.
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { api } from "@/api";
 import { getErrorMessage } from "@/utils/errors";
-import InvoicePanel from "./InvoicePanel"; // BF_PORTAL_v952_INVOICE_TEMPLATES
-import PaymentLinksPanel from "@/payments/PaymentLinksPanel";
 import { confirmAction } from "@/lib/confirmAction";
 
 type Line = {
@@ -36,6 +37,9 @@ const STATUS: Record<string, { t: string; bg: string; fg: string }> = {
   clawed_back: { t: "Clawed back", bg: "#fee2e2", fg: "#991b1b" }, written_off: { t: "Written off", bg: "#f1f5f9", fg: "#64748b" },
 };
 
+/** The client pays Boreal for these: invoiced in QuickBooks at funding, paid by wire. */
+export const isClientFee = (kind: string) => kind === "client_fee" || kind === "setup_fee";
+
 const card: CSSProperties = { padding: 16, border: "1px solid var(--ui-border)", borderRadius: 12, background: "var(--ui-surface-strong)", color: "var(--ui-text)", marginBottom: 16 };
 const grid: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, marginTop: 10 };
 const lab: CSSProperties = { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: "var(--ui-text-muted)" };
@@ -51,7 +55,7 @@ export default function CloseTab({ applicationId }: { applicationId: string }) {
   const [referralPartner, setReferralPartner] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [receive, setReceive] = useState<Record<string, { amount: string; on: string }>>({});
+  const [receive, setReceive] = useState<Record<string, { amount: string; on: string; reference?: string }>>({});
   const [residual, setResidual] = useState({ month: today().slice(0, 7), amount: "", received: true });
 
   const load = useCallback(async () => {
@@ -95,7 +99,11 @@ export default function CloseTab({ applicationId }: { applicationId: string }) {
     if (!l.id) return;
     const r = receive[l.id] ?? { amount: String(lineAmount(l) || ""), on: today() };
     setBusy(`r-${l.id}`); setMsg(null);
-    try { await api.post(`/api/deals/lines/${encodeURIComponent(l.id)}/received`, r); await load(); }
+    try {
+      const out = await api.post<any>(`/api/deals/lines/${encodeURIComponent(l.id)}/received`, r);
+      await load();
+      if (out?.quickbooks) setMsg({ ok: true, text: out.quickbooks.balance > 0 ? `Wire recorded in QuickBooks. ${money(out.quickbooks.balance, close?.currency)} is still owing.` : "Wire recorded in QuickBooks. The invoice is paid." });
+    }
     catch (e) { setMsg({ ok: false, text: getErrorMessage(e, "That could not be marked received.") }); }
     finally { setBusy(null); }
   }
@@ -148,7 +156,7 @@ export default function CloseTab({ applicationId }: { applicationId: string }) {
 
       <section style={card}>
         <h3 style={{ margin: 0, fontSize: 16 }}>How we are paid on this deal</h3>
-        <p style={{ fontSize: 12, color: "var(--ui-text-muted)", margin: "4px 0 0" }}>Any mix. Brokers are paid on money received{referralPartner ? `; the referral fee to ${referralPartner} comes off before the broker's split` : ""}.</p>
+        <p style={{ fontSize: 12, color: "var(--ui-text-muted)", margin: "4px 0 0" }}>Any mix. A broker fee or set-up fee is what the client pays Boreal: QuickBooks emails them the invoice when the file is funded, and you mark the wire received here. Brokers are paid on money received{referralPartner ? `; the referral fee to ${referralPartner} comes off before the broker's split` : ""}.</p>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginTop: 10 }}>
           <thead><tr>{["Type", "Description", "Set amount or %", "Expected", "Status", ""].map((h) => <th key={h} style={{ textAlign: "left", padding: "6px", fontSize: 11, color: "var(--ui-text-muted)", borderBottom: "1px solid var(--ui-border)" }}>{h}</th>)}</tr></thead>
           <tbody>
@@ -174,7 +182,8 @@ export default function CloseTab({ applicationId }: { applicationId: string }) {
                     {l.id && l.kind !== "referral_fee" && l.status === "expected" && r ? <>
                       <input aria-label="Amount received" style={{ ...inp, width: 90 }} value={r.amount} onChange={(e) => setReceive((x) => ({ ...x, [l.id!]: { ...r, amount: e.target.value } }))} />{" "}
                       <input aria-label="Date received" type="date" style={{ ...inp, width: 140 }} value={r.on} onChange={(e) => setReceive((x) => ({ ...x, [l.id!]: { ...r, on: e.target.value } }))} />{" "}
-                      <button type="button" style={plain} disabled={busy !== null} onClick={() => void received(l)} data-testid={`close-received-${i}`}>Received</button>
+                      {isClientFee(l.kind) ? <><input aria-label="Wire reference" placeholder="Wire reference" style={{ ...inp, width: 130 }} value={r.reference ?? ""} onChange={(e) => setReceive((x) => ({ ...x, [l.id!]: { ...r, reference: e.target.value } }))} />{" "}</> : null}
+                      <button type="button" style={plain} disabled={busy !== null} onClick={() => void received(l)} data-testid={`close-received-${i}`}>{isClientFee(l.kind) ? "Wire received" : "Received"}</button>
                     </> : null}
                     {l.id && l.status === "received" ? <button type="button" style={{ ...plain, color: "#b91c1c" }} disabled={busy !== null} onClick={() => void clawback(l)}>Clawed back</button> : null}
                     {!locked ? <button type="button" aria-label="Remove line" style={{ ...plain, marginLeft: 4 }} onClick={() => set("lines", lines.filter((_, j) => j !== i))}>✕</button> : null}
@@ -209,8 +218,6 @@ export default function CloseTab({ applicationId }: { applicationId: string }) {
         </section>
       ) : null}
 
-      <InvoicePanel applicationId={applicationId} suggestedAmount={lines.filter((l) => l.kind === "client_fee").reduce((sum, l) => sum + lineAmount(l), 0) || null} />
-      <PaymentLinksPanel applicationId={applicationId} />
     </div>
   );
 }

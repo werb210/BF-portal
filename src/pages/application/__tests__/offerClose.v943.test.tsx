@@ -12,8 +12,6 @@ vi.mock("@/api/lenders", () => ({
   uploadLenderTermSheet: (...a: unknown[]) => h.upload(...a),
 }));
 vi.mock("@/offers/offerReaderApi", async (orig) => ({ ...(await orig<Record<string, unknown>>()), readOfferFile: (...a: unknown[]) => h.read(...a) }));
-vi.mock("@/payments/PaymentLinksPanel", () => ({ default: () => <div data-testid="payments" /> }));
-vi.mock("../InvoicePanel", () => ({ default: () => <div data-testid="invoice" /> })); // v952
 
 import { MemoryRouter } from "react-router-dom";
 import IssueTermSheet from "../IssueTermSheet";
@@ -148,6 +146,30 @@ describe("close tab", () => {
     await waitFor(() => expect(h.api.put).toHaveBeenCalledWith("/api/deals/applications/app-1/close", expect.objectContaining({ funded_amount: 250000, currency: "CAD" })));
     fireEvent.click(await screen.findByTestId("close-received-0"));
     await waitFor(() => expect(h.api.post).toHaveBeenCalledWith("/api/deals/lines/l1/received", expect.objectContaining({ amount: "5000" })));
-    expect(screen.getByTestId("payments")).toBeInTheDocument();
+    // BF_PORTAL_QBO_CLIENT_INVOICE_v1 - no Stripe links and no PDF invoice here any more.
+    expect(screen.queryByTestId("payments")).toBeNull();
+    expect(screen.queryByTestId("invoice")).toBeNull();
+  });
+
+  // BF_PORTAL_QBO_CLIENT_INVOICE_v1
+  it("the client's broker fee is marked 'Wire received' with a reference, and QuickBooks' answer is shown", async () => {
+    h.api.get.mockImplementation(async () => ({ saved: true, close: { id: "c1", closed_on: "2027-01-15", currency: "CAD", funded_amount: 1040000, rate: null, term_months: null, payment_frequency: null, lender_name: "Bondit Media", broker_user_id: null, lead_source: "company", clawback_days: null, residual_percent: null, residual_months: null, notes: null },
+      lines: [{ id: "l9", kind: "client_fee", description: "Broker fee (2% of funding)", basis: "percent", percent: 2, expected_amount: 20800, status: "expected" }] }));
+    h.api.post.mockResolvedValue({ ok: true, quickbooks: { paymentId: "200", balance: 0 } });
+    render(<CloseTab applicationId="app-1" />);
+    const btn = await screen.findByTestId("close-received-0");
+    expect(btn).toHaveTextContent("Wire received");
+    fireEvent.change(screen.getByLabelText("Wire reference"), { target: { value: "WIRE 889120" } });
+    fireEvent.click(btn);
+    await waitFor(() => expect(h.api.post).toHaveBeenCalledWith("/api/deals/lines/l9/received", expect.objectContaining({ amount: "20800", reference: "WIRE 889120" })));
+    expect(await screen.findByText(/Wire recorded in QuickBooks. The invoice is paid./)).toBeInTheDocument();
+  });
+
+  it("the server's reason a close cannot be saved is shown (no broker agreement, no client fee)", async () => {
+    h.api.get.mockImplementation(async () => ({ saved: false, suggested: { closed_on: "2027-01-15", currency: "CAD", funded_amount: 1040000, lender_name: "Bondit Media", lead_source: "company", lines: [] } }));
+    h.api.put.mockRejectedValue(Object.assign(new Error("Bondit Media has no signed broker agreement, so the client pays Boreal directly. Enter the client's broker fee before closing."), { status: 400 }));
+    render(<CloseTab applicationId="app-1" />);
+    fireEvent.click(await screen.findByTestId("close-save"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/no signed broker agreement/);
   });
 });
